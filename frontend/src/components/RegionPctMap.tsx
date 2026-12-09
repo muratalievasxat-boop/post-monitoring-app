@@ -57,8 +57,8 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
                 d={path(f.geometry) ?? ''}
                 fill={pctColor(s && s.total ? s.pct : null)}
                 fillOpacity={active ? 1 : 0.82}
-                stroke={selected === region ? 'hsl(var(--fg-headline))' : 'white'}
-                strokeWidth={active ? 2 : 0.8}
+                stroke="white"
+                strokeWidth={0.8}
                 style={{ cursor: 'pointer', transition: 'fill-opacity .12s' }}
                 onMouseMove={e => move(e, region)}
                 onClick={() => onClickRegion(region)}
@@ -71,6 +71,17 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
                 </text>
               )}
             </g>
+          );
+        })}
+        {/* Контур выбранного и наведенного региона рисуется поверх соседей, иначе его частично перекрывают их границы. */}
+        {features.filter(f => {
+          const region = KZ_REGION_EN_TO_RU[f.properties.name] ?? f.properties.name;
+          return region === selected || region === hover?.region;
+        }).map(f => {
+          const region = KZ_REGION_EN_TO_RU[f.properties.name] ?? f.properties.name;
+          return (
+            <path key={`outline-${f.properties.name}`} d={path(f.geometry) ?? ''} fill="none" pointerEvents="none"
+              stroke={region === selected ? 'hsl(var(--fg-headline))' : '#fff'} strokeWidth={region === selected ? 2.5 : 2} />
           );
         })}
       </svg>

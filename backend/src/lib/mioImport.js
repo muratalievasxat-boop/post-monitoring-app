@@ -7,7 +7,7 @@
 //    Номер пункта тогда считается внутри региона (1, 2, …), как в файле ТД.
 // Записи сопоставляются внутри региона:
 // сначала по номеру пункта плана (mio_no), затем по тексту рекомендации
-// (так находятся записи, перенесенные из реестра без номера).
+// (так находятся записи, перенесенные из реестра без номера), затем по похожему тексту.
 // Записи, которых нет в файле, не удаляются. Смена статуса пишется в историю.
 // Перед применением создается резервная копия таблиц, как при загрузке свода.
 import ExcelJS from 'exceljs';
@@ -49,7 +49,7 @@ export function normalizeMioStatus(value) {
   return out(raw, 'unknown');
 }
 
-const FIELDS = [
+export const FIELDS = [
   'sphere_raw', 'sphere_normalized', 'proposal_text', 'responsible_org', 'interested_orgs',
   'completion_form', 'due_raw', 'status_raw', 'status_normalized', 'status_group',
   'position_2026', 'adgs_position',
@@ -207,6 +207,37 @@ export async function parseMioWorkbook(buffer, fileName, fallbackRegion = '') {
   return { rows, warnings, sheets, sheetName: sheets.map(x => x.name).join(', '), fileName, columns, regions, detectedRegion };
 }
 
+// Похожесть текстов: доля общих слов (коэффициент Дайса по словам).
+// Нужна, когда текст рекомендации в реестре отличается от файла кавычками, точкой или словом.
+export const SIMILAR = Number(process.env.MIO_SIMILAR) || 0.8;
+function words(t) {
+  return new Set(String(t ?? '').toLowerCase().replace(/ё/g, 'е').split(/[^a-zа-я0-9әіңғүұқөһ]+/i).filter(w => w.length > 1));
+}
+export function similarity(a, b) {
+  const A = words(a), B = words(b);
+  if (!A.size || !B.size) return 0;
+  let common = 0;
+  for (const w of A) if (B.has(w)) common++;
+  return 2 * common / (A.size + B.size);
+}
+/** Жадно подбирает пары самых похожих текстов не ниже порога; каждый элемент входит не более чем в одну пару. */
+export function pairSimilar(left, right, textL, textR, threshold = SIMILAR) {
+  const cand = [];
+  const wr = right.map(x => textR(x));
+  left.forEach((l, i) => {
+    const tl = textL(l);
+    right.forEach((_, j) => { const s = similarity(tl, wr[j]); if (s >= threshold) cand.push([s, i, j]); });
+  });
+  cand.sort((a, b) => b[0] - a[0]);
+  const ui = new Set(), uj = new Set(), pairs = [];
+  for (const [s, i, j] of cand) {
+    if (ui.has(i) || uj.has(j)) continue;
+    ui.add(i); uj.add(j);
+    pairs.push({ left: left[i], right: right[j], score: Math.round(s * 100) });
+  }
+  return pairs;
+}
+
 const same = (a, b) => normalizeText(a ?? '') === normalizeText(b ?? '');
 const key = t => normalizeText(t).toLowerCase();
 
@@ -229,11 +260,22 @@ async function planRegion(db, rows, region) {
   const used = new Set();
   const inserts = [], updates = [], statusChanges = [], textChanges = [];
   let unchanged = 0;
+  const matched = [];
+  const pending = [];
   for (const r of rows) {
     let e = byNo.get(r.mio_no);
     if (!e || used.has(e.id)) e = (byText.get(key(r.proposal_text)) || []).find(x => !used.has(x.id) && x.mio_no == null);
-    if (!e) { inserts.push(r); continue; }
+    if (!e) { pending.push(r); continue; }
     used.add(e.id);
+    matched.push([r, e]);
+  }
+  // Второй проход: похожий текст среди записей без номера (перенесенных из реестра).
+  const free = existing.filter(e => e.mio_no == null && !used.has(e.id));
+  const fuzzy = pairSimilar(pending, free, r => r.proposal_text, e => e.proposal_text);
+  const fuzzyRows = new Set(fuzzy.map(p => p.left));
+  for (const p of fuzzy) { used.add(p.right.id); matched.push([p.left, p.right]); }
+  for (const r of pending) if (!fuzzyRows.has(r)) inserts.push(r);
+  for (const [r, e] of matched) {
     const changed = changedFields(e, r);
     const setNo = e.mio_no == null || Number(e.mio_no) !== r.mio_no;
     if (!changed.length && !setNo) { unchanged++; continue; }
@@ -241,7 +283,7 @@ async function planRegion(db, rows, region) {
     if (changed.includes('proposal_text')) textChanges.push({ region, mio_no: r.mio_no, from: e.proposal_text, to: r.proposal_text });
     if (changed.includes('status_normalized')) statusChanges.push({ region, mio_no: r.mio_no, from: e.status_normalized, to: r.status_normalized });
   }
-  return { region, inRegion: existing.length, inFile: rows.length, inserts, updates, unchanged, statusChanges, textChanges, notInFile: existing.length - used.size };
+  return { region, inRegion: existing.length, inFile: rows.length, inserts, updates, unchanged, statusChanges, textChanges, fuzzy: fuzzy.length, notInFile: existing.length - used.size };
 }
 
 export async function planMioImport(db, parsed) {
@@ -254,7 +296,7 @@ export async function planMioImport(db, parsed) {
   const cat = k => byRegion.flatMap(p => p[k]);
   return {
     byRegion,
-    inRegion: sum('inRegion'), inFile: sum('inFile'), unchanged: sum('unchanged'), notInFile: sum('notInFile'),
+    inRegion: sum('inRegion'), inFile: sum('inFile'), fuzzy: sum('fuzzy'), unchanged: sum('unchanged'), notInFile: sum('notInFile'),
     inserts: cat('inserts'), updates: cat('updates'), statusChanges: cat('statusChanges'), textChanges: cat('textChanges'),
   };
 }
@@ -273,6 +315,7 @@ export function summarizeMio(plan, parsed) {
     to_update: plan.updates.length,
     unchanged: plan.unchanged,
     not_in_file: plan.notInFile,
+    fuzzy_matches: plan.fuzzy,
     status_changes: plan.statusChanges.length,
     status_changes_sample: plan.statusChanges.slice(0, 20),
     text_changes: plan.textChanges.length,

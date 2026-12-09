@@ -91,6 +91,21 @@ export async function ensureMioSchema(pool) {
         backups     text[]
       )
     `);
+    // Объединение дублей: запись из файла сливается с перенесенной из реестра,
+    // лишняя получает section = 'archived' и пропадает из обоих разделов.
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS mio_merges (
+        id          serial PRIMARY KEY,
+        created_at  timestamptz NOT NULL DEFAULT now(),
+        created_by  text,
+        region      text,
+        pairs       jsonb NOT NULL,
+        history_ids integer[],
+        backups     text[],
+        undone_at   timestamptz,
+        undone_by   text
+      )
+    `);
     console.log('[migration] mio section ready');
   } catch (e) {
     console.error('[migration] mio section failed:', e.message);

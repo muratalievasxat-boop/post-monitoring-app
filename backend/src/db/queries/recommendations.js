@@ -295,7 +295,14 @@ export async function listRecommendations(params) {
     where.push(`region = $${values.length}`);
   }
 
-  if (overdue) {
+  if (overdue && src === MIO) {
+    // Как в сводке раздела МИО: все незакрытые (в работе, не исполнено, частично, без статуса).
+    where.push(`coalesce(status_normalized, '') <> 'Исполнено'`);
+    where.push(`coalesce(status_normalized, '') not in ('Для снятия с контроля', 'Снято с контроля')`);
+    where.push(`coalesce(status_normalized, '') not ilike 'не поддерживается%'`);
+    where.push(`due_sort_key < current_date`);
+    where.push(`due_parse_failed is not true`);
+  } else if (overdue) {
     where.push(`${statusNormSql} like 'в работе%'`);
     where.push(`due_sort_key < current_date`);
     where.push(`due_parse_failed is not true`);
@@ -308,6 +315,8 @@ export async function listRecommendations(params) {
       id,
       seq_no,
       mio_no,
+      ${src === MIO ? 'region,' : ''}
+      ${src === MIO ? 'due_sort_key,' : ''}
       btrim(coalesce(record_type_normalized, '')) as record_type_normalized,
       btrim(coalesce(cycle, '')) as cycle,
       btrim(coalesce(sphere_normalized, '')) as sphere_normalized,
@@ -317,7 +326,7 @@ export async function listRecommendations(params) {
       btrim(coalesce(status_normalized, '')) as status_normalized
     from ${src}
     ${whereSql}
-    order by ${src === MIO ? 'region, mio_no nulls last, seq_no, id' : 'id asc'}
+    order by ${src === MIO ? (overdue ? 'due_sort_key, region, mio_no nulls last, id' : 'region, mio_no nulls last, seq_no, id') : 'id asc'}
     limit $${values.length + 1}
     offset $${values.length + 2}
   `;
