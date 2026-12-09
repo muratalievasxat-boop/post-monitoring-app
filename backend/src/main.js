@@ -11,6 +11,8 @@ import exportRouter from './routes/export.js';
 import authRouter from './routes/auth.js';
 import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
+import mioRouter from './routes/mio.js';
+import { ensureMioSchema } from './lib/mioSchema.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
@@ -46,6 +48,7 @@ app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'anal
     const result = await pool.query(`
       select id, record_id, old_status, new_status, comment, changed_at
       from status_history
+      where record_id in (select id from registry_recommendations)
       order by changed_at desc
       limit 100
     `);
@@ -63,6 +66,7 @@ app.use('/api/export', exportRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/cases', casesRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/mio', mioRouter);
 
 // Serve frontend in production
 const frontendDist = join(__dirname, '../../frontend/dist');
@@ -395,6 +399,7 @@ async function normalizeExistingStatuses() {
 
 app.listen(port, async () => {
   console.log(`Backend started on port ${port}`);
+  await ensureMioSchema(pool);
   await createStatusHistoryTable();
   await createCasesTables();
   await createTdSummariesTable();

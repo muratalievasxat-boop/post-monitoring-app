@@ -200,9 +200,15 @@ interface RegistryPageProps {
   drillDown?: RegistryDrillDown | null;
   onDrillDownApplied?: () => void;
   user?: AuthUser | null;
+  /** Раздел «Дебюрократизация МИО»: та же таблица, но записи МИО и фильтр по региону. */
+  section?: 'mio';
+  region?: string;
+  regions?: string[];
+  onRegionChange?: (region: string) => void;
 }
 
-export default function RegistryPage({ drillDown, onDrillDownApplied, user }: RegistryPageProps = {}) {
+export default function RegistryPage({ drillDown, onDrillDownApplied, user, section, region = '', regions = [], onRegionChange }: RegistryPageProps = {}) {
+  const isMio = section === 'mio';
   const isViewer = user?.role === 'viewer';
   // Filter state
   const [search, setSearch] = useState("");
@@ -275,8 +281,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
     if (type !== ALL) p.set("type", type);
     if (exec !== ALL) { p.set("exec", exec); if (includeCo) p.set("include_co", "1"); }
     if (overdueFilter) p.set("overdue", "1");
+    if (isMio) { p.set("section", "mio"); if (region) p.set("region", region); }
     return p.toString();
-  }, [page, search, cycle, status, sphere, type, exec, includeCo, overdueFilter]);
+  }, [page, search, cycle, status, sphere, type, exec, includeCo, overdueFilter, isMio, region]);
+
+  // Смена региона на карте раздела МИО возвращает таблицу на первую страницу.
+  useEffect(() => { setPage(1); setSelectedIds(new Set()); }, [region]);
 
   // Queries
   const { data, isLoading, error } = useQuery<PageResult>({
@@ -285,8 +295,8 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
   });
 
   const { data: filters } = useQuery<Filters>({
-    queryKey: ["/api/recommendations/filters"],
-    queryFn: () => apiRequest("GET", "/api/recommendations/filters").then(r => r.json()),
+    queryKey: ["/api/recommendations/filters", isMio ? "mio" : "registry"],
+    queryFn: () => apiRequest("GET", `/api/recommendations/filters${isMio ? "?section=mio" : ""}`).then(r => r.json()),
     staleTime: 60_000,
   });
 
@@ -330,6 +340,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/recommendations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mio/summary"] });
       setEditItem(null);
     },
   });
@@ -344,6 +355,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/recommendations"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/mio/summary"] });
       setInlineModal(null);
       setSelectedIds(new Set());
       // Also refresh history if detail modal is open
@@ -444,8 +456,14 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
           className="search-input"
           value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }}
-          placeholder="Поиск по тексту, ГО, сфере..."
+          placeholder={isMio ? "Поиск по тексту рекомендации, сфере..." : "Поиск по тексту, ГО, сфере..."}
         />
+        {isMio && (
+          <select className="filter-select" value={region} onChange={e => onRegionChange?.(e.target.value)}>
+            <option value="">Все регионы</option>
+            {regions.map(item => <option key={item} value={item}>{item}</option>)}
+          </select>
+        )}
         <select className="filter-select" value={cycle} onChange={e => { setCycle(e.target.value); setPage(1); }}>
           <option value={ALL}>Все циклы</option>
           {rawCycles.map(item => <option key={item} value={item}>Цикл {item}</option>)}
@@ -462,11 +480,13 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
           <option value={ALL}>Тип: все</option>
           {rawTypes.map(item => <option key={item} value={item}>{item}</option>)}
         </select>
-        <select className="filter-select" value={exec} onChange={e => { setExec(e.target.value); setIncludeCo(false); setPage(1); }}>
-          <option value={ALL}>Все ведомства</option>
-          {(filters?.execs ?? []).map(item => <option key={item} value={item}>{item}</option>)}
-        </select>
-        <button className="btn-secondary" onClick={reset}>Сбросить</button>
+        {!isMio && (
+          <select className="filter-select" value={exec} onChange={e => { setExec(e.target.value); setIncludeCo(false); setPage(1); }}>
+            <option value={ALL}>Все ведомства</option>
+            {(filters?.execs ?? []).map(item => <option key={item} value={item}>{item}</option>)}
+          </select>
+        )}
+        <button className="btn-secondary" onClick={() => { reset(); if (isMio) onRegionChange?.(""); }}>Сбросить</button>
       </div>
 
       {/* ── Quick filter + meta ── */}
@@ -542,9 +562,9 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
 
       {/* ── Table ── */}
       {isLoading ? (
-        <div className="card loading">Загрузка реестра...</div>
+        <div className="card loading">{isMio ? "Загрузка рекомендаций..." : "Загрузка реестра..."}</div>
       ) : error ? (
-        <div className="card error">Не удалось загрузить реестр.</div>
+        <div className="card error">{isMio ? "Не удалось загрузить рекомендации." : "Не удалось загрузить реестр."}</div>
       ) : (
         <>
           {isMobile ? (
@@ -577,7 +597,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
                     <th className="col-num">№</th>
                     <th className="col-cycle">Цикл</th>
                     <th className="col-sphere">Сфера</th>
-                    <th className="col-proposal">Предложение</th>
+                    <th className="col-proposal">{isMio ? "Рекомендация" : "Предложение"}</th>
                     <th className="col-org">Отв. орган</th>
                     <th className="col-deadline">Срок</th>
                     <th className="col-status">Статус ГО</th>
@@ -606,7 +626,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
                       <td className="proposal-cell">
                         <div className="proposal-clamp">{item.proposal_text || "—"}</div>
                       </td>
-                      <td className="org-cell">{item.responsible_org || "—"}</td>
+                      <td className={`org-cell${(item.responsible_org || "").length > 16 ? " org-cell--wrap" : ""}`}>{item.responsible_org || "—"}</td>
                       <td>{item.due_raw || "—"}</td>
                       <td style={{ position: "relative" }}>
                         <span
@@ -758,7 +778,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user }: Re
                 <div className="record-value">{di.sphere_normalized || "—"}</div>
               </div>
               <div className="record-row">
-                <div className="record-label">Предложения</div>
+                <div className="record-label">{isMio ? "Рекомендация" : "Предложения"}</div>
                 <div className="record-value record-value-long">{di.proposal_text || "—"}</div>
               </div>
               <div className="record-row">
