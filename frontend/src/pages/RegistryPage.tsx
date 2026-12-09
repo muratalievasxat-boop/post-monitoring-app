@@ -9,6 +9,8 @@ import type { AuthUser } from "@/pages/LoginPage";
 interface Rec {
   id: string;
   seq_no?: string;
+  mio_no?: number | null;
+  region?: string | null;
   record_type_normalized?: string;
   cycle?: string;
   sphere_normalized?: string;
@@ -620,7 +622,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                           />
                         </td>
                       )}
-                      <td>{item.seq_no || item.id}</td>
+                      <td>{isMio ? (item.mio_no ?? item.seq_no ?? "—") : (item.seq_no || item.id)}</td>
                       <td>{item.cycle || "—"}</td>
                       <td>{item.sphere_normalized || "—"}</td>
                       <td className="proposal-cell">
@@ -758,12 +760,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       {detailItem && di && (
         <div className="modal-backdrop" onClick={() => setDetailItem(null)}>
           <div className="modal-card modal-card-lg" onClick={e => e.stopPropagation()}>
-            <div className="modal-title">Подробно по записи #{di.seq_no || di.id}</div>
+            <div className="modal-title">Подробно по записи #{isMio ? (di.mio_no ?? di.seq_no ?? di.id) : (di.seq_no || di.id)}</div>
 
             <div className="record-details">
               <div className="record-row">
-                <div className="record-label">П/п</div>
-                <div className="record-value">{di.seq_no || di.id || "—"}</div>
+                <div className="record-label">{isMio ? "№ в плане региона" : "П/п"}</div>
+                <div className="record-value">{isMio ? (di.mio_no ?? di.seq_no ?? "—") : (di.seq_no || di.id || "—")}{isMio && di.region ? ` · ${di.region}` : ""}</div>
               </div>
               <div className="record-row">
                 <div className="record-label">Анализ / мониторинг</div>

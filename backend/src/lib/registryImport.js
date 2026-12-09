@@ -218,7 +218,7 @@ export function summarize(plan, parsed) {
   };
 }
 
-async function syncResponsible(client, id, responsible) {
+export async function syncResponsible(client, id, responsible) {
   await client.query('DELETE FROM recommendation_responsible WHERE record_id = $1', [id]);
   const { primary, co } = parseResponsible(responsible);
   if (!primary) return;
@@ -234,14 +234,15 @@ async function syncResponsible(client, id, responsible) {
   }
 }
 
-function dueCols(dueRaw) {
+export function dueCols(dueRaw) {
   const d = parseDeadline(dueRaw);
   return { due_sort_key: d, due_parse_failed: !!dueRaw && !d };
 }
 
 // Резервная копия перед изменением: схема backup, таблицы с отметкой времени.
 export async function backupTables(client) {
-  const ts = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+  // Миллисекунды: две загрузки в одну секунду не должны столкнуться именами копий.
+  const ts = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 17);
   await client.query('CREATE SCHEMA IF NOT EXISTS backup');
   const names = [];
   for (const t of ['recommendations', 'recommendation_responsible', 'status_history']) {

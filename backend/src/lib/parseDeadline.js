@@ -21,9 +21,15 @@ export function parseDeadline(raw) {
     .replace(/\s+/g, ' ')
     // Normalize Ukrainian Cyrillic look-alikes to Latin (І→i, ї→i)
     .replace(/і/g, 'i')
-    .replace(/ї/g, 'i');
+    .replace(/ї/g, 'i')
+    // Римские цифры одним символом (Ⅰ Ⅱ Ⅲ Ⅳ) встречаются в планах МИО
+    .replace(/[ⅰⅱⅲⅳ]/g, ch => ({ 'ⅰ': 'i', 'ⅱ': 'ii', 'ⅲ': 'iii', 'ⅳ': 'iv' })[ch]);
 
   if (!s) return null;
+
+  // «30.06.2026» или «до 30.06.2026»
+  const dmy = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
 
   // 1. "N квартал YYYY" or "roman квартал YYYY"
   //    iv must precede i{1,3} to avoid partial match

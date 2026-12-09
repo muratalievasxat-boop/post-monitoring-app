@@ -7,6 +7,8 @@ export interface MioRegionRow {
   in_work: number;
   overdue: number;
   no_status: number;
+  partial?: number;
+  excluded?: number;
   updated_at: string | null;
 }
 
@@ -25,6 +27,7 @@ export interface RegionSummary {
   inWork: number;
   overdue: number;
   noStatus: number;
+  excluded: number;
   pct: number; // доля исполненных, %
 }
 
@@ -40,6 +43,7 @@ export function toRegionSummaries(s: MioSummary | undefined): RegionSummary[] {
       inWork: r?.in_work ?? 0,
       overdue: r?.overdue ?? 0,
       noStatus: r?.no_status ?? 0,
+      excluded: r?.excluded ?? 0,
       pct: total ? Math.round(done / total * 100) : 0,
     };
   });

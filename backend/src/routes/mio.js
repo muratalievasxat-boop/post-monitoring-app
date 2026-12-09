@@ -1,7 +1,9 @@
 import express from 'express';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
-import { backupTables } from '../lib/registryImport.js';
+import multer from 'multer';
+import { backupTables, ImportError } from '../lib/registryImport.js';
+import { buildTemplate, parseMioWorkbook, planMioImport, applyMioImport, summarizeMio } from '../lib/mioImport.js';
 import { REGIONS, detectRegion } from '../lib/mioSchema.js';
 
 // Раздел «Дебюрократизация МИО»: сводка по регионам и перенос рекомендаций из реестра.
@@ -13,9 +15,9 @@ router.use(authMiddleware);
 const nonTd = requireRole('admin', 'analyst', 'viewer');
 const admin = requireRole('admin');
 
-const DONE = `status_normalized ilike 'исполнено%'`;
+const DONE = `status_normalized = 'Исполнено'`;
 const WORK = `status_normalized ilike 'в работе%'`;
-const CLOSED = `(${DONE} or status_normalized = 'Для снятия с контроля' or status_normalized ilike 'не поддерживается%')`;
+const CLOSED = `(${DONE} or status_normalized in ('Для снятия с контроля', 'Снято с контроля') or status_normalized ilike 'не поддерживается%')`;
 const OVERDUE = `(not ${CLOSED} and due_sort_key < current_date and due_parse_failed is not true)`;
 
 // Сводка для карты, рейтинга и сравнения по сферам.
@@ -25,7 +27,9 @@ router.get('/summary', nonTd, async (_req, res) => {
       select region,
         count(*)::int as total,
         count(*) filter (where ${DONE})::int as done,
-        count(*) filter (where ${WORK})::int as in_work,
+        count(*) filter (where ${WORK} or status_normalized in ('Исполнено частично', 'Не исполнено'))::int as in_work,
+        count(*) filter (where status_normalized = 'Исполнено частично')::int as partial,
+        count(*) filter (where status_normalized ilike 'не поддерживается%' or status_normalized in ('Снято с контроля', 'Для снятия с контроля'))::int as excluded,
         count(*) filter (where ${OVERDUE})::int as overdue,
         count(*) filter (where coalesce(btrim(status_normalized), '') in ('', 'Не указано'))::int as no_status,
         max(updated_at) as updated_at
@@ -154,6 +158,63 @@ router.post('/transfers/:id/undo', admin, async (req, res) => {
     res.status(500).json({ error: 'Отмена не выполнена' });
   } finally {
     client.release();
+  }
+});
+
+// ---------- загрузка плана региона из Excel ----------
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024, files: 1 } });
+
+router.get('/template', nonTd, async (_req, res) => {
+  try {
+    const buf = await buildTemplate();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="mio_plan_template.xlsx"; filename*=UTF-8''${encodeURIComponent('Шаблон плана МИО.xlsx')}`);
+    res.end(Buffer.from(buf));
+  } catch (e) {
+    console.error('mio template error:', e.message);
+    res.status(500).json({ error: 'Не удалось сформировать шаблон' });
+  }
+});
+
+// POST /import?dry_run=1 — сравнение файла с рекомендациями региона, ничего не меняет.
+// POST /import            — резервная копия, затем обновление и добавление.
+router.post('/import', admin, upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Файл не передан' });
+  // Пустой регион: определить по файлу (лист на регион или колонка «Регион МИО»).
+  const region = String(req.body?.region || '').trim();
+  if (region && !REGIONS.includes(region)) return res.status(400).json({ error: 'Выберите регион из списка' });
+  const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
+  const fileName = Buffer.from(req.file.originalname || 'file.xlsx', 'latin1').toString('utf8');
+  let parsed;
+  try {
+    parsed = await parseMioWorkbook(req.file.buffer, fileName, region);
+  } catch (e) {
+    if (e instanceof ImportError) return res.status(400).json({ error: e.message });
+    console.error('MIO IMPORT PARSE ERROR:', e.message);
+    return res.status(400).json({ error: 'Не удалось прочитать файл. Сохраните его в Excel как .xlsx и загрузите снова.' });
+  }
+  try {
+    if (dryRun) {
+      const plan = await planMioImport(pool, parsed);
+      return res.json({ dry_run: true, ...summarizeMio(plan, parsed) });
+    }
+    const { plan, backups } = await applyMioImport(pool, parsed, { userEmail: req.user?.email });
+    console.log(`[mio import] ${parsed.regions.join(', ')} ${fileName}: +${plan.inserts.length} ~${plan.updates.length} by ${req.user?.email}; backup ${backups.join(', ')}`);
+    return res.json({ ok: true, ...summarizeMio(plan, parsed), backups });
+  } catch (e) {
+    if (e instanceof ImportError) return res.status(400).json({ error: e.message });
+    console.error('MIO IMPORT ERROR:', e.message);
+    return res.status(500).json({ error: 'Ошибка при загрузке, изменения не применены' });
+  }
+});
+
+router.get('/imports', admin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query('select id, created_at, created_by, region, file_name, inserted, updated from mio_imports order by id desc limit 50');
+    res.json(rows);
+  } catch (e) {
+    console.error('mio imports error:', e.message);
+    res.status(500).json({ error: 'Не удалось загрузить журнал' });
   }
 });
 
