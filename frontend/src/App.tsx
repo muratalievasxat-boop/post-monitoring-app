@@ -8,6 +8,7 @@ import CasesPage from './pages/CasesPage'
 import CasesDashboardPage from './pages/CasesDashboardPage'
 import CyclesPage from './pages/CyclesPage'
 import UsersPage from './pages/UsersPage'
+import DebureauPage from './pages/DebureauPage'
 import LoginPage, { type AuthUser } from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import { Sidebar, type TabId } from './components/layout/Sidebar'
@@ -96,6 +97,7 @@ export function App() {
     : tab === 'cases-dashboard' ? 'Аналитика кейсов'
     : tab === 'cycles' ? 'Циклы кейсов'
     : tab === 'users' ? 'Пользователи'
+    : tab === 'debureau' ? 'Дебюрократизация МИО'
     : 'Администрирование'
 
   return (
@@ -133,6 +135,7 @@ export function App() {
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
+          {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage canEdit={auth.user.role === 'admin' || auth.user.role === 'analyst'} />}
         </main>
       </section>
     </div>

@@ -1,8 +1,8 @@
 import React from 'react';
-import { LayoutDashboard, Table2, RefreshCw, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange } from 'lucide-react';
+import { LayoutDashboard, Table2, RefreshCw, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange, Landmark } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 
-export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles';
+export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau';
 
 interface SidebarProps {
   current: TabId;
@@ -60,6 +60,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
             <span>{label}</span>
           </button>
         ))}
+
+        {!isTd && (
+          <>
+            <div className="sidebar-section-label" style={{ marginTop: 10 }}>
+              МИО
+            </div>
+            <button
+              type="button"
+              className={`sidebar-item${current === 'debureau' ? ' active' : ''}`}
+              onClick={() => onChange('debureau')}
+            >
+              <Landmark size={16} strokeWidth={1.8} />
+              <span>Дебюрократизация МИО</span>
+            </button>
+          </>
+        )}
 
         {showCases && (
           <>
