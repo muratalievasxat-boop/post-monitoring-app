@@ -790,6 +790,10 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
     if (!intent) return;
     if (intent.sort) setSort(intent.sort);
     if (intent.region !== undefined) setRegion(intent.region);
+    if (intent.overdue || intent.status) {
+      setTableDrill({ overdue: intent.overdue, status: intent.status });
+      requestAnimationFrame(() => requestAnimationFrame(goToTable));
+    }
     onIntentApplied?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent]);

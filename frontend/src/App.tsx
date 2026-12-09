@@ -28,6 +28,9 @@ export interface RegistryDrillDown {
 export interface RegionsIntent {
   region?: string
   sort?: 'low' | 'overdue'
+  /** Сразу открыть список рекомендаций раздела с фильтром. */
+  overdue?: boolean
+  status?: string
 }
 
 // Прокрутка страницы в начало. На компьютере прокручивается контейнер раздела

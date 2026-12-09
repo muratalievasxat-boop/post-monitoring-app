@@ -8,6 +8,7 @@ import {
   bulkUpdateStatus,
 } from '../db/queries/recommendations.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { pool } from '../db/pool.js';
 
 const router = express.Router();
 router.use(authMiddleware);
@@ -15,7 +16,26 @@ router.use(authMiddleware);
 const nonTd      = requireRole('admin', 'analyst', 'viewer', 'monitor');
 const adminAnalyst = requireRole('admin', 'analyst');
 
-router.get('/filters', nonTd, async (req, res) => {
+// Роль «Мониторинг исполнения» видит только основной реестр: раздел МИО ей закрыт
+// и в списках (section=mio), и при запросе отдельной записи по id.
+const isRegistryOnly = (req) => req.user?.role === 'monitor';
+function denyMioSection(req, res, next) {
+  if (isRegistryOnly(req) && req.query.section === 'mio') return res.status(403).json({ error: 'Нет доступа' });
+  next();
+}
+async function denyMioRecord(req, res, next) {
+  if (!isRegistryOnly(req)) return next();
+  try {
+    const { rowCount } = await pool.query('select 1 from registry_recommendations where id = $1', [req.params.id]);
+    if (!rowCount) return res.status(404).json({ error: 'Not found' });
+    next();
+  } catch (e) {
+    console.error('record access check error:', e.message);
+    res.status(500).json({ error: 'Failed to load recommendation' });
+  }
+}
+
+router.get('/filters', nonTd, denyMioSection, async (req, res) => {
   try {
     const data = await getRecommendationFilters(req.query);
     res.json(data);
@@ -25,7 +45,7 @@ router.get('/filters', nonTd, async (req, res) => {
   }
 });
 
-router.get('/', nonTd, async (req, res) => {
+router.get('/', nonTd, denyMioSection, async (req, res) => {
   try {
     const data = await listRecommendations(req.query);
     res.json(data);
@@ -50,7 +70,7 @@ router.patch('/bulk/status', adminAnalyst, async (req, res) => {
   }
 });
 
-router.get('/:id', nonTd, async (req, res) => {
+router.get('/:id', nonTd, denyMioRecord, async (req, res) => {
   try {
     const item = await getRecommendationById(req.params.id);
     if (!item) {
@@ -63,7 +83,7 @@ router.get('/:id', nonTd, async (req, res) => {
   }
 });
 
-router.get('/:id/history', nonTd, async (req, res) => {
+router.get('/:id/history', nonTd, denyMioRecord, async (req, res) => {
   try {
     const history = await getStatusHistory(req.params.id);
     res.json(history);
