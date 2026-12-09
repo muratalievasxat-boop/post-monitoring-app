@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet } from 'lucide-react';
+import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet, Copy } from 'lucide-react';
 import RegionPctMap from '@/components/RegionPctMap';
 import RegistryPage from '@/pages/RegistryPage';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -64,46 +64,118 @@ function Rating({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: s
   );
 }
 
-// ─── сравнение регионов по сферам ────────────────────────────────────────────
+// ─── статусы по регионам ─────────────────────────────────────────────────────
 
-function SphereMatrix({ summary, rows, onOpen }: { summary: MioSummary; rows: RegionSummary[]; onOpen: (r: string) => void }) {
-  const spheres = [...new Set(summary.bySphere.map(s => s.sphere))].sort((a, b) => a.localeCompare(b, 'ru'));
-  const regions = rows.filter(r => r.total > 0).map(r => r.region);
-  const cell = new Map(summary.bySphere.map(s => [`${s.region}|${s.sphere}`, s]));
-  if (!regions.length) return null;
+const SEG = [
+  { key: 'done', label: 'Исполнено', color: '#16a34a' },
+  { key: 'inWork', label: 'В работе', color: '#d97706' },
+  { key: 'excluded', label: 'Не поддерживается', color: '#94a3b8' },
+  { key: 'rest', label: 'Без статуса', color: '#e2e8f0' },
+] as const;
+
+// ─── сводка под картой: страна или выбранный регион ──────────────────────────
+
+interface OverdueItem { id: number; mio_no: number | null; region?: string; proposal_text: string; due_raw: string; status_normalized: string }
+
+function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void }) {
+  const list = region ? rows.filter(r => r.region === region) : rows;
+  const sum = (k: 'total' | 'done' | 'inWork' | 'excluded' | 'overdue') => list.reduce((a, r) => a + r[k], 0);
+  const total = sum('total');
+  const v = { done: sum('done'), inWork: sum('inWork'), excluded: sum('excluded'), rest: 0 };
+  v.rest = Math.max(0, total - v.done - v.inWork - v.excluded);
+  const overdue = sum('overdue');
+  const qs = new URLSearchParams({ section: 'mio', overdue: '1', limit: '5' });
+  if (region) qs.set('region', region);
+  const { data } = useQuery<{ items: OverdueItem[]; total: number }>({
+    queryKey: ['/api/recommendations', 'mio-overdue', region],
+    queryFn: () => apiRequest('GET', `/api/recommendations?${qs}`).then(r => r.json()),
+    enabled: total > 0,
+  });
+  const p = (n: number) => (total ? Math.round(n / total * 100) : 0);
+  if (!total) return null;
+  return (
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid hsl(var(--border-hair))', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--fg-headline))' }}>{region || 'Все регионы'}</div>
+        <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>{total} рекомендаций</div>
+        <span style={{ flex: 1 }} />
+        {region && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onGo}>К рекомендациям региона</button>}
+        {region && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onReset}>Все регионы</button>}
+      </div>
+      <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+        {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+        {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
+          <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'hsl(var(--bg-elevated))' }}>
+            <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span style={{ width: 8, height: 8, borderRadius: 2, background: x.color, border: x.color === '#e2e8f0' ? '1px solid #cbd5e1' : 'none' }} />{x.label}
+            </div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'hsl(var(--fg-headline))' }}>{x.n} <span style={{ fontSize: 12, fontWeight: 500, color: 'hsl(var(--fg-meta))' }}>{p(x.n)}%</span></div>
+          </div>
+        ))}
+      </div>
+      {data && data.items.length > 0 && (
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--fg-meta))', marginBottom: 4 }}>
+            Просроченные, самые давние{data.total > data.items.length ? ` (${data.items.length} из ${data.total})` : ''}
+          </div>
+          {data.items.map(i => (
+            <div key={i.id} style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
+              <span style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
+              <span style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
+              <span style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void }) {
+  const data = rows.filter(r => r.total > 0)
+    .map(r => ({ ...r, rest: Math.max(0, r.total - r.done - r.inWork - r.excluded) }))
+    .sort((a, b) => b.pct - a.pct || b.total - a.total);
+  if (!data.length) return null;
+  const cols = 'minmax(130px,1.1fr) minmax(160px,2fr) 52px 92px 72px 82px 92px 74px';
+  const num = (n: number, t: number, color?: string) => (
+    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
+      {n ? <>{n} <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{Math.round(n / t * 100)}%</span></> : '—'}
+    </span>
+  );
+  const head = { fontSize: 11, fontWeight: 600, color: 'hsl(var(--fg-meta))', textAlign: 'right' as const };
   return (
     <div style={{ overflowX: 'auto' }}>
-      <table style={{ borderCollapse: 'separate', borderSpacing: 3, fontSize: 11.5, width: '100%', minWidth: 160 + spheres.length * 100 }}>
-        <thead>
-          <tr>
-            <th style={{ textAlign: 'left', fontWeight: 600, color: 'hsl(var(--fg-meta))', padding: '4px 6px', minWidth: 150 }}>Регион</th>
-            {spheres.map(s => <th key={s} style={{ fontWeight: 600, color: 'hsl(var(--fg-meta))', padding: '4px', verticalAlign: 'bottom' }}>{s}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {regions.map(region => (
-            <tr key={region}>
-              <td style={{ padding: '3px 6px', whiteSpace: 'nowrap' }}>
-                <button type="button" onClick={() => onOpen(region)} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'hsl(var(--fg-headline))', fontSize: 12 }}>
-                  {shortRegion(region)}
-                </button>
-              </td>
-              {spheres.map(s => {
-                const c = cell.get(`${region}|${s}`);
-                const pct = c ? Math.round(c.done / c.total * 100) : null;
-                return (
-                  <td key={s} title={c ? `${region}, ${s}: исполнено ${c.done} из ${c.total}` : `${region}: рекомендаций в сфере «${s}» нет`}
-                    style={{ textAlign: 'center', borderRadius: 4, height: 24, fontWeight: 600,
-                      background: pct == null ? 'transparent' : pctColor(pct), color: pct == null ? 'hsl(var(--fg-meta))' : '#fff',
-                      border: pct == null ? '1px dashed hsl(var(--border))' : 'none' }}>
-                    {c ? `${c.done} из ${c.total} · ${pct}%` : '—'}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div style={{ minWidth: 820 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, padding: '0 6px 6px', alignItems: 'end' }}>
+          <span style={{ ...head, textAlign: 'left' }}>Регион</span>
+          <span style={{ ...head, textAlign: 'left', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {SEG.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>
+              <span style={{ width: 9, height: 9, borderRadius: 2, background: s.color, border: s.key === 'rest' ? '1px solid #cbd5e1' : 'none' }} />{s.label}</span>)}
+          </span>
+          <span style={head}>Всего</span><span style={head}>Исполнено</span><span style={head}>В работе</span>
+          <span style={head}>Просрочено</span><span style={head}>Не поддерж.</span><span style={head}>Без статуса</span>
+        </div>
+        {data.map(r => (
+          <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+            title={`${r.region}: показать рекомендации`}
+            style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', width: '100%', padding: '6px', fontSize: 12.5,
+              border: 'none', borderTop: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left',
+              background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none', color: 'hsl(var(--fg-body))' }}>
+            <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
+            <span style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+              {SEG.map(s => { const v = r[s.key]; return v ? <span key={s.key} style={{ width: `${v / r.total * 100}%`, background: s.color }} /> : null; })}
+            </span>
+            <span style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
+            {num(r.done, r.total, '#15803d')}
+            {num(r.inWork, r.total)}
+            {num(r.overdue, r.total, '#dc2626')}
+            {num(r.excluded, r.total)}
+            {num(r.rest, r.total)}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -242,12 +314,109 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
 }
 
 
+// ─── дубли: запись из реестра и та же рекомендация из файла ──────────────────
+
+interface DedupeItem { region: string; score: number; keep: { id: number; seq_no: number | null; status: string; text: string }; archive: { id: number; mio_no: number; status: string; text: string } }
+interface DedupePreview { pairs: number; by_region: { region: string; count: number }[]; items: DedupeItem[] }
+interface Merge { id: number; created_at: string; created_by: string | null; region: string | null; count: number; undone_at: string | null }
+
+function DedupeModal({ onClose }: { onClose: () => void }) {
+  const [done, setDone] = useState<string | null>(null);
+  const { data: preview, isFetching } = useQuery<DedupePreview>({
+    queryKey: ['/api/mio/dedupe/preview'],
+    queryFn: () => apiRequest('POST', '/api/mio/dedupe?dry_run=1').then(r => r.json()),
+  });
+  const { data: merges = [] } = useQuery<Merge[]>({
+    queryKey: ['/api/mio/merges'],
+    queryFn: () => apiRequest('GET', '/api/mio/merges').then(r => r.json()),
+  });
+  const refresh = () => {
+    for (const k of ['/api/mio/summary', '/api/mio/dedupe/preview', '/api/mio/merges', '/api/recommendations', '/api/recommendations/filters']) {
+      queryClient.invalidateQueries({ queryKey: [k] });
+    }
+  };
+  const apply = useMutation({
+    mutationFn: () => apiRequest('POST', '/api/mio/dedupe').then(r => r.json()),
+    onSuccess: (r: { pairs: number }) => { setDone(`Объединено ${r.pairs} пар. Лишние записи убраны в архив, резервная копия сохранена.`); refresh(); },
+  });
+  const undo = useMutation({
+    mutationFn: (id: number) => apiRequest('POST', `/api/mio/merges/${id}/undo`).then(r => r.json()),
+    onSuccess: (r: { returned: number }) => { setDone(`Объединение отменено, возвращено ${r.returned} записей.`); refresh(); },
+  });
+  const cell = { fontSize: 12, lineHeight: 1.4, verticalAlign: 'top' as const };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1000 }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 'min(1100px, 100%)' }}>
+        <div className="modal-header">
+          <div>
+            <div className="modal-title">Дубли в разделе МИО</div>
+            <div className="modal-subtitle">Запись, перенесенная из реестра, и та же рекомендация из файла плана с немного другим текстом. При объединении остается запись из реестра с ее историей, она получает номер, текст и статус из файла. Вторая запись уходит в архив. Перед изменением делается резервная копия, объединение можно отменить.</div>
+          </div>
+          <button className="modal-close" onClick={onClose}><X size={16} /></button>
+        </div>
+        <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {done && <div style={{ padding: '8px 12px', borderRadius: 8, background: '#dcfce7', color: '#166534', fontSize: 13 }}>{done}</div>}
+          {isFetching && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Поиск дублей…</div>}
+          {preview && !isFetching && (preview.pairs === 0
+            ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-body))' }}>Дублей не найдено.</div>
+            : <>
+              <div style={{ fontSize: 13, color: 'hsl(var(--fg-body))' }}>
+                Найдено пар: <b>{preview.pairs}</b> ({preview.by_region.map(r => `${r.region}: ${r.count}`).join('; ')}).
+              </div>
+              <div style={{ maxHeight: 420, flexShrink: 0, overflowY: 'auto', border: '1px solid hsl(var(--border-hair))', borderRadius: 8 }}>
+                <table className="data-table" style={{ minWidth: 0 }}>
+                  <thead><tr><th style={{ width: 50 }}>Схожесть</th><th>Остается (из реестра)</th><th>Уходит в архив (из файла)</th></tr></thead>
+                  <tbody>
+                    {preview.items.map(i => (
+                      <tr key={i.archive.id}>
+                        <td style={cell}>{i.score}%</td>
+                        <td style={cell}>{i.keep.seq_no ? `П/п ${i.keep.seq_no} · ` : ''}<b>{i.keep.status || 'без статуса'}</b><br />{i.keep.text}</td>
+                        <td style={cell}>№ {i.archive.mio_no} · <b>{i.archive.status || 'без статуса'}</b><br />{i.archive.text}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button className="btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
+                  {apply.isPending ? 'Объединение…' : `Объединить ${preview.pairs} пар`}
+                </button>
+              </div>
+            </>)}
+          {apply.error && <div style={{ fontSize: 13, color: '#dc2626' }}>{(apply.error as Error).message}</div>}
+          {merges.length > 0 && (
+            <div>
+              <div className="detail-block-title" style={{ marginBottom: 6 }}>Журнал объединений</div>
+              <table className="data-table" style={{ minWidth: 0 }}>
+                <thead><tr><th style={{ width: 130 }}>Когда</th><th>Регион</th><th style={{ width: 70 }}>Пар</th><th style={{ width: 160 }}>Кто</th><th style={{ width: 120 }} /></tr></thead>
+                <tbody>
+                  {merges.map(m => (
+                    <tr key={m.id}>
+                      <td style={{ fontSize: 12 }}>{new Date(m.created_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                      <td style={{ fontSize: 12.5 }}>{m.region ?? 'все регионы'}</td>
+                      <td>{m.count}</td>
+                      <td style={{ fontSize: 12 }}>{m.created_by ?? '—'}</td>
+                      <td>{m.undone_at ? <span style={{ fontSize: 12, color: 'hsl(var(--fg-meta))' }}>отменено</span>
+                        : <button className="btn-secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }} disabled={undo.isPending} onClick={() => undo.mutate(m.id)}><Undo2 size={13} />Отменить</button>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── загрузка плана региона из Excel ─────────────────────────────────────────
 
 interface ImportSummary {
   regions: { region: string; in_file: number; in_region: number; to_insert: number; to_update: number; unchanged: number; status_changes: number }[];
   sheet: string; columns: Record<string, boolean>;
-  in_file: number; in_region: number; to_insert: number; to_update: number; unchanged: number; not_in_file: number;
+  in_file: number; in_region: number; to_insert: number; to_update: number; unchanged: number; not_in_file: number; fuzzy_matches?: number;
   status_changes: number; status_changes_sample: { mio_no: number; from: string | null; to: string }[];
   text_changes: number; text_changes_sample: { mio_no: number; from: string; to: string }[];
   detected_region: string | null;
@@ -335,6 +504,11 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
                   {preview.text_changes_sample.slice(0, 3).map(t => <div key={t.mio_no} style={{ fontSize: 12, marginTop: 4 }}>№ {t.mio_no}: «{t.from.slice(0, 80)}» → «{t.to.slice(0, 80)}»</div>)}
                 </div>
               )}
+              {(preview.fuzzy_matches ?? 0) > 0 && (
+                <div style={box('#e0f2fe', '#075985')}>
+                  {preview.fuzzy_matches} пунктов сопоставлены с уже имеющимися записями по похожему тексту (кавычки, точки, отдельные слова). Их текст заменится текстом из файла, новые записи не создаются.
+                </div>
+              )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
                 {[['В файле', preview.in_file], ['Сейчас в регионе', preview.in_region], ['Будет добавлено', preview.to_insert], ['Будет обновлено', preview.to_update],
                   ['Без изменений', preview.unchanged], ['Смена статуса', preview.status_changes], ['Есть в базе, нет в файле', preview.not_in_file]].map(([k, v]) => (
@@ -389,6 +563,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   const [region, setRegion] = useState('');
   const [transferOpen, setTransferOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [dedupeOpen, setDedupeOpen] = useState(false);
   const [exportError, setExportError] = useState('');
   const isAdmin = user.role === 'admin';
   const canExport = user.role === 'admin' || user.role === 'analyst';
@@ -408,10 +583,9 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   const excluded = withData.reduce((a, r) => a + r.excluded, 0);
   const pct = (n: number) => (total ? `${n} из ${total} · ${Math.round(n / total * 100)}%` : '');
 
-  function openRegion(r: string) {
-    setRegion(r);
-    if (r) setTimeout(() => document.getElementById('mio-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
-  }
+  // Выбор региона только фильтрует таблицу, страница не прокручивается.
+  function openRegion(r: string) { setRegion(r); }
+  function goToTable() { document.getElementById('mio-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 
   async function exportExcel() {
     setExportError('');
@@ -435,6 +609,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить планы</button>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}
+        {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setDedupeOpen(true)}><Copy size={14} />Проверить дубли</button>}
         {canExport && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={exportExcel}><Download size={14} />Скачать Excel</button>}
       </div>
 
@@ -452,7 +627,8 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
             <div className="card-title">Исполнение рекомендаций по регионам</div>
             <div className="card-meta">Нажмите на регион, чтобы показать его рекомендации</div>
           </div>
-          <RegionPctMap rows={rows} selected={region} onClickRegion={openRegion} />
+          <RegionPctMap rows={rows} selected={region} onClickRegion={r => openRegion(region === r ? '' : r)} />
+          <RegionPanel rows={rows} region={region} onReset={() => setRegion('')} onGo={goToTable} />
         </div>
         <div className="card" style={{ padding: '16px 20px' }}>
           <div className="card-title-row" style={{ marginBottom: 8 }}>
@@ -466,10 +642,10 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
       {withData.length > 0 && (
         <div className="card" style={{ padding: '16px 20px' }}>
           <div className="card-title-row" style={{ marginBottom: 10 }}>
-            <div className="card-title">Сравнение регионов по сферам</div>
-            <div className="card-meta">исполнено из всего · доля; пунктир: в сфере нет рекомендаций</div>
+            <div className="card-title">Статусы по регионам</div>
+            <div className="card-meta">число и доля от рекомендаций региона; просрочено входит в «В работе» и «Без статуса»</div>
           </div>
-          <SphereMatrix summary={summary} rows={rows} onOpen={openRegion} />
+          <StatusBreakdown rows={rows} selected={region} onOpen={openRegion} />
         </div>
       )}
 
@@ -478,6 +654,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
       </div>
 
       {importOpen && <ImportModal regions={summary.regions} initialRegion={region} onClose={() => setImportOpen(false)} />}
+      {dedupeOpen && <DedupeModal onClose={() => setDedupeOpen(false)} />}
       {transferOpen && <TransferModal regions={summary.regions} onClose={() => setTransferOpen(false)} />}
     </div>
   );

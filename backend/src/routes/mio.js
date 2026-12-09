@@ -5,6 +5,7 @@ import multer from 'multer';
 import { backupTables, ImportError } from '../lib/registryImport.js';
 import { buildTemplate, parseMioWorkbook, planMioImport, applyMioImport, summarizeMio } from '../lib/mioImport.js';
 import { REGIONS, detectRegion } from '../lib/mioSchema.js';
+import { planDedupe, summarizeDedupe, applyDedupe, undoMerge } from '../lib/mioDedupe.js';
 
 // Раздел «Дебюрократизация МИО»: сводка по регионам и перенос рекомендаций из реестра.
 // Список рекомендаций, карточка, смена статуса и выгрузка идут через общие
@@ -215,6 +216,44 @@ router.get('/imports', admin, async (_req, res) => {
   } catch (e) {
     console.error('mio imports error:', e.message);
     res.status(500).json({ error: 'Не удалось загрузить журнал' });
+  }
+});
+
+// ---------- дубли: запись из реестра и та же рекомендация из файла ----------
+// POST /dedupe?dry_run=1 — найти пары, ничего не меняет. POST /dedupe — объединить.
+router.post('/dedupe', admin, async (req, res) => {
+  const region = String(req.body?.region || req.query.region || '').trim();
+  if (region && !REGIONS.includes(region)) return res.status(400).json({ error: 'Неизвестный регион' });
+  const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
+  try {
+    if (dryRun) return res.json({ dry_run: true, ...summarizeDedupe(await planDedupe(pool, region)) });
+    const { pairs, backups, mergeId } = await applyDedupe(pool, region, { userEmail: req.user?.email });
+    console.log(`[mio dedupe] #${mergeId} ${region || 'все регионы'}: ${pairs.length} pairs by ${req.user?.email}; backup ${backups.join(', ')}`);
+    return res.json({ ok: true, merge_id: mergeId, ...summarizeDedupe(pairs), backups });
+  } catch (e) {
+    console.error('mio dedupe error:', e.message);
+    return res.status(500).json({ error: 'Объединение не выполнено, изменений нет' });
+  }
+});
+
+router.get('/merges', admin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query(`select id, created_at, created_by, region, jsonb_array_length(pairs)::int as count, undone_at
+      from mio_merges order by id desc limit 50`);
+    res.json(rows);
+  } catch (e) {
+    console.error('mio merges error:', e.message);
+    res.status(500).json({ error: 'Не удалось загрузить журнал' });
+  }
+});
+
+router.post('/merges/:id/undo', admin, async (req, res) => {
+  try {
+    res.json({ ok: true, ...(await undoMerge(pool, Number(req.params.id), { userEmail: req.user?.email })) });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error('mio merge undo error:', e.message);
+    res.status(500).json({ error: 'Отмена не выполнена' });
   }
 });
 
