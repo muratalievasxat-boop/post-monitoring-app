@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Download, Upload, FileSpreadsheet, FileCheck, X, AlertCircle, CheckCircle2 } from "lucide-react";
 import { downloadWithAuth } from '../lib/download';
+import { importRegistryFile } from '../lib/registryImport';
 
 interface Meta {
   spheres: string[];
@@ -64,13 +65,10 @@ export default function ExportPage() {
     if (!pendingFile) return;
     setImporting(true);
     setImportResult(null);
-    const form = new FormData();
-    form.append("file", pendingFile);
     try {
-      const res = await fetch("/api/admin/registry/import", { method: "POST", body: form });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data?.error || "Ошибка импорта");
-      setImportResult({ ok: true, text: `Загружено строк: ${data.rows ?? data.imported ?? 0}` });
+      const outcome = await importRegistryFile(pendingFile);
+      if (!outcome) return; // пользователь отменил после проверки
+      setImportResult(outcome);
       setPendingFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err: any) {
