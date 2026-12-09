@@ -1513,7 +1513,7 @@ button {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  z-index: 50;
+  z-index: 1000; /* выше шапки (.topbar, z-index 100) */
 }
 
 .modal-card {
@@ -3376,4 +3376,11 @@ button {
 /* ─── Дебюрократизация МИО ─────────────────── */
 @media (max-width: 1100px) {
   .debureau-2col { grid-template-columns: minmax(0, 1fr) !important; }
+}
+/* Длинные названия (акиматы) переносятся, короткие аббревиатуры остаются в строку. */
+.registry-card .org-cell.org-cell--wrap {
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: anywhere !important;
+  hyphens: auto;
 }

@@ -50,7 +50,10 @@ router.get('/export', async (req, res) => {
       sphere = '',
       responsible = '',
       q = '',
+      section = '',
+      region = '',
     } = req.query;
+    const isMio = section === 'mio';
 
 
     const values = [];
@@ -90,6 +93,11 @@ router.get('/export', async (req, res) => {
                    where rr.record_id = recommendations.id and rr.org_name ilike $${i}))`);
     }
 
+    if (isMio && region) {
+      values.push(String(region).trim());
+      where.push(`region = $${values.length}`);
+    }
+
     const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 
     // Таблица recommendations (sql/009); прежняя registry_records в базе отсутствует.
@@ -109,8 +117,9 @@ router.get('/export', async (req, res) => {
         position_2024_2025               as "Позиция ГО 2024-2025",
         position_2026                    as "Позиция ГО 2026",
         adgs_position                    as "Позиция АДГС",
-        case_note                        as "Кейс"
-      from recommendations
+        case_note                        as "Кейс"${isMio ? `,
+        region                           as "Регион"` : ''}
+      from ${isMio ? 'mio_recommendations' : 'registry_recommendations'} recommendations
       ${whereSql}
       order by coalesce(seq_no, id) asc, id asc
     `;
@@ -119,7 +128,7 @@ router.get('/export', async (req, res) => {
 
 
     const workbook = new ExcelJS.Workbook();
-    const sheet = workbook.addWorksheet('реестр');
+    const sheet = workbook.addWorksheet(isMio ? 'МИО' : 'реестр');
 
 
     if (rows.length === 0) {
@@ -141,7 +150,7 @@ router.get('/export', async (req, res) => {
     }
 
 
-    const fileName = `registry_export_${new Date()
+    const fileName = `${isMio ? 'mio' : 'registry'}_export_${new Date()
       .toISOString()
       .slice(0, 10)}.xlsx`;
 

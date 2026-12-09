@@ -135,7 +135,7 @@ export function App() {
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
-          {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage canEdit={auth.user.role === 'admin' || auth.user.role === 'analyst'} />}
+          {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} />}
         </main>
       </section>
     </div>

@@ -18,6 +18,12 @@ function normalizeStatusGroup(status) {
 
 const statusNormSql = `btrim(lower(coalesce(status_normalized, '')))`;
 
+// Реестр и раздел «Дебюрократизация МИО» хранятся в одной таблице recommendations
+// (колонка section). Представления создает lib/mioSchema.js при старте сервера.
+const REGISTRY = 'registry_recommendations';
+const MIO = 'mio_recommendations';
+const sourceFor = (params = {}) => (params.section === 'mio' ? MIO : REGISTRY);
+
 export async function getDashboardSummary({ includeCo = false } = {}) {
   const activeSql   = `(status_normalized ilike 'в работе%' or status_normalized = 'Не поддерживается')`;
   const doneSql     = `status_normalized ilike 'исполнено%'`;
@@ -36,12 +42,12 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
       0::int as rejected,
       0::int as unknown,
       0::int as overdue
-    from recommendations
+    from ${REGISTRY}
   `);
 
   const byCycleRes = await pool.query(`
     select coalesce(nullif(btrim(cycle), ''), 'Без цикла') as cycle, count(*)::int as count
-    from recommendations
+    from ${REGISTRY}
     group by 1
     order by 1 asc
   `);
@@ -54,7 +60,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
       count(*) filter (where ${excludedSql})::int as excluded,
       0::int as rejected,
       count(*)::int as total
-    from recommendations
+    from ${REGISTRY}
     group by 1
     order by 1 asc
   `);
@@ -66,7 +72,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
       count(*) filter (where btrim(record_type_normalized) = 'Анализ' and ${doneSql})::int as analiz_done,
       count(*) filter (where btrim(record_type_normalized) = 'Мониторинг')::int as monitoring_total,
       count(*) filter (where btrim(record_type_normalized) = 'Мониторинг' and ${doneSql})::int as monitoring_done
-    from recommendations
+    from ${REGISTRY}
     group by 1
     order by 1 asc
   `);
@@ -80,7 +86,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
         count(*) filter (where ${doneR})::numeric * 100
         / nullif(count(*), 0)
       )::int as pct
-    from recommendations r
+    from ${REGISTRY} r
     left join recommendation_responsible rr on rr.record_id = r.id and ${roleWhere}
     group by 1
     having count(*) >= 5
@@ -92,7 +98,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
     select
       coalesce(rr.org_name, 'Не указан') as responsible_org,
       count(*)::int as overdue_count
-    from recommendations r
+    from ${REGISTRY} r
     left join recommendation_responsible rr on rr.record_id = r.id and ${roleWhere}
     where (${activeR})
       and r.due_sort_key < current_date
@@ -111,7 +117,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
         count(*) filter (where ${doneSql})::numeric * 100
         / nullif(count(*), 0)
       )::int as pct
-    from recommendations
+    from ${REGISTRY}
     group by 1
     having count(*) >= 3
     order by pct desc, total desc
@@ -129,7 +135,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
           count(*) filter (where ${doneR})::numeric * 100
           / nullif(count(*), 0)
         )::int as pct
-      from recommendations r
+      from ${REGISTRY} r
       left join recommendation_responsible rr on rr.record_id = r.id and ${roleWhere}
       where btrim(r.cycle) = 'VII'
       group by 1
@@ -147,7 +153,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
         count(*) filter (where ${doneSql})::numeric * 100
         / nullif(count(*), 0)
       )::int as pct
-    from recommendations
+    from ${REGISTRY}
     where coalesce(btrim(completion_form), '') <> ''
     group by 1
     order by total desc
@@ -167,31 +173,32 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
   };
 }
 
-export async function getRecommendationFilters() {
+export async function getRecommendationFilters(params = {}) {
+  const src = sourceFor(params);
   const cycles = await pool.query(`
     select distinct btrim(cycle) as cycle
-    from recommendations
+    from ${src}
     where coalesce(btrim(cycle), '') <> ''
     order by 1
   `);
 
   const statuses = await pool.query(`
     select distinct status_normalized
-    from recommendations
+    from ${src}
     where coalesce(btrim(status_normalized), '') <> ''
     order by 1
   `);
 
   const spheres = await pool.query(`
     select distinct btrim(sphere_normalized) as sphere
-    from recommendations
+    from ${src}
     where coalesce(btrim(sphere_normalized), '') <> ''
     order by 1
   `);
 
   const types = await pool.query(`
     select distinct btrim(record_type_normalized) as record_type
-    from recommendations
+    from ${src}
     where coalesce(btrim(record_type_normalized), '') <> ''
     order by 1
   `);
@@ -199,14 +206,14 @@ export async function getRecommendationFilters() {
   const execs = await pool.query(`
     select distinct org_name as responsible_org
     from recommendation_responsible
-    where role = 'primary'
+    where role = 'primary' and record_id in (select id from ${src})
     order by 1
     limit 200
   `);
 
   const overdueRes = await pool.query(`
     select count(*)::int as count
-    from recommendations
+    from ${src}
     where ${statusNormSql} like 'в работе%'
       and due_sort_key < current_date
       and due_parse_failed is not true
@@ -223,6 +230,8 @@ export async function getRecommendationFilters() {
 }
 
 export async function listRecommendations(params) {
+  const src = sourceFor(params);
+  const region = params.section === 'mio' ? String(params.region || '') : '';
   const q = params.search || params.q || '';
   const cycle = params.cycle || '';
   const status = params.status || '';
@@ -281,6 +290,11 @@ export async function listRecommendations(params) {
     `);
   }
 
+  if (region) {
+    values.push(region.trim());
+    where.push(`region = $${values.length}`);
+  }
+
   if (overdue) {
     where.push(`${statusNormSql} like 'в работе%'`);
     where.push(`due_sort_key < current_date`);
@@ -300,7 +314,7 @@ export async function listRecommendations(params) {
       btrim(coalesce(responsible_org, '')) as responsible_org,
       btrim(coalesce(due_raw, '')) as due_raw,
       btrim(coalesce(status_normalized, '')) as status_normalized
-    from recommendations
+    from ${src}
     ${whereSql}
     order by id asc
     limit $${values.length + 1}
@@ -309,7 +323,7 @@ export async function listRecommendations(params) {
 
   const countSql = `
     select count(*)::int as total
-    from recommendations
+    from ${src}
     ${whereSql}
   `;
 
@@ -484,7 +498,7 @@ export async function getOwnersRanking(metric = 'volume', limit = 15) {
                 / nullif(count(*), 0))::int,
           0
         ) as pct_done
-      from recommendations r
+      from ${REGISTRY} r
       join recommendation_responsible rr on rr.record_id = r.id and rr.role = 'primary'
       group by rr.org_name
       having count(*) >= 3
@@ -512,7 +526,7 @@ export async function getSphereCycleMatrix() {
       case when count(*) > 0
         then round(count(*) filter (where status_normalized ilike 'исполнено%')::numeric * 100 / count(*))::int
         else null end as pct
-    from recommendations
+    from ${REGISTRY}
     group by 1, 2
     having count(*) >= 3
     order by 1, 2
@@ -527,7 +541,7 @@ export async function getSphereTotals() {
       count(*)::int as total,
       count(*) filter (where status_normalized ilike 'исполнено%')::int as done,
       round(count(*) filter (where status_normalized ilike 'исполнено%')::numeric * 100 / nullif(count(*), 0))::int as pct
-    from recommendations
+    from ${REGISTRY}
     group by 1
     having count(*) >= 3
     order by total desc
@@ -545,7 +559,7 @@ export async function getActionQueue(limit = 20) {
         count(*) filter (where due_sort_key < current_date and due_sort_key >= current_date - interval '365 days' and due_parse_failed is not true)::int as overdue_recent,
         count(*)::int as active,
         count(*) filter (where due_sort_key < current_date and due_parse_failed is not true)::int as total_attention
-      from recommendations r
+      from ${REGISTRY} r
       where ${activeWhere}
     `),
     pool.query(`
@@ -560,7 +574,7 @@ export async function getActionQueue(limit = 20) {
         btrim(coalesce(r.cycle, '')) as cycle,
         (current_date - r.due_sort_key)::int as days_overdue,
         case when r.due_sort_key < current_date - interval '365 days' then 'old' else 'recent' end as priority_tier
-      from recommendations r
+      from ${REGISTRY} r
       left join recommendation_responsible rr on rr.record_id = r.id and rr.role = 'primary'
       where ${activeWhere}
         and r.due_sort_key < current_date
@@ -588,7 +602,7 @@ export async function getCycleFunnel(cycle) {
       count(*) filter (where ${activeSql})::int               as active,
       count(*) filter (where ${doneSql})::int                 as done,
       count(*) filter (where ${excludedSql})::int             as excluded
-    from recommendations
+    from ${REGISTRY}
     where btrim(cycle) = $1
     group by btrim(cycle)
   `, [String(cycle ?? '').trim()]);
@@ -619,7 +633,7 @@ export async function getStatusTrends(weeks = 12) {
         count(*) filter (where status_normalized ilike 'не поддерживается%исключ%')::int as excluded,
         round(count(*) filter (where status_normalized ilike 'исполнено%')::numeric * 100
           / nullif(count(*), 0))::int as pct_done
-      from recommendations
+      from ${REGISTRY}
     `);
     return [point];
   }
@@ -641,7 +655,7 @@ export async function getStatusTrends(weeks = 12) {
            order by sh.changed_at desc limit 1),
           r.status_normalized
         ) as status_at_week
-      from weeks w cross join recommendations r
+      from weeks w cross join ${REGISTRY} r
     )
     select
       to_char(week_start, 'YYYY-MM-DD') as week_start,

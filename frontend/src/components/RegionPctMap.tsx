@@ -25,7 +25,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
   onClickRegion: (region: string) => void;
 }) {
   const [features, setFeatures] = useState<GeoFeature[]>([]);
-  const [hover, setHover] = useState<{ region: string; x: number; y: number } | null>(null);
+  const [hover, setHover] = useState<{ region: string; x: number; y: number; w: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const byRegion = new Map(rows.map(r => [r.region, r]));
 
@@ -38,7 +38,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
 
   function move(e: React.MouseEvent, region: string) {
     const rect = wrapRef.current!.getBoundingClientRect();
-    setHover({ region, x: e.clientX - rect.left, y: e.clientY - rect.top });
+    setHover({ region, x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width });
   }
 
   const hs = hover ? byRegion.get(hover.region) : undefined;
@@ -76,7 +76,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
 
       {hover && (
         <div style={{
-          position: 'absolute', left: Math.min(hover.x + 12, (wrapRef.current?.clientWidth ?? 600) - 240), top: hover.y + 12,
+          position: 'absolute', left: Math.max(0, Math.min(hover.x + 12, hover.w - 240)), top: hover.y + 12,
           width: 228, background: 'hsl(var(--bg-card))', border: '1px solid hsl(var(--border))', borderRadius: 8,
           padding: '8px 12px', fontSize: 12, pointerEvents: 'none', boxShadow: '0 4px 16px rgba(0,0,0,.15)', zIndex: 20,
         }}>
@@ -84,11 +84,11 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
           {hs && hs.total ? (
             <div style={{ color: 'hsl(var(--muted-foreground))', lineHeight: 1.55 }}>
               Исполнено <b style={{ color: pctColor(hs.pct) }}>{hs.done} из {hs.total} ({hs.pct}%)</b><br />
-              В работе {hs.inWork} · Не начато {hs.notStarted}<br />
+              В работе {hs.inWork} · Без статуса {hs.noStatus}<br />
               Просрочено <b style={{ color: hs.overdue ? '#dc2626' : 'inherit' }}>{hs.overdue}</b>
             </div>
-          ) : <div style={{ color: 'hsl(var(--muted-foreground))' }}>План не загружен</div>}
-          <div style={{ marginTop: 4, fontSize: 11, color: 'hsl(var(--fg-meta))' }}>Нажмите, чтобы открыть план</div>
+          ) : <div style={{ color: 'hsl(var(--muted-foreground))' }}>Рекомендаций нет</div>}
+          <div style={{ marginTop: 4, fontSize: 11, color: 'hsl(var(--fg-meta))' }}>Нажмите, чтобы показать рекомендации региона</div>
         </div>
       )}
 
@@ -97,7 +97,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
         <div style={{ width: 180, height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${pctColor(0)}, ${pctColor(50)}, ${pctColor(100)})` }} />
         <span>100% исполнено</span>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 10 }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: '#cbd5e1' }} /> план не загружен
+          <span style={{ width: 10, height: 10, borderRadius: 2, background: '#cbd5e1' }} /> рекомендаций нет
         </span>
       </div>
     </div>

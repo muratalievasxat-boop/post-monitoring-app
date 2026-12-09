@@ -15,9 +15,9 @@ router.use(authMiddleware);
 const nonTd      = requireRole('admin', 'analyst', 'viewer');
 const adminAnalyst = requireRole('admin', 'analyst');
 
-router.get('/filters', nonTd, async (_req, res) => {
+router.get('/filters', nonTd, async (req, res) => {
   try {
-    const data = await getRecommendationFilters();
+    const data = await getRecommendationFilters(req.query);
     res.json(data);
   } catch (error) {
     console.error('filters error:', error);
