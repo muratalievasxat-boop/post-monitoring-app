@@ -28,6 +28,9 @@ export interface RegistryDrillDown {
 export interface RegionsIntent {
   region?: string
   sort?: 'low' | 'overdue'
+  /** Сразу открыть список рекомендаций раздела с фильтром. */
+  overdue?: boolean
+  status?: string
 }
 
 // Прокрутка страницы в начало. На компьютере прокручивается контейнер раздела
@@ -120,7 +123,7 @@ export function App() {
   const title =
     tab === 'dashboard' ? 'Дашборд'
     : tab === 'registry' ? 'Реестр'
-    : tab === 'update' ? 'Обновление'
+    : tab === 'update' ? 'История изменений'
     : tab === 'cases' ? 'Кейсы ТД'
     : tab === 'cases-dashboard' ? 'Аналитика кейсов'
     : tab === 'cycles' ? 'Циклы кейсов'

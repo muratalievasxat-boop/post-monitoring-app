@@ -1,4 +1,4 @@
-import { useMemo, useCallback, Component, type ReactNode } from "react";
+import { useMemo, useCallback, useState, Component, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import {
@@ -7,17 +7,18 @@ import {
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { Bar, Line } from "react-chartjs-2";
-import { CheckCircle2, Clock, Ban, ListChecks, Trophy, BarChart2, AlertTriangle, MapPinned, ArrowRight } from "lucide-react";
+import { Trophy, BarChart2, AlertTriangle, MapPinned, ArrowRight } from "lucide-react";
 import type { RegistryDrillDown, RegionsIntent } from "@/App";
 import ActiveFilters from "@/components/shared/ActiveFilters";
 import { toRegionSummaries, pctColor, type MioSummary } from "@/lib/debureau";
+import { groupCompletionForms } from "@/lib/completionForm";
 import EmptyState from "@/components/shared/EmptyState";
 import ErrorState from "@/components/shared/ErrorState";
 import ActionQueueCard from "@/components/dashboard/ActionQueueCard";
 import TrendCard from "@/components/charts/TrendCard";
 import SphereCycleCard from "@/components/dashboard/SphereCycleCard";
 import RankedOwnersCard from "@/components/dashboard/RankedOwnersCard";
-import { DashboardFilterProvider, useDashboardFilters, type StatusFilter } from "@/lib/dashboardFilters";
+import { DashboardFilterProvider, useDashboardFilters } from "@/lib/dashboardFilters";
 import { useChartTheme, withAlpha } from "@/lib/chartTheme";
 import CycleFunnel from "@/components/charts/CycleFunnel";
 import SavedViewsBar from "@/components/dashboard/SavedViewsBar";
@@ -70,34 +71,98 @@ const CYCLE_STATUS_LABELS = ["Исполнено", "В работе", "Для с
 
 type DashboardRole = 'admin' | 'analyst' | 'viewer';
 
-function KpiCard({ label, labelShort, value, pct, icon: Icon, tone, selected, onClick }: {
-  label: string; labelShort?: string; value: number; pct?: number; icon: any;
-  tone: "blue" | "amber" | "green" | "slate";
-  selected?: boolean; onClick?: () => void;
+// Две плитки показателей: основной реестр («Центр») и раздел МИО («Регионы»).
+// Проценты считаются внутри своей плитки и не складываются.
+interface TileMetric { label: string; value: number | null; tone: "green" | "amber" | "red" | "blue"; onClick?: () => void; hint?: string }
+
+function SummaryTile({ title, subtitle, total, metrics, onOpen, openLabel, loading }: {
+  title: string; subtitle: string; total: number | null; metrics: TileMetric[];
+  onOpen?: () => void; openLabel: string; loading?: boolean;
 }) {
+  const pct = (v: number | null) => (v != null && total ? Math.round((v / total) * 100) : null);
   return (
-    <div
-      className={`kpi-card kpi-card--${tone}${selected ? ' selected' : ''}`}
-      onClick={onClick}
-      title={onClick ? (selected ? "Сбросить фильтр" : `Фильтр: ${label}`) : undefined}
-    >
-      <div className="kpi-top">
-        <div className="kpi-label">
-          {labelShort
-            ? <><span className="kpi-label-full">{label}</span><span className="kpi-label-short">{labelShort}</span></>
-            : label
-          }
+    <section className="card sum-tile">
+      <div className="sum-tile-head">
+        <div>
+          <div className="sum-tile-title">{title}</div>
+          <div className="sum-tile-sub">{subtitle}</div>
         </div>
-        <div className="kpi-icon"><Icon size={16} strokeWidth={1.5} /></div>
+        {onOpen && <button type="button" className="open-list-btn" onClick={onOpen}>{openLabel} <ArrowRight size={14} /></button>}
       </div>
-      <div className="kpi-value">{(value ?? 0).toLocaleString('ru')}</div>
-      <div className="kpi-foot">
-        {pct !== undefined
-          ? <span className="kpi-pct">{pct}%</span>
-          : <span />
-        }
+      <div className="sum-tile-grid">
+        <div className="sum-metric sum-metric--total">
+          <span className="sum-metric-label">Всего</span>
+          <span className="sum-metric-value">{loading || total == null ? "…" : total.toLocaleString("ru")}</span>
+        </div>
+        {metrics.map(m => {
+          const body = (
+            <>
+              <span className="sum-metric-label">{m.label}</span>
+              <span className="sum-metric-value">{loading || m.value == null ? "…" : m.value.toLocaleString("ru")}</span>
+              <span className="sum-metric-pct">{loading || pct(m.value) == null ? " " : `${pct(m.value)}%`}</span>
+            </>
+          );
+          return m.onClick
+            ? <button key={m.label} type="button" className={`sum-metric sum-metric--${m.tone}`} onClick={m.onClick} title={m.hint}>{body}</button>
+            : <div key={m.label} className={`sum-metric sum-metric--${m.tone}`} title={m.hint}>{body}</div>;
+        })}
       </div>
-    </div>
+    </section>
+  );
+}
+
+function SummaryTiles({ stats, onDrillDown, onOpenRegions }: {
+  stats: DashboardSummary;
+  onDrillDown?: (f: RegistryDrillDown) => void;
+  onOpenRegions?: (i: RegionsIntent) => void;
+}) {
+  // Сводка МИО запрашивается только там, где раздел доступен (роль monitor ее не получает).
+  const { data: mio, isLoading } = useQuery<MioSummary>({
+    queryKey: ["/api/mio/summary"],
+    queryFn: () => apiRequest("GET", "/api/mio/summary").then((r) => r.json()),
+    enabled: !!onOpenRegions,
+  });
+  const regions = toRegionSummaries(mio);
+  const sum = (k: "total" | "done" | "inWork" | "overdue") => regions.reduce((a, r) => a + r[k], 0);
+  const t = stats.totals;
+  const centerActive = t.active + (t.rejected ?? 0);
+  const regionsTotal = mio ? sum("total") : null;
+  const dd = onDrillDown;
+  return (
+    <>
+      <div className={`sum-tiles${onOpenRegions ? "" : " sum-tiles--single"}`}>
+        <SummaryTile
+          title="Центр"
+          subtitle="основной реестр рекомендаций"
+          total={t.all}
+          openLabel="Открыть реестр"
+          onOpen={dd ? () => dd({}) : undefined}
+          metrics={[
+            { label: "Исполнено", value: t.done, tone: "green", onClick: dd ? () => dd({ status: "Исполнено" }) : undefined },
+            { label: "В работе", value: centerActive, tone: "amber", onClick: dd ? () => dd({ status: "В работе" }) : undefined },
+            { label: "Просрочено", value: t.overdue ?? 0, tone: "red", onClick: dd ? () => dd({ overdue: true }) : undefined, hint: "В работе, срок истек" },
+          ]}
+        />
+        {onOpenRegions && (
+          <SummaryTile
+            title="Регионы"
+            subtitle="дебюрократизация МИО, 20 регионов"
+            total={regionsTotal}
+            loading={isLoading}
+            openLabel="Открыть раздел"
+            onOpen={() => onOpenRegions({ sort: "low" })}
+            metrics={[
+              { label: "Исполнено", value: mio ? sum("done") : null, tone: "green", onClick: () => onOpenRegions({ sort: "low", status: "Исполнено" }) },
+              { label: "В работе", value: mio ? sum("inWork") : null, tone: "amber", onClick: () => onOpenRegions({ sort: "low" }), hint: "В работе, исполнено частично, не исполнено" },
+              { label: "Просрочено", value: mio ? sum("overdue") : null, tone: "red", onClick: () => onOpenRegions({ sort: "overdue", overdue: true }), hint: "Не закрыто, срок истек" },
+            ]}
+          />
+        )}
+      </div>
+      {onOpenRegions && regionsTotal != null && (
+        <div className="sum-both">Всего по обоим: <b>{(t.all + regionsTotal).toLocaleString("ru")}</b></div>
+      )}
+    </>
   );
 }
 
@@ -177,6 +242,38 @@ function FilterChipBar() {
     sphere ? { key: "sphere", label: sphere,          onRemove: () => setSphere(null) } : null,
   ].filter((c): c is { key: string; label: string; onRemove: () => void } => c !== null);
   return <ActiveFilters items={items} onReset={reset} />;
+}
+
+// Форма закрытия: сотни формулировок сведены в категории, подписи полностью,
+// по нажатию на строку видны исходные формулировки.
+function CompletionFormList({ rows, color }: { rows: DashboardSummary["byCompletionForm"]; color: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = useMemo(() => groupCompletionForms(rows), [rows]);
+  const max = Math.max(1, ...groups.map(g => g.total));
+  return (
+    <div className="cf-list">
+      {groups.map(g => {
+        const isOpen = open === g.category;
+        const shown = g.variants.slice(0, 6);
+        return (
+          <div key={g.category} className="cf-item">
+            <button type="button" className="cf-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : g.category)}
+              title={`${g.category}: ${g.total}, исполнено ${g.done}. Формулировок в реестре: ${g.variants.length}. Нажмите, чтобы увидеть.`}>
+              <span className="cf-label">{g.category}</span>
+              <span className="cf-bar"><span style={{ width: `${(g.total / max) * 100}%`, background: color }} /></span>
+              <span className="cf-num"><b>{g.total}</b><span className="cf-done">исп. {g.done}</span></span>
+            </button>
+            {isOpen && (
+              <div className="cf-variants">
+                {shown.map(v => <div key={v.text} className="cf-variant"><span className="cf-vn">{v.total}</span><span>{v.text}</span></div>)}
+                {g.variants.length > shown.length && <div className="cf-more">и еще {g.variants.length - shown.length} формулировок</div>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 // Блок «Требуют внимания»: два входа сразу после сводных показателей.
@@ -276,7 +373,7 @@ function DashboardInner({
   role?: DashboardRole;
 }) {
   const isAnalyst = role === 'admin' || role === 'analyst';
-  const { status, setStatus } = useDashboardFilters();
+  const { status } = useDashboardFilters();
   const ct = useChartTheme();
 
   const { data: stats, isLoading, error, refetch } = useQuery<DashboardSummary>({
@@ -286,8 +383,6 @@ function DashboardInner({
 
   const overallPct = useMemo(() => !stats ? 0 : Math.round((stats.totals.done / (stats.totals.all || 1)) * 100), [stats]);
 
-  function pct(n: number) { return stats ? Math.round(n / (stats.totals.all || 1) * 100) : 0; }
-  function toggleStatus(s: StatusFilter) { setStatus(status === s ? null : s); }
 
   const handleCycleChartClick = useCallback((_: any, elements: any[]) => {
     if (!elements.length || !onDrillDown || !stats) return;
@@ -381,17 +476,7 @@ function DashboardInner({
   return (
     <div className="dashboard-page">
 
-      {/* KPI */}
-      <div className="kpi-grid">
-        <KpiCard label="Всего" value={stats.totals.all} icon={ListChecks} tone="blue"
-          selected={status === null} onClick={() => setStatus(null)} />
-        <KpiCard label="В работе" value={stats.totals.active + (stats.totals.rejected ?? 0)} pct={pct(stats.totals.active + (stats.totals.rejected ?? 0))} icon={Clock} tone="amber"
-          selected={status === "В работе"} onClick={() => toggleStatus("В работе")} />
-        <KpiCard label="Исполнено" value={stats.totals.done} pct={pct(stats.totals.done)} icon={CheckCircle2} tone="green"
-          selected={status === "Исполнено"} onClick={() => toggleStatus("Исполнено")} />
-        <KpiCard label="Снято с контроля" labelShort="Снято" value={stats.totals.excluded} pct={pct(stats.totals.excluded)} icon={Ban} tone="slate"
-          selected={status === "Для снятия с контроля"} onClick={() => toggleStatus("Для снятия с контроля")} />
-      </div>
+      <SummaryTiles stats={stats} onDrillDown={onDrillDown} onOpenRegions={onOpenRegions} />
 
       {!!status && <FilterChipBar />}
 
@@ -414,7 +499,7 @@ function DashboardInner({
       {/* Общий прогресс */}
       <div className="card progress-card">
         <div className="progress-header">
-          <span className="progress-header-title">Общий прогресс исполнения</span>
+          <span className="progress-header-title">Центр: общий прогресс исполнения</span>
           <span className="progress-header-stat">
             {stats.totals.done} из {stats.totals.all} · <strong style={{ color: "hsl(var(--status-done))" }}>{overallPct}%</strong>
           </span>
@@ -581,21 +666,14 @@ function DashboardInner({
               <div className="card-hd">
                 <div className="card-title">Форма закрытия</div>
                 <div className="card-subtitle" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  как закрываются исполненные рекомендации
+                  всего · исполнено
                   {status && <PartialFilterBadge />}
                 </div>
               </div>
               {(stats.byCompletionForm ?? []).length === 0 ? (
-                <EmptyState icon={BarChart2} title="Нет данных по форме закрытия" description="Появятся после накопления исполненных рекомендаций" />
+                <EmptyState icon={BarChart2} title="Форма закрытия не указана" />
               ) : (
-                <ChartErrorBoundary>
-                <HBarChart
-                  labels={(stats.byCompletionForm ?? []).map(r => r.completion_form)}
-                  values={(stats.byCompletionForm ?? []).map(r => r.total)}
-                  color={ct.monitoring}
-                  isCount
-                />
-                </ChartErrorBoundary>
+                <CompletionFormList rows={stats.byCompletionForm} color={ct.monitoring} />
               )}
             </div>
           </div>
