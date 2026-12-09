@@ -153,6 +153,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
     order by pct asc, total desc
   `);
 
+  // Все формулировки без ограничения: дашборд сводит их в категории (lib/completionForm.ts).
   const byCompletionFormRes = await pool.query(`
     select
       coalesce(nullif(btrim(completion_form), ''), 'Не указана') as completion_form,
@@ -166,7 +167,6 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
     where coalesce(btrim(completion_form), '') <> ''
     group by 1
     order by total desc
-    limit 12
   `);
 
   return {

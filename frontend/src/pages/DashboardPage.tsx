@@ -1,4 +1,4 @@
-import { useMemo, useCallback, Component, type ReactNode } from "react";
+import { useMemo, useCallback, useState, Component, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import {
@@ -11,6 +11,7 @@ import { CheckCircle2, Clock, Ban, ListChecks, Trophy, BarChart2, AlertTriangle,
 import type { RegistryDrillDown, RegionsIntent } from "@/App";
 import ActiveFilters from "@/components/shared/ActiveFilters";
 import { toRegionSummaries, pctColor, type MioSummary } from "@/lib/debureau";
+import { groupCompletionForms } from "@/lib/completionForm";
 import EmptyState from "@/components/shared/EmptyState";
 import ErrorState from "@/components/shared/ErrorState";
 import ActionQueueCard from "@/components/dashboard/ActionQueueCard";
@@ -177,6 +178,38 @@ function FilterChipBar() {
     sphere ? { key: "sphere", label: sphere,          onRemove: () => setSphere(null) } : null,
   ].filter((c): c is { key: string; label: string; onRemove: () => void } => c !== null);
   return <ActiveFilters items={items} onReset={reset} />;
+}
+
+// Форма закрытия: сотни формулировок сведены в категории, подписи полностью,
+// по нажатию на строку видны исходные формулировки.
+function CompletionFormList({ rows, color }: { rows: DashboardSummary["byCompletionForm"]; color: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const groups = useMemo(() => groupCompletionForms(rows), [rows]);
+  const max = Math.max(1, ...groups.map(g => g.total));
+  return (
+    <div className="cf-list">
+      {groups.map(g => {
+        const isOpen = open === g.category;
+        const shown = g.variants.slice(0, 6);
+        return (
+          <div key={g.category} className="cf-item">
+            <button type="button" className="cf-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : g.category)}
+              title={`${g.category}: ${g.total}, исполнено ${g.done}. Формулировок в реестре: ${g.variants.length}. Нажмите, чтобы увидеть.`}>
+              <span className="cf-label">{g.category}</span>
+              <span className="cf-bar"><span style={{ width: `${(g.total / max) * 100}%`, background: color }} /></span>
+              <span className="cf-num"><b>{g.total}</b><span className="cf-done">исп. {g.done}</span></span>
+            </button>
+            {isOpen && (
+              <div className="cf-variants">
+                {shown.map(v => <div key={v.text} className="cf-variant"><span className="cf-vn">{v.total}</span><span>{v.text}</span></div>)}
+                {g.variants.length > shown.length && <div className="cf-more">и еще {g.variants.length - shown.length} формулировок</div>}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 // Блок «Требуют внимания»: два входа сразу после сводных показателей.
@@ -581,21 +614,14 @@ function DashboardInner({
               <div className="card-hd">
                 <div className="card-title">Форма закрытия</div>
                 <div className="card-subtitle" style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  как закрываются исполненные рекомендации
+                  всего · исполнено
                   {status && <PartialFilterBadge />}
                 </div>
               </div>
               {(stats.byCompletionForm ?? []).length === 0 ? (
-                <EmptyState icon={BarChart2} title="Нет данных по форме закрытия" description="Появятся после накопления исполненных рекомендаций" />
+                <EmptyState icon={BarChart2} title="Форма закрытия не указана" />
               ) : (
-                <ChartErrorBoundary>
-                <HBarChart
-                  labels={(stats.byCompletionForm ?? []).map(r => r.completion_form)}
-                  values={(stats.byCompletionForm ?? []).map(r => r.total)}
-                  color={ct.monitoring}
-                  isCount
-                />
-                </ChartErrorBoundary>
+                <CompletionFormList rows={stats.byCompletionForm} color={ct.monitoring} />
               )}
             </div>
           </div>
