@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { downloadWithAuth } from '../lib/download';
+import { importRegistryFile } from '../lib/registryImport';
 
 const API_BASE = '';
 
@@ -99,23 +100,10 @@ export function AdminRegistryPage() {
     setImportResult(null);
 
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch(`${API_BASE}/api/admin/registry/import`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setImportResult(`Ошибка: ${data.error || res.statusText}`);
-      } else {
-        setImportResult(`Импорт завершён, строк: ${data.rows}`);
-      }
+      const outcome = await importRegistryFile(file);
+      if (outcome) setImportResult(outcome.text);
     } catch (err: any) {
-      setImportResult(`Ошибка запроса: ${err.message}`);
+      setImportResult(`Ошибка: ${err.message}`);
     } finally {
       setImporting(false);
     }
