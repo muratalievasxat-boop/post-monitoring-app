@@ -43,14 +43,14 @@ function Rating({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: s
         <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', padding: '8px 0 12px' }}>Рекомендаций МИО пока нет.</div>
       )}
       {withData.map((r, i) => (
-        <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+        <button key={r.region} type="button" className="deb-rating-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
           title={`${r.region}: исполнено ${r.done} из ${r.total}, просрочено ${r.overdue}`}
           style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 72px 40px', alignItems: 'center', gap: 8,
             padding: '6px 4px', border: 'none', borderBottom: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left', fontSize: 12.5,
             background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none' }}>
           <span style={{ color: 'hsl(var(--fg-meta))', fontWeight: 600 }}>{i + 1}</span>
-          <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
-          <Bar pct={r.pct} />
+          <span className="deb-rating-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
+          <span className="deb-rating-bar" style={{ display: 'flex' }}><Bar pct={r.pct} /></span>
           <span style={{ fontSize: 12, color: 'hsl(var(--fg-body))', textAlign: 'right', whiteSpace: 'nowrap' }}>{r.done} из {r.total}</span>
           <span style={{ fontWeight: 700, color: pctColor(r.pct), textAlign: 'right' }}>{r.pct}%</span>
         </button>
@@ -105,7 +105,7 @@ function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; r
       <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'hsl(var(--border))' }}>
         {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+      <div className="deb-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
         {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
           <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'hsl(var(--bg-elevated))' }}>
             <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -121,10 +121,10 @@ function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; r
             Просроченные, самые давние{data.total > data.items.length ? ` (${data.items.length} из ${data.total})` : ''}
           </div>
           {data.items.map(i => (
-            <div key={i.id} style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
-              <span style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
-              <span style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
-              <span style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
+            <div key={i.id} className="deb-od-row" style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
+              <span className="deb-od-meta" style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
+              <span className="deb-od-text" style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
+              <span className="deb-od-due" style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
             </div>
           ))}
         </div>
@@ -139,40 +139,39 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
     .sort((a, b) => b.pct - a.pct || b.total - a.total);
   if (!data.length) return null;
   const cols = 'minmax(130px,1.1fr) minmax(160px,2fr) 52px 92px 72px 82px 92px 74px';
-  const num = (n: number, t: number, color?: string) => (
-    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
+  const num = (n: number, t: number, color?: string, label?: string) => (
+    <span className="deb-sb-num" data-label={label} style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
       {n ? <>{n} <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{Math.round(n / t * 100)}%</span></> : '—'}
     </span>
   );
   const head = { fontSize: 11, fontWeight: 600, color: 'hsl(var(--fg-meta))', textAlign: 'right' as const };
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <div style={{ minWidth: 820 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, padding: '0 6px 6px', alignItems: 'end' }}>
-          <span style={{ ...head, textAlign: 'left' }}>Регион</span>
-          <span style={{ ...head, textAlign: 'left', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+    <div className="deb-sb" style={{ overflowX: 'auto' }}>
+      <div className="deb-sb-inner" style={{ minWidth: 820 }}>
+        <div className="deb-sb-head" style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, padding: '0 6px 6px', alignItems: 'end' }}>
+          <span className="deb-sb-hcol" style={{ ...head, textAlign: 'left' }}>Регион</span>
+          <span className="deb-sb-legend" style={{ ...head, textAlign: 'left', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {SEG.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>
               <span style={{ width: 9, height: 9, borderRadius: 2, background: s.color, border: s.key === 'rest' ? '1px solid #cbd5e1' : 'none' }} />{s.label}</span>)}
           </span>
-          <span style={head}>Всего</span><span style={head}>Исполнено</span><span style={head}>В работе</span>
-          <span style={head}>Просрочено</span><span style={head}>Не поддерж.</span><span style={head}>Без статуса</span>
+          {['Всего', 'Исполнено', 'В работе', 'Просрочено', 'Не поддерж.', 'Без статуса'].map(h => <span key={h} className="deb-sb-hcol" style={head}>{h}</span>)}
         </div>
         {data.map(r => (
-          <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+          <button key={r.region} type="button" className="deb-sb-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
             title={`${r.region}: показать рекомендации`}
             style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', width: '100%', padding: '6px', fontSize: 12.5,
               border: 'none', borderTop: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left',
               background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none', color: 'hsl(var(--fg-body))' }}>
-            <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
-            <span style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+            <span className="deb-sb-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
+            <span className="deb-sb-bar" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
               {SEG.map(s => { const v = r[s.key]; return v ? <span key={s.key} style={{ width: `${v / r.total * 100}%`, background: s.color }} /> : null; })}
             </span>
-            <span style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
-            {num(r.done, r.total, '#15803d')}
-            {num(r.inWork, r.total)}
-            {num(r.overdue, r.total, '#dc2626')}
-            {num(r.excluded, r.total)}
-            {num(r.rest, r.total)}
+            <span className="deb-sb-total" style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
+            {num(r.done, r.total, '#15803d', 'Исполнено')}
+            {num(r.inWork, r.total, undefined, 'В работе')}
+            {num(r.overdue, r.total, '#dc2626', 'Просрочено')}
+            {num(r.excluded, r.total, undefined, 'Не поддерж.')}
+            {num(r.rest, r.total, undefined, 'Без статуса')}
           </button>
         ))}
       </div>
@@ -599,13 +598,12 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   if (error || !summary) return <div className="content"><div className="card" style={{ padding: 20, color: '#dc2626' }}>Не удалось загрузить раздел</div></div>;
 
   return (
-    <div className="content" style={{ gap: 16 }}>
+    <div className="content debureau-page" style={{ gap: 16 }}>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>
+      <div className="deb-toolbar" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="deb-toolbar-desc" style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', flex: '1 1 260px', minWidth: 0 }}>
           Рекомендации по дебюрократизации местных исполнительных органов: {withData.length} из 20 регионов
         </div>
-        <div style={{ flex: 1 }} />
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить планы</button>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}

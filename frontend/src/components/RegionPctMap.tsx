@@ -104,11 +104,11 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
         </div>
       )}
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'center', marginTop: 8, fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 8, fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>
         <span>0%</span>
-        <div style={{ width: 180, height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${pctColor(0)}, ${pctColor(50)}, ${pctColor(100)})` }} />
-        <span>100% исполнено</span>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginLeft: 10 }}>
+        <div style={{ width: 'min(180px, 40%)', height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${pctColor(0)}, ${pctColor(50)}, ${pctColor(100)})` }} />
+        <span style={{ whiteSpace: 'nowrap' }}>100% исполнено</span>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
           <span style={{ width: 10, height: 10, borderRadius: 2, background: '#cbd5e1' }} /> рекомендаций нет
         </span>
       </div>
