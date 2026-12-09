@@ -7,7 +7,7 @@ const filePath = process.argv[2];
 
 if (!filePath) {
   console.error('Укажите путь к Excel-файлу');
-  console.error('Пример: node src/main.js "/Users/askhat/projects/post-monitoring-app/Пост-мониторинг свод на 06.04.xlsx"');
+  console.error('Пример: node src/main.js "./data/svod.xlsx"');
   process.exit(1);
 }
 

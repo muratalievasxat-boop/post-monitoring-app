@@ -12,43 +12,37 @@ import authRouter from './routes/auth.js';
 import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
 import { pool } from './db/pool.js';
+import { randomBytes } from 'crypto';
+import { LEAKED_PASSWORDS } from './lib/password.js';
+import { authMiddleware, requireRole } from './middleware/auth.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-export const TD_LIST = [
-  'город Астана',
-  'город Алматы',
-  'Акмолинская область',
-  'Актюбинская область',
-  'Алматинская область',
-  'Атырауская область',
-  'Западно-Казахстанская область',
-  'Жамбылская область',
-  'Карагандинская область',
-  'Костанайская область',
-  'Кызылординская область',
-  'Мангистауская область',
-  'Туркестанская область',
-  'Павлодарская область',
-  'Северо-Казахстанская область',
-  'Восточно-Казахстанская область',
-  'город Шымкент',
-  'Область Абай',
-  'Область Жетісу',
-  'Область Ұлытау',
-];
+export { TD_LIST } from './lib/tdList.js';
 
 const app = express();
 const port = process.env.PORT || 3002;
 
-app.use(cors());
-app.use(express.json());
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+// CORS: по умолчанию только тот же домен (фронтенд раздается этим же сервером).
+const corsOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
+if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/status-history/recent', async (_req, res) => {
+app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'analyst', 'viewer'), async (_req, res) => {
   try {
     const result = await pool.query(`
       select id, record_id, old_status, new_status, comment, changed_at
@@ -79,6 +73,15 @@ if (existsSync(frontendDist)) {
     res.sendFile(join(frontendDist, 'index.html'));
   });
 }
+
+// Ошибки (в том числе превышение размера файла) не раскрывают внутренние детали.
+// eslint-disable-next-line no-unused-vars
+app.use((err, _req, res, _next) => {
+  if (err && err.code === 'LIMIT_FILE_SIZE') return res.status(400).json({ error: 'Максимальный размер файла 10MB' });
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'Слишком большой запрос' });
+  console.error('unhandled error:', err && err.message);
+  res.status(500).json({ error: 'Ошибка сервера' });
+});
 
 async function createStatusHistoryTable() {
   try {
@@ -130,7 +133,7 @@ async function createCasesTables() {
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
         name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('admin', 'analyst', 'td')),
+        role TEXT NOT NULL CHECK (role IN ('admin', 'analyst', 'td', 'viewer')),
         td_name TEXT,
         created_at TIMESTAMPTZ DEFAULT now()
       )
@@ -232,18 +235,68 @@ async function createCasesExtended() {
   }
 }
 
-async function createDefaultAdmin() {
+async function migrateUsersSecurity() {
   try {
-    const existing = await pool.query("SELECT id FROM users WHERE email = 'admin@debiuro.kz'");
-    if (existing.rowCount > 0) return;
-    const hash = await bcrypt.hash('Admin123', 10);
-    await pool.query(
-      `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, $3, $4)`,
-      ['admin@debiuro.kz', hash, 'Администратор', 'admin']
-    );
-    console.log('[migration] default admin created: admin@debiuro.kz / Admin123');
+    // Роль viewer используется в коде, но не была разрешена ограничением таблицы.
+    await pool.query(`ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check`);
+    await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','analyst','td','viewer'))`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ`);
+    console.log('[migration] users security columns ready');
   } catch (e) {
-    console.error('[migration] default admin creation failed:', e.message);
+    console.error('[migration] users security failed:', e.message);
+  }
+}
+
+// Учетные записи с паролями, опубликованными в открытой истории репозитория
+// (администратор по умолчанию и 20 записей ТД из seed-скрипта), отключаются.
+async function disableLeakedPasswordAccounts() {
+  try {
+    const { rows } = await pool.query(
+      'SELECT id, email, password_hash FROM users WHERE is_active AND password_changed_at IS NULL'
+    );
+    let n = 0;
+    for (const u of rows) {
+      for (const pw of LEAKED_PASSWORDS) {
+        if (await bcrypt.compare(pw, u.password_hash)) {
+          await pool.query('UPDATE users SET is_active = false, must_change_password = true WHERE id = $1', [u.id]);
+          console.warn(`[security] отключена учетная запись с опубликованным паролем: ${u.email}`);
+          n++;
+          break;
+        }
+      }
+    }
+    console.log(`[security] проверка опубликованных паролей: отключено ${n}`);
+  } catch (e) {
+    console.error('[security] leaked password check failed:', e.message);
+  }
+}
+
+// Первый администратор создается только если в базе нет ни одного admin.
+// Пароль берется из ADMIN_INITIAL_PASSWORD или генерируется и выводится один раз.
+async function createInitialAdmin() {
+  try {
+    const existing = await pool.query("SELECT 1 FROM users WHERE role = 'admin' AND is_active LIMIT 1");
+    if (existing.rowCount > 0) return;
+    const email = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    if (!email) {
+      console.warn('[migration] нет активного администратора; задайте ADMIN_EMAIL, чтобы создать его при старте');
+      return;
+    }
+    const generated = !process.env.ADMIN_INITIAL_PASSWORD;
+    const password = process.env.ADMIN_INITIAL_PASSWORD || randomBytes(12).toString('base64url');
+    const hash = await bcrypt.hash(password, 12);
+    await pool.query(
+      `INSERT INTO users (email, password_hash, name, role, must_change_password)
+       VALUES ($1, $2, $3, 'admin', true)
+       ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash,
+         must_change_password = true, is_active = true`,
+      [email, hash, 'Администратор']
+    );
+    console.log(`[migration] initial admin ${email} created` + (generated ? `; временный пароль: ${password}` : ''));
+  } catch (e) {
+    console.error('[migration] initial admin creation failed:', e.message);
   }
 }
 
@@ -322,7 +375,9 @@ app.listen(port, async () => {
   await createCasesTables();
   await createTdSummariesTable();
   await createCasesExtended();
-  await createDefaultAdmin();
+  await migrateUsersSecurity();
+  await disableLeakedPasswordAccounts();
+  await createInitialAdmin();
   await renameStatus();
   await normalizeSpecificStatuses();
   await normalizeExistingStatuses();

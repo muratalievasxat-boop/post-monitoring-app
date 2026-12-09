@@ -6,7 +6,15 @@ import multer from 'multer';
 const router = Router();
 router.use(authMiddleware);
 
-const upload = multer({ storage: multer.memoryStorage() });
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
+
+// ТД видит и меняет только собственные кейсы и их вложения.
+async function canAccessCase(user, caseId) {
+  const { rows } = await pool.query('SELECT submitted_by FROM cases WHERE id = $1', [caseId]);
+  if (!rows[0]) return { ok: false, code: 404, error: 'Кейс не найден' };
+  if (user.role === 'td' && rows[0].submitted_by !== user.id) return { ok: false, code: 403, error: 'Нет доступа' };
+  return { ok: true };
+}
 
 const ALLOWED_MIMETYPES = [
   'application/pdf',
@@ -201,10 +209,12 @@ router.patch('/cycles/:id/close', requireRole('admin', 'analyst'), async (req, r
 router.get('/attachments/:attachmentId/download', async (req, res) => {
   try {
     const { rows } = await pool.query(
-      'SELECT filename, mimetype, data FROM case_attachments WHERE id = $1',
+      'SELECT case_id, filename, mimetype, data FROM case_attachments WHERE id = $1',
       [req.params.attachmentId]
     );
     if (!rows[0]) return res.status(404).json({ error: 'Файл не найден' });
+    const acc = await canAccessCase(req.user, rows[0].case_id);
+    if (!acc.ok) return res.status(acc.code).json({ error: acc.error });
     res.setHeader('Content-Type', rows[0].mimetype);
     res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].filename)}`);
     res.send(rows[0].data);
@@ -334,6 +344,8 @@ router.patch('/:id/status', requireRole('admin', 'analyst'), async (req, res) =>
 
 router.get('/:id/attachments', async (req, res) => {
   try {
+    const acc = await canAccessCase(req.user, req.params.id);
+    if (!acc.ok) return res.status(acc.code).json({ error: acc.error });
     const { rows } = await pool.query(
       'SELECT id, filename, mimetype, size_bytes, created_at FROM case_attachments WHERE case_id = $1 ORDER BY created_at ASC',
       [req.params.id]
@@ -345,7 +357,7 @@ router.get('/:id/attachments', async (req, res) => {
   }
 });
 
-router.post('/:id/attachments', upload.single('file'), async (req, res) => {
+router.post('/:id/attachments', requireRole('admin', 'analyst', 'td'), upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Файл не прикреплён' });
   const { originalname, mimetype, size, buffer } = req.file;
   if (!ALLOWED_MIMETYPES.includes(mimetype)) {
@@ -355,6 +367,8 @@ router.post('/:id/attachments', upload.single('file'), async (req, res) => {
     return res.status(400).json({ error: 'Максимальный размер файла 10MB' });
   }
   try {
+    const acc = await canAccessCase(req.user, req.params.id);
+    if (!acc.ok) return res.status(acc.code).json({ error: acc.error });
     const { rows: existing } = await pool.query(
       'SELECT COUNT(*)::int AS cnt FROM case_attachments WHERE case_id = $1',
       [req.params.id]

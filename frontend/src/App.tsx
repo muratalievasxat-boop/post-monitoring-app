@@ -9,6 +9,7 @@ import CasesDashboardPage from './pages/CasesDashboardPage'
 import CyclesPage from './pages/CyclesPage'
 import UsersPage from './pages/UsersPage'
 import LoginPage, { type AuthUser } from './pages/LoginPage'
+import ChangePasswordPage from './pages/ChangePasswordPage'
 import { Sidebar, type TabId } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { BottomNav } from './components/layout/BottomNav'
@@ -81,6 +82,10 @@ export function App() {
 
   if (!auth) {
     return <LoginPage onLogin={handleLogin} />
+  }
+
+  if (auth.user.must_change_password) {
+    return <ChangePasswordPage user={auth.user} onChanged={handleLogin} onLogout={handleLogout} />
   }
 
   const title =

@@ -2,12 +2,15 @@ services:
   - type: web
     name: post-monitoring-app
     runtime: node
-    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install
+    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install --omit=dev
     startCommand: node backend/src/main.js
+    healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: PORT
-        value: 3002
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_EMAIL
+        sync: false
       - key: NODE_ENV
         value: production
