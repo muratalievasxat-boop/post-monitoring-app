@@ -120,7 +120,7 @@ export function App() {
   const title =
     tab === 'dashboard' ? 'Дашборд'
     : tab === 'registry' ? 'Реестр'
-    : tab === 'update' ? 'Обновление'
+    : tab === 'update' ? 'История изменений'
     : tab === 'cases' ? 'Кейсы ТД'
     : tab === 'cases-dashboard' ? 'Аналитика кейсов'
     : tab === 'cycles' ? 'Циклы кейсов'

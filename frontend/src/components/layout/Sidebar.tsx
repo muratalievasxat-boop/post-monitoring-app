@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, Table2, RefreshCw, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange, Landmark } from 'lucide-react';
+import { LayoutDashboard, Table2, History, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange, Landmark } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 
 export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau';
@@ -19,7 +19,7 @@ const mainItems = [
 
 // Служебные разделы собраны в отдельную группу внизу меню.
 const systemItems = [
-  { id: 'update' as TabId, label: 'Обновление',       icon: RefreshCw, adminOnly: false },
+  { id: 'update' as TabId, label: 'История изменений', icon: History,   adminOnly: false },
   { id: 'export' as TabId, label: 'Импорт и экспорт', icon: Settings,  adminOnly: false },
   { id: 'users'  as TabId, label: 'Пользователи',     icon: Users,     adminOnly: true },
 ];
@@ -40,7 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
   const showCases = isAdmin || user?.role === 'analyst' || isTd || isViewer;
 
   const visibleMainItems = isTd ? [] : mainItems;
-  // Обновление и импорт видят администратор и аналитик, пользователей только администратор.
+  // Историю изменений и импорт видят администратор и аналитик, пользователей только администратор.
   const visibleSystemItems = systemItems.filter(({ adminOnly }) => (adminOnly ? isAdmin : isAnalyst));
 
   return (
