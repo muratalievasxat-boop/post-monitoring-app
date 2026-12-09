@@ -12,8 +12,7 @@ import authRouter from './routes/auth.js';
 import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
 import { pool } from './db/pool.js';
-import { randomBytes } from 'crypto';
-import { LEAKED_PASSWORDS } from './lib/password.js';
+import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -273,30 +272,55 @@ async function disableLeakedPasswordAccounts() {
   }
 }
 
-// Первый администратор создается только если в базе нет ни одного admin.
-// Пароль берется из ADMIN_INITIAL_PASSWORD или генерируется и выводится один раз.
+// Первый администратор создается, если в базе нет ни одного активного admin.
+// Одноразовый сброс: задайте в окружении ADMIN_EMAIL и ADMIN_RESET_CODE (любая
+// новая строка). Сброс выполняется один раз для каждого нового значения кода:
+// учетная запись ADMIN_EMAIL получает роль admin и временный пароль, который
+// выводится в журнал. Пароль берется из ADMIN_INITIAL_PASSWORD или генерируется.
 async function createInitialAdmin() {
   try {
-    const existing = await pool.query("SELECT 1 FROM users WHERE role = 'admin' AND is_active LIMIT 1");
-    if (existing.rowCount > 0) return;
+    await pool.query(`CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT now())`);
+    const admins = await pool.query("SELECT email FROM users WHERE role = 'admin' AND is_active ORDER BY id");
+    console.log(`[security] активные администраторы (${admins.rowCount}): ${admins.rows.map(r => r.email).join(', ') || 'нет'}`);
+
     const email = (process.env.ADMIN_EMAIL || '').toLowerCase().trim();
+    const resetCode = (process.env.ADMIN_RESET_CODE || '').trim();
+    let reason = null;
+    if (admins.rowCount === 0) reason = 'нет активного администратора';
+    if (resetCode) {
+      const done = await pool.query("SELECT value FROM app_settings WHERE key = 'admin_reset_code'");
+      if (done.rows[0]?.value === resetCode) {
+        console.log('[security] ADMIN_RESET_CODE уже использован; удалите переменную в настройках окружения');
+      } else {
+        reason = 'ADMIN_RESET_CODE';
+      }
+    }
+    if (!reason) return;
     if (!email) {
-      console.warn('[migration] нет активного администратора; задайте ADMIN_EMAIL, чтобы создать его при старте');
+      console.warn(`[security] ${reason}, но ADMIN_EMAIL не задан: администратор не создан`);
       return;
     }
     const generated = !process.env.ADMIN_INITIAL_PASSWORD;
-    const password = process.env.ADMIN_INITIAL_PASSWORD || randomBytes(12).toString('base64url');
+    const password = process.env.ADMIN_INITIAL_PASSWORD || generateTempPassword();
     const hash = await bcrypt.hash(password, 12);
     await pool.query(
-      `INSERT INTO users (email, password_hash, name, role, must_change_password)
-       VALUES ($1, $2, $3, 'admin', true)
+      `INSERT INTO users (email, password_hash, name, role, must_change_password, password_changed_at)
+       VALUES ($1, $2, $3, 'admin', true, date_trunc('second', now()))
        ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash,
-         must_change_password = true, is_active = true`,
+         must_change_password = true, is_active = true, password_changed_at = date_trunc('second', now())`,
       [email, hash, 'Администратор']
     );
-    console.log(`[migration] initial admin ${email} created` + (generated ? `; временный пароль: ${password}` : ''));
+    if (reason === 'ADMIN_RESET_CODE') {
+      await pool.query(
+        `INSERT INTO app_settings (key, value) VALUES ('admin_reset_code', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+        [resetCode]
+      );
+    }
+    console.log(`[security] администратор ${email} готов (${reason})` + (generated ? `; временный пароль: ${password}` : ''));
   } catch (e) {
-    console.error('[migration] initial admin creation failed:', e.message);
+    console.error('[security] initial admin failed:', e.message);
   }
 }
 
