@@ -1,0 +1,43 @@
+# Закрытая демо-копия с условными данными (docs/DEMO.md).
+# Создается в Render как отдельный Blueprint с путем render.demo.yaml.
+# Рабочий сервис, его переменные и база Neon этим файлом не затрагиваются.
+services:
+  - type: web
+    name: debureau-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install --omit=dev
+    startCommand: node backend/src/main.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: debureau-demo-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: NODE_ENV
+        value: production
+      - key: DEMO_MODE
+        value: "1"
+      # Пароли демо-учетных записей: Render генерирует случайные значения,
+      # посмотреть их можно в Environment сервиса. Удалите переменную, чтобы отключить запись.
+      - key: DEMO_PASSWORD_AUDIT
+        generateValue: true
+      - key: DEMO_PASSWORD_MONITOR
+        generateValue: true
+      - key: DEMO_PASSWORD_VIEWER
+        generateValue: true
+      - key: DEMO_PASSWORD_TD
+        generateValue: true
+
+databases:
+  - name: debureau-demo-db
+    plan: free
+    region: frankfurt
+    databaseName: debureau_demo
+    user: debureau_demo
+    # Доступ к базе только из частной сети Render (из демо-сервиса).
+    ipAllowList: []

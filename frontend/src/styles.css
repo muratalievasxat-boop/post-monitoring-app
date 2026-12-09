@@ -3417,3 +3417,24 @@ button {
   .debureau-page .deb-sb-num { display: block; text-align: left !important; font-size: 12px; white-space: nowrap !important; }
   .debureau-page .deb-sb-num::before { content: attr(data-label); display: block; font-size: 10px; color: hsl(var(--fg-meta)); line-height: 1.2; margin-bottom: 2px; white-space: normal; }
 }
+
+/* Пометка демо-копии (components/demo/DemoBanner.tsx). Не перехватывает клики. */
+.demo-banner {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1100;
+  padding: 2px 12px 3px;
+  border-radius: 0 0 8px 8px;
+  background: #b45309;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+html.demo-mode .sidebar-brand-sub { font-size: 0; }
+html.demo-mode .sidebar-brand-sub::after { content: 'ДЕМО'; font-size: 10px; }

@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool.js';
+import { demoWriteBlocked, DEMO_WRITE_ERROR } from '../demo/demoMode.js';
 
 // Секрет подписи токенов обязателен. Значения по умолчанию нет намеренно:
 // известный секрет позволяет выпустить токен с любой ролью без пароля.
@@ -35,6 +36,8 @@ export async function authMiddleware(req, res, next) {
       return res.status(401).json({ error: 'Сессия устарела, войдите снова' });
     }
     req.user = { id: u.id, email: u.email, name: u.name, role: u.role, td_name: u.td_name };
+    // Демо-копия: только просмотр, включая смену пароля.
+    if (demoWriteBlocked(req)) return res.status(403).json({ error: DEMO_WRITE_ERROR, demo_readonly: true });
     // До смены временного пароля доступны только /auth/me и /auth/change-password.
     if (u.must_change_password && !req.originalUrl.startsWith('/api/auth/')) {
       return res.status(403).json({ error: 'Необходимо сменить временный пароль', must_change_password: true });
