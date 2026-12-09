@@ -12,7 +12,7 @@ import { authMiddleware, requireRole } from '../middleware/auth.js';
 const router = express.Router();
 router.use(authMiddleware);
 
-const nonTd      = requireRole('admin', 'analyst', 'viewer');
+const nonTd      = requireRole('admin', 'analyst', 'viewer', 'monitor');
 const adminAnalyst = requireRole('admin', 'analyst');
 
 router.get('/filters', nonTd, async (req, res) => {

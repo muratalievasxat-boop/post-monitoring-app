@@ -23,7 +23,7 @@ export function BottomNav({ current, onChange, user, onOpenMore, isDrawerOpen }:
 
   return (
     <nav className="bottom-nav" aria-label="Нижняя навигация">
-      {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+      {NAV_ITEMS.filter(({ id }) => !(user?.role === 'monitor' && id === 'cases')).map(({ id, label, icon: Icon }) => {
         const isActive = current === id || (id === 'cases' && current === 'cases-dashboard');
         return (
           <button

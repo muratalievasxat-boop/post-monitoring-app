@@ -211,7 +211,7 @@ interface RegistryPageProps {
 
 export default function RegistryPage({ drillDown, onDrillDownApplied, user, section, region = '', regions = [], onRegionChange }: RegistryPageProps = {}) {
   const isMio = section === 'mio';
-  const isViewer = user?.role === 'viewer';
+  const isViewer = user?.role === 'viewer' || user?.role === 'monitor';
   // Filter state
   const [search, setSearch] = useState("");
   const [cycle, setCycle] = useState(ALL);

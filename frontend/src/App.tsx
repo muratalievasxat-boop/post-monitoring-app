@@ -30,6 +30,7 @@ function loadAuth(): { token: string; user: AuthUser } | null {
 }
 
 const TD_ALLOWED_TABS: TabId[] = ['cases'];
+const MONITOR_ALLOWED_TABS: TabId[] = ['dashboard', 'registry'];
 
 export function App() {
   const [auth, setAuth] = useState<{ token: string; user: AuthUser } | null>(loadAuth)
@@ -71,6 +72,7 @@ export function App() {
 
   function handleTabChange(newTab: TabId) {
     if (auth?.user.role === 'td' && !TD_ALLOWED_TABS.includes(newTab)) return;
+    if (auth?.user.role === 'monitor' && !MONITOR_ALLOWED_TABS.includes(newTab)) return;
     setTab(newTab);
     setSidebarOpen(false);
   }
@@ -120,7 +122,7 @@ export function App() {
         <Topbar title={title} theme={theme} onToggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} onMenuToggle={() => setSidebarOpen(o => !o)} user={auth.user} />
         <main className="page-content">
           {tab === 'dashboard' && auth.user.role !== 'td' && (
-            <DashboardPage onDrillDown={handleDrillDown} role={auth.user.role as 'admin' | 'analyst' | 'viewer'} />
+            <DashboardPage onDrillDown={handleDrillDown} role={(auth.user.role === 'monitor' ? 'viewer' : auth.user.role) as 'admin' | 'analyst' | 'viewer'} />
           )}
           {tab === 'registry' && auth.user.role !== 'td' && (
             <RegistryPage
