@@ -297,7 +297,7 @@ export function AdminRegistryPage() {
         .admin-page-head p {
           margin: 0;
           font-size: 13.5px;
-          color: #64748b;
+          color: #5d6679;
           max-width: 640px;
           line-height: 1.6;
         }
@@ -325,7 +325,7 @@ export function AdminRegistryPage() {
         .admin-card-head p {
           margin: 0;
           font-size: 13px;
-          color: #64748b;
+          color: #5d6679;
           line-height: 1.55;
         }
 
@@ -358,7 +358,7 @@ export function AdminRegistryPage() {
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.05em;
-          color: #64748b;
+          color: #5d6679;
         }
 
         .admin-file-field input[type="file"] {
@@ -376,7 +376,7 @@ export function AdminRegistryPage() {
         }
 
         .admin-file-field input[type="file"]:focus {
-          border-color: #2563eb;
+          border-color: #1461b8;
           box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
         }
 
@@ -419,7 +419,7 @@ export function AdminRegistryPage() {
 
         .admin-registry-page select:focus,
         .admin-registry-page input:not([type="file"]):focus {
-          border-color: #2563eb;
+          border-color: #1461b8;
           box-shadow: 0 0 0 3px rgba(37,99,235,0.10);
         }
 
@@ -438,12 +438,12 @@ export function AdminRegistryPage() {
           border: none;
           cursor: pointer;
           color: #fff;
-          background: #2563eb;
+          background: #1461b8;
           transition: background 0.18s;
           white-space: nowrap;
         }
 
-        .admin-primary-btn:hover:enabled { background: #1d4ed8; }
+        .admin-primary-btn:hover:enabled { background: #115097; }
         .admin-primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
         .admin-secondary-btn {
@@ -483,7 +483,7 @@ export function AdminRegistryPage() {
 
         .admin-error-box {
           background: #fef2f2;
-          color: #991b1b;
+          color: #af1d1d;
           border: 1px solid #fecaca;
           border-radius: 10px;
           padding: 11px 14px;

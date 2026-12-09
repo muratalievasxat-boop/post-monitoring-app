@@ -11,21 +11,22 @@ interface HistoryItem {
   changed_at: string;
 }
 
-function getStatusColor(status?: string | null): string {
+// Единые цвета статусов, как в реестре (docs/DESIGN.md).
+function statusTone(status?: string | null): string | null {
   const s = (status || "").toLowerCase().trim();
-  if (s === "исполнено") return "#16a34a";
-  if (s.startsWith("в работе")) return "#2563eb";
-  if (s.startsWith("не поддерживается")) return "#dc2626";
-  if (s.includes("снятия с контроля")) return "#d97706";
-  return "#94a3b8";
+  if (s.includes("исполнено")) return "done";
+  if (s.includes("в работе")) return "active";
+  if (s.includes("не поддерживается") || s.includes("снятия с контроля")) return "excluded";
+  return null;
 }
 
 function StatusPill({ status }: { status: string | null }) {
   return (
     <span style={{
-      background: getStatusColor(status),
-      color: "#fff", borderRadius: 6,
-      padding: "2px 8px", fontSize: 11, fontWeight: 600,
+      background: statusTone(status) ? `hsl(var(--status-${statusTone(status)}-soft))` : "hsl(var(--bg-elevated))",
+      color: statusTone(status) ? `hsl(var(--status-${statusTone(status)}-fg))` : "hsl(var(--fg-meta))",
+      borderRadius: 6,
+      padding: "2px 8px", fontSize: 12, fontWeight: 600,
       whiteSpace: "nowrap", display: "inline-block",
     }}>
       {status || "—"}

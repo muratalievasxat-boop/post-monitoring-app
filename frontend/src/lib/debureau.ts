@@ -58,5 +58,5 @@ export function pctColor(pct: number | null | undefined): string {
     return `rgb(${Math.round(ar + (br - ar) * t)},${Math.round(ag + (bg - ag) * t)},${Math.round(ab + (bb - ab) * t)})`;
   };
   const x = Math.max(0, Math.min(100, pct));
-  return x < 50 ? lerp('#dc2626', '#d97706', x / 50) : lerp('#d97706', '#16a34a', (x - 50) / 50);
+  return x < 50 ? lerp('#cc2424', '#ce7509', x / 50) : lerp('#ce7509', '#1f8455', (x - 50) / 50);
 }

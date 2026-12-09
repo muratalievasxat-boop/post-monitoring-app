@@ -66,44 +66,31 @@ function statusClass(status?: string | null): string {
   if (s === "исполнено") return "done";
   if (s.startsWith("в работе")) return "work";
   if (s.includes("снятия с контроля")) return "excluded";
-  if (s.startsWith("не поддерживается")) return "overdue";
+  if (s.startsWith("не поддерживается")) return "excluded";
   return "work";
 }
 
-function getStatusColor(status?: string | null): string {
+// Единые цвета статусов (docs/DESIGN.md): исполнено зеленый, в работе янтарный,
+// не поддерживается и снятие с контроля серо-синий. Красный оставлен только
+// для просрочки, чтобы он не смешивался с другими значениями.
+type StatusTone = "done" | "active" | "excluded" | "none";
+
+function statusTone(status?: string | null): StatusTone {
   const s = (status || "").toLowerCase().trim();
-  if (s === "исполнено") return "#16a34a";
-  if (s.startsWith("в работе")) return "#2563eb";
-  if (s.startsWith("не поддерживается")) return "#dc2626";
-  if (s.includes("снятия с контроля")) return "#d97706";
-  return "#94a3b8";
+  if (s.includes("исполнено")) return "done";
+  if (s.includes("в работе")) return "active";
+  if (s.includes("не поддерживается") || s.includes("исключ") || s.includes("снятия с контроля") || s.includes("для снятия")) return "excluded";
+  return "none";
 }
 
 function statusBadgeStyle(status?: string | null, clickable = false): React.CSSProperties {
-  const s = (status || "").toLowerCase();
-  const isWork = s.includes("в работе");
-  const isDone = s.includes("исполнено");
-  const isOverdue = s.includes("не поддерживается") && !s.includes("исключ");
-  const isExcluded = s.includes("исключ") || s.includes("снятия с контроля") || s.includes("для снятия");
-
-  const bg = isDone ? "hsl(var(--status-done-soft))"
-    : isWork ? "hsl(var(--status-active-soft))"
-    : isOverdue ? "hsl(var(--status-overdue-soft))"
-    : isExcluded ? "hsl(var(--status-excluded-soft))"
-    : "hsl(var(--bg-elevated))";
-
-  const color = isDone ? "hsl(var(--status-done))"
-    : isWork ? "hsl(var(--status-active))"
-    : isOverdue ? "hsl(var(--status-overdue))"
-    : isExcluded ? "hsl(var(--status-excluded))"
-    : "hsl(var(--fg-meta))";
-
+  const tone = statusTone(status);
   return {
-    background: bg,
-    color,
+    background: tone === "none" ? "hsl(var(--bg-elevated))" : `hsl(var(--status-${tone}-soft))`,
+    color: tone === "none" ? "hsl(var(--fg-meta))" : `hsl(var(--status-${tone}-fg))`,
     borderRadius: 999,
     padding: "3px 10px",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     cursor: clickable ? "pointer" : "default",
     whiteSpace: "nowrap",
@@ -118,12 +105,13 @@ function statusBadgeStyle(status?: string | null, clickable = false): React.CSSP
 }
 
 function miniStatusBadge(status?: string | null): React.CSSProperties {
+  const tone = statusTone(status);
   return {
-    background: getStatusColor(status),
-    color: "#fff",
+    background: tone === "none" ? "hsl(var(--bg-elevated))" : `hsl(var(--status-${tone}-soft))`,
+    color: tone === "none" ? "hsl(var(--fg-meta))" : `hsl(var(--status-${tone}-fg))`,
     borderRadius: 4,
     padding: "1px 6px",
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     whiteSpace: "nowrap",
     display: "inline-block",
@@ -526,9 +514,9 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             style={{
               height: 28, padding: "0 12px",
               borderRadius: 14, fontSize: 12, fontWeight: 600, fontFamily: "inherit",
-              border: `1.5px solid ${includeCo ? "#2563eb" : "hsl(var(--border))"}`,
-              background: includeCo ? "#eff6ff" : "transparent",
-              color: includeCo ? "#1d4ed8" : "hsl(var(--muted-foreground))",
+              border: `1.5px solid ${includeCo ? "#1461b8" : "hsl(var(--border))"}`,
+              background: includeCo ? "hsl(var(--status-info-soft))" : "transparent",
+              color: includeCo ? "#115097" : "hsl(var(--muted-foreground))",
               cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5,
               transition: "all 0.15s",
             }}
@@ -563,7 +551,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             style={{
               height: 28, padding: "0 12px", borderRadius: 6,
               fontSize: 12, fontWeight: 700, fontFamily: "inherit",
-              background: "#2563eb", color: "#fff", border: "none", cursor: "pointer",
+              background: "#1461b8", color: "#fff", border: "none", cursor: "pointer",
             }}
           >
             Изменить статус
@@ -572,7 +560,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             onClick={() => setSelectedIds(new Set())}
             style={{
               marginLeft: "auto", background: "none", border: "none",
-              color: "#94a3b8", cursor: "pointer", fontSize: 12, padding: "0 4px",
+              color: "#738196", cursor: "pointer", fontSize: 12, padding: "0 4px",
             }}
           >
             ✕ Снять выбор
@@ -697,7 +685,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                   ))}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={isViewer ? 8 : 9} style={{ textAlign: "center", padding: "24px", color: "#64748b" }}>
+                      <td colSpan={isViewer ? 8 : 9} style={{ textAlign: "center", padding: "24px", color: "#5d6679" }}>
                         Нет данных для отображения
                       </td>
                     </tr>

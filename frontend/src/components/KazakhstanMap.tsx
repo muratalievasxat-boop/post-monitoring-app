@@ -39,9 +39,9 @@ const EN_TO_RU: Record<string, string> = {
 
 function scoreColor(score: number | undefined): string {
   if (score == null) return '#cbd5e1';
-  if (score >= 2.0) return '#16a34a';
-  if (score >= 1.0) return '#d97706';
-  return '#dc2626';
+  if (score >= 2.0) return '#1f8455';
+  if (score >= 1.0) return '#ce7509';
+  return '#cc2424';
 }
 
 const W = 800;
@@ -187,7 +187,7 @@ export default function KazakhstanMap({ stats, onClickRegion }: Props) {
               <>
                 <div style={{ color: 'hsl(var(--muted-foreground))' }}>
                   Подано: <strong style={{ color: 'hsl(var(--foreground))' }}>{stat.total}</strong>
-                  {' · '}Принято: <strong style={{ color: '#16a34a' }}>{stat.accepted}</strong>
+                  {' · '}Принято: <strong style={{ color: '#1f8455' }}>{stat.accepted}</strong>
                 </div>
                 <div style={{ marginTop: 3, color: 'hsl(var(--muted-foreground))' }}>
                   Баллы: <strong style={{ color: scoreColor(stat.score) }}>{stat.score.toFixed(2)}</strong>
@@ -202,9 +202,9 @@ export default function KazakhstanMap({ stats, onClickRegion }: Props) {
 
       <div style={{ display: 'flex', gap: 16, justifyContent: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         {[
-          { color: '#16a34a', label: '≥ 2.0 балла' },
-          { color: '#d97706', label: '1.0–1.9 балла' },
-          { color: '#dc2626', label: '< 1.0 балла' },
+          { color: '#1f8455', label: '≥ 2.0 балла' },
+          { color: '#ce7509', label: '1.0–1.9 балла' },
+          { color: '#cc2424', label: '< 1.0 балла' },
           { color: '#cbd5e1', label: 'Нет данных' },
         ].map(({ color, label }) => (
           <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11 }}>

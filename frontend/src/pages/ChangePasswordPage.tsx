@@ -69,10 +69,10 @@ export default function ChangePasswordPage({ user, onChanged, onLogout }: Props)
             <input type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required style={inputStyle} />
           </div>
           {error && (
-            <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
+            <div style={{ fontSize: 13, color: '#cc2424', background: 'hsl(var(--status-overdue-soft))', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
           )}
           <button type="submit" disabled={loading}
-            style={{ marginTop: 4, padding: '10px 0', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700, fontSize: 14, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
+            style={{ marginTop: 4, padding: '10px 0', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontWeight: 700, fontSize: 14, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
             {loading ? 'Сохранение...' : 'Сменить пароль'}
           </button>
           <button type="button" onClick={onLogout}

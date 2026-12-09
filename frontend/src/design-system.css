@@ -1,0 +1,483 @@
+/* =====================================================================
+   Единая система оформления (design system)
+   ---------------------------------------------------------------------
+   Подключается последним (после styles.css) и задает общие правила для
+   всех разделов: цвета, шрифт, размеры текста, отступы, элементы
+   управления, таблицы, метки статусов, фокус и мобильную версию.
+   Описание и правила применения: docs/DESIGN.md.
+
+   Принцип: страницы используют только токены ниже (hsl(var(--...))),
+   а не прямые коды цветов. Тогда светлая и темная темы и контраст
+   меняются в одном месте.
+   ===================================================================== */
+
+/* ── 1. Токены ─────────────────────────────────────────────────────── */
+:root {
+  /* Шрифт: один гарнитурный ряд, локальные файлы (без Google Fonts,
+     система работает в закрытой сети). Цифры моноширинные через
+     font-variant-numeric, отдельный моноширинный шрифт не нужен. */
+  --font-sans: 'Inter Tight Variable', 'Inter Tight', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: var(--font-sans);
+
+  /* Размеры текста */
+  --fs-2xs: 11px;   /* только служебные подписи в верхнем регистре */
+  --fs-xs: 12px;    /* подписи, метки, вторичный текст */
+  --fs-sm: 13px;    /* основной текст таблиц и форм */
+  --fs-md: 14px;    /* основной текст карточек */
+  --fs-lg: 16px;    /* заголовок карточки */
+  --fs-xl: 20px;    /* заголовок страницы на телефоне */
+  --fs-2xl: 24px;   /* заголовок страницы */
+  --fs-kpi: 28px;   /* крупные показатели */
+
+  /* Отступы: шаг 4 px */
+  --sp-1: 4px;  --sp-2: 8px;  --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px;
+
+  /* Скругления */
+  --r-1: 4px; --r-2: 6px; --r-3: 10px; --r-4: 12px;
+
+  /* Элементы управления */
+  --control-h: 36px;
+  --control-r: 8px;
+
+  /* Фирменный цвет: глубокий синий. Прежний голубой (199 89% 48%) давал
+     контраст белого текста 2,8:1, ниже нормы WCAG AA (4,5:1). */
+  --accent:   212 80% 40%;   /* #1460b8, белый текст 6,0:1 */
+  --accent-2: 212 80% 33%;   /* нажатие и наведение */
+  --indigo:   228 62% 52%;
+
+  /* Текст: вторичный и служебный цвет подняты до контраста 4,5:1 и выше */
+  --fg-headline:  222 40% 11%;
+  --fg-body:      222 28% 18%;
+  --fg-secondary: 222 18% 33%;
+  --fg-meta:      222 13% 42%;   /* #5f6778, 5,9:1 на белом */
+  --fg-dim:       222 10% 54%;   /* только для неактивных элементов */
+
+  /* Границы: поле ввода видно на белом фоне (3:1 для элементов управления) */
+  --border-hair:   220 16% 90%;
+  --border-div:    220 14% 84%;
+  --border-strong: 220 12% 62%;
+  --border-input:  220 11% 60%;   /* рамка поля ввода, 3:1 */
+
+  /* Статусы. Основной цвет для заливок и полос, -fg для текста на светлом
+     фоне (контраст 4,5:1 и выше), -soft для подложек меток. Значения
+     совпадают с цветами карты и диаграмм. */
+  --status-done:         152 62% 32%;
+  --status-done-fg:      152 70% 25%;
+  --status-done-soft:    152 62% 32% / 0.12;
+  --status-active:       33 92% 42%;
+  --status-active-fg:    28 90% 31%;
+  --status-active-soft:  33 92% 42% / 0.14;
+  --status-overdue:      0 70% 47%;
+  --status-overdue-fg:   0 72% 40%;
+  --status-overdue-soft: 0 70% 47% / 0.10;
+  --status-excluded:     217 14% 52%;
+  --status-excluded-fg:  217 18% 36%;
+  --status-excluded-soft: 217 14% 52% / 0.13;
+  --status-info:         212 80% 40%;
+  --status-info-fg:      212 80% 34%;
+  --status-info-soft:    212 80% 40% / 0.10;
+
+  /* Фокус с клавиатуры */
+  --focus-ring: 0 0 0 3px hsl(var(--accent) / 0.35);
+
+  /* Тени: одна для карточек, одна для всплывающих окон */
+  --shadow-sm: 0 1px 2px hsl(222 40% 10% / 0.05);
+  --shadow-md: 0 4px 14px hsl(222 40% 10% / 0.08);
+
+  /* Совместимость со старыми именами */
+  --primary: var(--accent);
+  --ring: var(--accent);
+  --input: var(--border-div);
+  --destructive: var(--status-overdue);
+}
+
+[data-theme="dark"] {
+  --accent:   212 92% 66%;
+  --accent-2: 212 92% 74%;
+  --fg-headline:  210 40% 96%;
+  --fg-body:      215 28% 86%;
+  --fg-secondary: 215 20% 72%;
+  --fg-meta:      215 15% 62%;
+  --fg-dim:       215 12% 46%;
+  --border-hair:   217 30% 16%;
+  --border-div:    217 28% 23%;
+  --border-strong: 217 24% 38%;
+  --border-input:  217 18% 44%;
+
+  --status-done:         150 58% 45%;
+  --status-done-fg:      150 60% 58%;
+  --status-done-soft:    150 58% 45% / 0.16;
+  --status-active:       35 90% 55%;
+  --status-active-fg:    38 92% 64%;
+  --status-active-soft:  35 90% 55% / 0.16;
+  --status-overdue:      0 75% 60%;
+  --status-overdue-fg:   0 85% 72%;
+  --status-overdue-soft: 0 75% 60% / 0.16;
+  --status-excluded:     217 16% 62%;
+  --status-excluded-fg:  217 20% 74%;
+  --status-excluded-soft: 217 16% 62% / 0.16;
+  --status-info:         212 92% 66%;
+  --status-info-fg:      212 92% 76%;
+  --status-info-soft:    212 92% 66% / 0.16;
+
+  --primary: var(--accent);
+  --ring: var(--accent);
+  --input: var(--border-div);
+  --destructive: var(--status-overdue);
+  --primary-foreground: 222 47% 8%;
+}
+
+/* ── 2. Основа ─────────────────────────────────────────────────────── */
+body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  font-feature-settings: normal;
+  text-rendering: optimizeLegibility;
+}
+
+/* Все числа в интерфейсе одной ширины: колонки и показатели не «прыгают». */
+table, .kpi-value, .sum-metric-value, .tabular { font-variant-numeric: tabular-nums; }
+
+/* Фокус с клавиатуры виден на всех интерактивных элементах. */
+:where(a, button, [role="button"], [tabindex], input, select, textarea, summary):focus-visible {
+  outline: 2px solid hsl(var(--accent));
+  outline-offset: 2px;
+  border-radius: var(--control-r);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── 3. Каркас: меню, верхняя панель, область страницы ───────────── */
+/* Раньше отступы складывались из трех слоев (.main, .page-content и
+   корня страницы): содержимое начиналось на 136 px ниже края и на 72 px
+   правее меню. Теперь один отступ у .page-content. */
+.main { padding: 0 !important; background: hsl(var(--bg-page)); }
+
+.topbar {
+  margin: 0 !important;
+  height: 56px;
+  padding: 0 var(--sp-8);
+  background: hsl(var(--bg-card) / 0.92);
+  backdrop-filter: saturate(1.4) blur(8px);
+  border-bottom: 1px solid hsl(var(--border-hair));
+}
+.topbar-title {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: hsl(var(--fg-headline));
+}
+
+.page-content { padding: var(--sp-6) var(--sp-8) var(--sp-8); }
+.page-content > :is(.dashboard-page, .content, .registry-card) { padding: 0 !important; }
+
+.sidebar { gap: var(--sp-4); }
+.sidebar-brand-mark {
+  background: hsl(var(--accent));
+  color: hsl(var(--primary-foreground));
+  box-shadow: none;
+  border-radius: var(--r-2);
+}
+.sidebar-brand-title { font-size: var(--fs-sm); }
+.sidebar-brand-sub,
+.sidebar-section-label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: hsl(var(--fg-meta));
+}
+.sidebar-item {
+  min-height: 36px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: hsl(var(--fg-secondary));
+  border-radius: var(--control-r);
+}
+.sidebar-item:hover { color: hsl(var(--fg-headline)); }
+.sidebar-item.active {
+  background: hsl(var(--accent) / 0.09);
+  border-color: transparent;
+  color: hsl(var(--accent));
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 hsl(var(--accent));
+}
+.sidebar-item.active svg { color: hsl(var(--accent)); }
+
+/* Элементы сетки не растягивают колонку по самому длинному содержимому:
+   на телефоне карточки не выходят за правый край. */
+.dashboard-row-2 > *, .dashboard-row-3 > *, .funnel-queue-col > *, .kpi-grid > *,
+.sum-tiles > *, .grid-3 > *, .debureau-2col > * { min-width: 0; }
+@media (max-width: 1023px) {
+  .dashboard-row-2, .dashboard-row-3 { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+/* ── 4. Карточки ───────────────────────────────────────────────────── */
+.card,
+.chart-card {
+  border-radius: var(--r-4);
+  border: 1px solid hsl(var(--border-hair));
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
+}
+.card-title,
+.detail-block-title {
+  font-size: var(--fs-lg) !important;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: hsl(var(--fg-headline));
+}
+.card-subtitle,
+.card-meta { font-size: var(--fs-xs); color: hsl(var(--fg-meta)); }
+.sum-tile-title { font-size: 18px; }
+
+/* ── 5. Кнопки ─────────────────────────────────────────────────────── */
+.btn-primary,
+.admin-primary-btn,
+.btn-secondary,
+.secondary-btn,
+.reset-btn,
+.open-list-btn,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border-radius: var(--control-r) !important;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color .12s, border-color .12s, color .12s;
+}
+.btn-primary,
+.admin-primary-btn {
+  background: hsl(var(--accent)) !important;
+  border: 1px solid hsl(var(--accent)) !important;
+  color: hsl(var(--primary-foreground)) !important;
+}
+.btn-primary:hover:not(:disabled),
+.admin-primary-btn:hover:not(:disabled) {
+  background: hsl(var(--accent-2)) !important;
+  border-color: hsl(var(--accent-2)) !important;
+}
+.btn-secondary,
+.secondary-btn,
+.reset-btn,
+.open-list-btn {
+  background: hsl(var(--bg-card)) !important;
+  border: 1px solid hsl(var(--border-div)) !important;
+  color: hsl(var(--fg-headline)) !important;
+}
+.btn-secondary:hover:not(:disabled),
+.secondary-btn:hover:not(:disabled),
+.reset-btn:hover:not(:disabled),
+.open-list-btn:hover:not(:disabled) {
+  background: hsl(var(--bg-elevated)) !important;
+  border-color: hsl(var(--border-strong)) !important;
+}
+.open-list-btn--danger {
+  border-color: hsl(var(--status-overdue) / 0.5) !important;
+  color: hsl(var(--status-overdue-fg)) !important;
+}
+.open-list-btn--danger:hover:not(:disabled) {
+  background: hsl(var(--status-overdue-soft)) !important;
+  border-color: hsl(var(--status-overdue)) !important;
+}
+:is(.btn-primary, .admin-primary-btn, .btn-secondary, .secondary-btn, .reset-btn, .open-list-btn):disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ── 6. Поля ввода и списки ────────────────────────────────────────── */
+.search-input,
+.filter-select,
+.form-input,
+.form-select,
+.form-textarea,
+.text-input,
+.textarea,
+.export-select,
+.export-filter-select,
+.admin-field input,
+.admin-field select,
+.page-content select,
+.page-content input[type="text"],
+.page-content input[type="search"],
+.page-content input[type="email"],
+.page-content input[type="password"],
+.page-content input[type="date"],
+.page-content input[type="number"],
+.page-content textarea {
+  min-height: var(--control-h);
+  border: 1px solid hsl(var(--border-input)) !important;
+  border-radius: var(--control-r) !important;
+  background-color: hsl(var(--bg-card)) !important;
+  color: hsl(var(--fg-headline)) !important;
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  box-shadow: none;
+  transition: border-color .12s, box-shadow .12s;
+}
+.page-content textarea { min-height: 80px; }
+:is(.search-input, .filter-select, .form-input, .form-select, .form-textarea, .export-select, .page-content select, .page-content input, .page-content textarea):hover {
+  border-color: hsl(var(--fg-meta)) !important;
+}
+:is(.search-input, .filter-select, .form-input, .form-select, .form-textarea, .export-select, .page-content select, .page-content input, .page-content textarea):focus {
+  outline: none;
+  border-color: hsl(var(--accent)) !important;
+  box-shadow: var(--focus-ring) !important;
+}
+::placeholder { color: hsl(var(--fg-meta)); opacity: 1; }
+.page-content input[type="checkbox"],
+.page-content input[type="radio"] {
+  min-height: 0;
+  accent-color: hsl(var(--accent));
+  width: 16px; height: 16px;
+}
+.form-label,
+.export-label {
+  font-size: var(--fs-xs) !important;
+  font-weight: 600 !important;
+  color: hsl(var(--fg-secondary)) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+/* ── 7. Таблицы ────────────────────────────────────────────────────── */
+.page-content table { border-collapse: collapse; }
+.page-content table thead th {
+  font-size: var(--fs-xs) !important;
+  font-weight: 600 !important;
+  color: hsl(var(--fg-secondary)) !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  background: hsl(var(--bg-elevated));
+  border-bottom: 1px solid hsl(var(--border-div)) !important;
+  text-align: left;
+  vertical-align: bottom;
+}
+.page-content table tbody td {
+  border-bottom: 1px solid hsl(var(--border-hair));
+  vertical-align: top;
+}
+.page-content table tbody tr:hover > td { background: hsl(var(--accent) / 0.035); }
+
+/* Реестр: ширина колонок по содержимому. Колонке статуса хватает 150 px
+   (раньше 220 px при метке около 90 px), освободившееся место отдано
+   ответственному органу, который раньше переносился по слогам. */
+.registry-card .data-table-compact th.col-sphere   { width: 11% !important; }
+.registry-card .data-table-compact th.col-proposal { width: auto !important; }
+.registry-card .data-table-compact th.col-org      { width: 16% !important; }
+.registry-card .data-table-compact th.col-deadline { width: 100px !important; }
+.registry-card .data-table-compact th.col-status   { width: 150px !important; }
+.registry-card .data-table-compact th.col-actions  { width: 116px !important; }
+.data-table td, .registry-card .org-cell, .registry-card .org-cell.org-cell--wrap {
+  hyphens: manual !important; -webkit-hyphens: manual !important; overflow-wrap: break-word !important;
+}
+.registry-card .btn-link {
+  font-size: var(--fs-xs) !important;
+  font-weight: 600;
+  min-height: 28px;
+  border-radius: var(--r-2);
+  color: hsl(var(--accent));
+}
+
+/* ── 8. Метки статусов ─────────────────────────────────────────────── */
+/* Цвет текста на подложке берется из -fg: контраст 4,5:1 и выше. */
+.status-badge,
+.badge {
+  font-family: inherit;
+  font-weight: 600;
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+
+/* ── 9. Показатели (KPI) ───────────────────────────────────────────── */
+/* Одна схема для дашборда, раздела МИО и аналитики кейсов: подпись
+   обычным регистром, крупное число, строка пояснения, цветная полоса
+   слева обозначает статус. */
+.kpi-card { border-radius: var(--r-4); padding: var(--sp-4) var(--sp-5); gap: 6px; box-shadow: var(--shadow-sm); }
+.kpi-label {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: hsl(var(--fg-secondary));
+}
+.kpi-value { font-family: var(--font-sans); font-size: var(--fs-kpi); font-weight: 700; letter-spacing: -0.02em; }
+.kpi-foot, .kpi-pct { font-family: var(--font-sans); font-size: var(--fs-xs); color: hsl(var(--fg-meta)); }
+.kpi-open { color: hsl(var(--status-overdue-fg)); font-weight: 600; font-size: var(--fs-xs); }
+.kpi-card--red .kpi-value { color: hsl(var(--status-overdue-fg)); }
+.sum-metric { border-radius: var(--r-3); padding: 10px 12px; }
+.sum-metric-label { font-size: var(--fs-xs); color: hsl(var(--fg-secondary)); }
+.sum-metric-value { font-size: 24px; }
+.sum-metric--red .sum-metric-value { color: hsl(var(--status-overdue-fg)); }
+
+/* Служебные подписи, которые раньше набирались моноширинным шрифтом
+   в верхнем регистре, теперь обычным шрифтом. */
+.progress-legend, .funnel-meta, .card-hd-meta { font-family: var(--font-sans); }
+
+/* ── 10. Модальные окна ────────────────────────────────────────────── */
+.modal-card, .modal { border-radius: var(--r-4); box-shadow: var(--shadow-md), 0 0 0 1px hsl(var(--border-hair)); }
+.modal-title { font-size: 18px; font-weight: 700; color: hsl(var(--fg-headline)); }
+
+/* ── 11. Планшет ───────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  .page-content { padding: var(--sp-5) var(--sp-5) var(--sp-8); }
+  .topbar { padding: 0 var(--sp-5); }
+}
+
+/* ── 12. Телефон ───────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  :root { --control-h: 44px; }  /* размер касания не меньше 44 px */
+
+  .topbar { padding: 0 var(--sp-3) !important; height: 56px !important; }
+  .topbar-title { font-size: 17px !important; font-weight: 700 !important; }
+
+  .page-content {
+    padding: var(--sp-3) var(--sp-3) calc(env(safe-area-inset-bottom, 0px) + 76px) !important;
+  }
+
+  .card, .chart-card { border-radius: var(--r-3); }
+
+  /* Поля фильтров во всю ширину, по одному в строке. */
+  .filters-row,
+  .registry-filters,
+  .filter-bar {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: var(--sp-2) !important;
+  }
+  .filters-row > *,
+  .registry-filters > *,
+  .filter-bar > * { width: 100% !important; max-width: none !important; min-width: 0 !important; }
+  .page-content select,
+  .page-content input[type="text"],
+  .page-content input[type="search"] { font-size: 16px; } /* iOS не увеличивает страницу при вводе */
+
+  /* Широкие таблицы прокручиваются внутри карточки, страница не уезжает вбок. */
+  .page-content table:not(.data-table) { min-width: 640px; }
+  .page-content :is(div, section)[style*="overflow-x: auto"],
+  .page-content :is(div, section)[style*="overflow: auto"] {
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  .sidebar-item { min-height: 44px; }
+  .bottom-nav-btn { font-size: var(--fs-xs); }
+}

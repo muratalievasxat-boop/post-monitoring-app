@@ -103,13 +103,13 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
                 {
                   label: "% исполнения",
                   data: points.map((p) => p.pct_done),
-                  borderColor: "#16a34a",
+                  borderColor: "#1f8455",
                   backgroundColor: "rgba(22,163,74,0.10)",
                   fill: true,
                   tension: 0.4,
                   pointRadius: 0,
                   pointHoverRadius: 4,
-                  pointHoverBackgroundColor: "#16a34a",
+                  pointHoverBackgroundColor: "#1f8455",
                   borderWidth: 2,
                 },
               ],
@@ -132,7 +132,7 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
                 x: {
                   grid: { display: false },
                   ticks: {
-                    color: "#64748b",
+                    color: "#5d6679",
                     font: { size: 10 },
                     maxTicksLimit: 6,
                     maxRotation: 0,
@@ -143,7 +143,7 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
                   max: 100,
                   grid: { color: "rgba(100,116,139,0.12)" },
                   ticks: {
-                    color: "#64748b",
+                    color: "#5d6679",
                     font: { size: 10 },
                     callback: (v: any) => v + "%",
                     maxTicksLimit: 5,

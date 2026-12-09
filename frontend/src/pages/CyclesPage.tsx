@@ -96,8 +96,8 @@ export default function CyclesPage() {
                     <span style={{
                       display: 'inline-flex', alignItems: 'center', gap: 4,
                       fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 6,
-                      background: cy.is_open ? '#dcfce7' : '#f1f5f9',
-                      color: cy.is_open ? '#15803d' : '#64748b',
+                      background: cy.is_open ? 'hsl(var(--status-done-soft))' : '#f1f5f9',
+                      color: cy.is_open ? '#136c43' : '#5d6679',
                       border: `1px solid ${cy.is_open ? '#86efac' : '#cbd5e1'}`,
                     }}>
                       {cy.is_open ? <><Unlock size={10} />Открыт</> : <><Lock size={10} />Закрыт</>}
@@ -110,14 +110,14 @@ export default function CyclesPage() {
                       <button
                         onClick={() => closeMutation.mutate(cy.id)}
                         disabled={closeMutation.isPending}
-                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fef2f2', color: '#dc2626', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
+                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #fca5a5', background: 'hsl(var(--status-overdue-soft))', color: '#cc2424', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
                         Закрыть
                       </button>
                     ) : (
                       <button
                         onClick={() => openMutation.mutate(cy.id)}
                         disabled={openMutation.isPending}
-                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #86efac', background: '#f0fdf4', color: '#15803d', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
+                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #86efac', background: 'hsl(var(--status-done-soft))', color: '#136c43', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
                         Открыть
                       </button>
                     )}
@@ -153,12 +153,12 @@ export default function CyclesPage() {
           </div>
         </div>
         {formError && (
-          <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 10 }}>{formError}</div>
+          <div style={{ fontSize: 12, color: '#cc2424', marginBottom: 10 }}>{formError}</div>
         )}
         <button
           onClick={() => createMutation.mutate()}
           disabled={!form.name.trim() || createMutation.isPending}
-          style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: !form.name.trim() ? 0.5 : 1 }}>
+          style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: !form.name.trim() ? 0.5 : 1 }}>
           {createMutation.isPending ? 'Создание...' : 'Создать цикл'}
         </button>
       </div>

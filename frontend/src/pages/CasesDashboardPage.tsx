@@ -42,12 +42,14 @@ function pct(a: number, b: number) { return b ? Math.round(a / b * 100) : 0; }
 
 function KpiCard({ label, value, color, icon: Icon }: { label: string; value: number; color: string; icon: React.ElementType }) {
   return (
-    <div style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+    // Та же схема показателя, что на дашборде и в разделе МИО: цветная полоса слева,
+    // подпись обычным регистром, крупное число.
+    <div style={{ background: 'hsl(var(--bg-card))', border: '1px solid hsl(var(--border-hair))', borderLeft: `3px solid ${color}`, borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, boxShadow: 'var(--shadow-sm)' }}>
       <div>
-        <div style={{ fontSize: 11, fontWeight: 600, color, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{label}</div>
-        <div style={{ fontSize: 28, fontWeight: 700, color: 'hsl(var(--foreground))', lineHeight: 1 }}>{value ?? 0}</div>
+        <div style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--fg-secondary))', marginBottom: 6 }}>{label}</div>
+        <div style={{ fontSize: 28, fontWeight: 700, color: 'hsl(var(--fg-headline))', lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{value ?? 0}</div>
       </div>
-      <Icon size={22} color={color} strokeWidth={1.6} />
+      <Icon size={20} color={color} strokeWidth={1.6} />
     </div>
   );
 }
@@ -116,7 +118,7 @@ function SummaryCell({ tdName, initial, onSaved }: { tdName: string; initial: st
         style={{ width: '100%', padding: '5px 7px', borderRadius: 6, border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', fontSize: 12, resize: 'none', boxSizing: 'border-box' }} />
       <div style={{ display: 'flex', gap: 5 }}>
         <button onClick={save} disabled={saving}
-          style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '3px 9px', borderRadius: 5, border: 'none', background: '#2563eb', color: '#fff', fontSize: 11, cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '3px 9px', borderRadius: 5, border: 'none', background: '#1461b8', color: '#fff', fontSize: 11, cursor: 'pointer' }}>
           <Check size={11} />{saving ? '…' : 'OK'}
         </button>
         <button onClick={() => { setEditing(false); setValue(initial ?? ''); }}
@@ -142,7 +144,7 @@ function TdDetailModal({ tdName, onClose }: { tdName: string; onClose: () => voi
   });
 
   const STATUS_LABELS: Record<string, string> = { draft: 'Черновик', pending: 'На рассмотрении', in_review: 'Изучается', returned: 'Возвращён', accepted: 'Принят', rejected: 'Отклонён' };
-  const STATUS_COLORS: Record<string, string> = { draft: '#94a3b8', pending: '#d97706', in_review: '#2563eb', returned: '#f59e0b', accepted: '#16a34a', rejected: '#dc2626' };
+  const STATUS_COLORS: Record<string, string> = { draft: '#738196', pending: '#ce7509', in_review: '#1461b8', returned: '#ce7509', accepted: '#1f8455', rejected: '#cc2424' };
 
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
@@ -163,7 +165,7 @@ function TdDetailModal({ tdName, onClose }: { tdName: string; onClose: () => voi
               <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid hsl(var(--border))' }}>
                 <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', minWidth: 22 }}>#{c.id}</span>
                 <span style={{ fontSize: 13, flex: 1 }}>{c.title}</span>
-                <span style={{ background: (STATUS_COLORS[c.status] ?? '#94a3b8') + '18', color: STATUS_COLORS[c.status] ?? '#94a3b8', border: `1px solid ${(STATUS_COLORS[c.status] ?? '#94a3b8')}44`, borderRadius: 6, padding: '1px 7px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                <span style={{ background: (STATUS_COLORS[c.status] ?? '#738196') + '18', color: STATUS_COLORS[c.status] ?? '#738196', border: `1px solid ${(STATUS_COLORS[c.status] ?? '#738196')}44`, borderRadius: 6, padding: '1px 7px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {STATUS_LABELS[c.status] ?? c.status}
                 </span>
               </div>
@@ -219,17 +221,17 @@ function Leaderboard() {
                   </td>
                   <td style={{ padding: '9px 10px', fontWeight: medal ? 700 : 500, color: medal ?? 'hsl(var(--foreground))' }}>{row.region}</td>
                   <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{row.total}</td>
-                  <td style={{ padding: '9px 10px', color: '#16a34a', fontWeight: 600 }}>{row.accepted}</td>
+                  <td style={{ padding: '9px 10px', color: '#1f8455', fontWeight: 600 }}>{row.accepted}</td>
                   <td style={{ padding: '9px 10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <div style={{ height: 5, width: 52, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
-                        <div style={{ height: '100%', width: `${row.pct}%`, background: row.pct >= 50 ? '#16a34a' : '#dc2626', borderRadius: 4 }} />
+                        <div style={{ height: '100%', width: `${row.pct}%`, background: row.pct >= 50 ? '#1f8455' : '#cc2424', borderRadius: 4 }} />
                       </div>
                       <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{row.pct}%</span>
                     </div>
                   </td>
                   <td style={{ padding: '9px 10px' }}>
-                    <span style={{ fontWeight: 700, fontSize: 14, color: medal ?? (score >= 2.0 ? '#16a34a' : score >= 1.0 ? '#d97706' : '#dc2626') }}>
+                    <span style={{ fontWeight: 700, fontSize: 14, color: medal ?? (score >= 2.0 ? '#1f8455' : score >= 1.0 ? '#ce7509' : '#cc2424') }}>
                       {score.toFixed(2)}
                     </span>
                   </td>
@@ -250,11 +252,11 @@ function Leaderboard() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 18 }}>{medal ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
                 <span style={{ fontWeight: 700, fontSize: 14, color: medal ?? 'hsl(var(--foreground))' }}>{row.region}</span>
-                <span style={{ marginLeft: 'auto', fontWeight: 700, fontSize: 15, color: medal ?? (score >= 2.0 ? '#16a34a' : '#d97706') }}>{score.toFixed(2)} б.</span>
+                <span style={{ marginLeft: 'auto', fontWeight: 700, fontSize: 15, color: medal ?? (score >= 2.0 ? '#1f8455' : '#ce7509') }}>{score.toFixed(2)} б.</span>
               </div>
               <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>
                 <span>Подано: <strong style={{ color: 'hsl(var(--foreground))' }}>{row.total}</strong></span>
-                <span>Принято: <strong style={{ color: '#16a34a' }}>{row.accepted}</strong></span>
+                <span>Принято: <strong style={{ color: '#1f8455' }}>{row.accepted}</strong></span>
                 <span>%: <strong style={{ color: 'hsl(var(--foreground))' }}>{row.pct}</strong></span>
               </div>
             </div>
@@ -303,8 +305,8 @@ export default function CasesDashboardPage() {
     },
   });
 
-  if (isLoading) return <div className="content"><div className="card" style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>Загрузка...</div></div>;
-  if (!stats) return <div className="card" style={{ padding: 20, color: '#dc2626' }}>Не удалось загрузить данные</div>;
+  if (isLoading) return <div className="content"><div className="card" style={{ padding: 40, textAlign: 'center', color: '#5d6679' }}>Загрузка...</div></div>;
+  if (!stats) return <div className="card" style={{ padding: 20, color: '#cc2424' }}>Не удалось загрузить данные</div>;
 
   const { totals, byTd, bySphere } = stats;
 
@@ -337,27 +339,27 @@ export default function CasesDashboardPage() {
 
       {/* KPI */}
       <div className="cases-kpi-grid">
-        <KpiCard label="Всего кейсов"     value={totals.total}     color="#2563eb" icon={TrendingUp} />
-        <KpiCard label="Принято"           value={totals.accepted}  color="#16a34a" icon={CheckCircle2} />
-        <KpiCard label="Отклонено"         value={totals.rejected}  color="#dc2626" icon={XCircle} />
-        <KpiCard label="На рассмотрении"   value={totals.in_review} color="#d97706" icon={Clock} />
-        <KpiCard label="Возвращено"        value={totals.returned}  color="#f59e0b" icon={RotateCcw} />
+        <KpiCard label="Всего кейсов"     value={totals.total}     color="#1461b8" icon={TrendingUp} />
+        <KpiCard label="Принято"           value={totals.accepted}  color="#1f8455" icon={CheckCircle2} />
+        <KpiCard label="Отклонено"         value={totals.rejected}  color="#cc2424" icon={XCircle} />
+        <KpiCard label="На рассмотрении"   value={totals.in_review} color="#ce7509" icon={Clock} />
+        <KpiCard label="Возвращено"        value={totals.returned}  color="#ce7509" icon={RotateCcw} />
       </div>
 
       {/* Charts row */}
       <div className="cases-charts-row">
         <div className="card chart-card">
-          <div className="card-title-row"><div className="card-title">🏆 Топ ТД</div></div>
+          <div className="card-title-row"><div className="card-title">Топ ТД</div></div>
           {topTd.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Нет данных</div>
             : <HBarChart labels={topTd.map(r => r.td_name)} values={topTd.map(r => r.accepted)} color={ct.analiz} />}
         </div>
         <div className="card chart-card">
-          <div className="card-title-row"><div className="card-title">🔴 Аутсайдеры (&lt;50%)</div></div>
+          <div className="card-title-row"><div className="card-title">Аутсайдеры (&lt;50%)</div></div>
           {outsiders.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Все ТД выше 50%</div>
             : <HBarChart labels={outsiders.map(r => r.td_name)} values={outsiders.map(r => pct(r.accepted, r.total))} color={ct.statusOverdue} />}
         </div>
         <div className="card chart-card">
-          <div className="card-title-row"><div className="card-title">📂 Принятые по сферам</div></div>
+          <div className="card-title-row"><div className="card-title">Принятые по сферам</div></div>
           {bySphere.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Нет данных</div>
             : <HBarChart labels={bySphere.map(r => r.sphere)} values={bySphere.map(r => r.count)} color={ct.monitoring} />}
         </div>
@@ -390,24 +392,24 @@ export default function CasesDashboardPage() {
             <tbody>
               {byTd.map((row, i) => {
                 const score = Number(row.score);
-                const scoreColor = score >= 2.0 ? '#16a34a' : score >= 1.0 ? '#d97706' : '#dc2626';
+                const scoreColor = score >= 2.0 ? '#1f8455' : score >= 1.0 ? '#ce7509' : '#cc2424';
                 const acceptance = pct(row.accepted, row.total);
                 return (
                   <tr key={row.td_name} style={{ borderBottom: '1px solid hsl(var(--border))' }}>
                     <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{i + 1}</td>
                     <td style={{ padding: '9px 10px', fontWeight: 500 }}>
                       <button onClick={() => setDetailTd(row.td_name)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontSize: 13, padding: 0, textAlign: 'left', fontWeight: 500 }}>
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1461b8', fontSize: 13, padding: 0, textAlign: 'left', fontWeight: 500 }}>
                         {row.td_name}
                       </button>
                     </td>
                     <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{row.total}</td>
-                    <td style={{ padding: '9px 10px', color: '#16a34a', fontWeight: 600 }}>{row.accepted}</td>
-                    <td style={{ padding: '9px 10px', color: '#dc2626' }}>{row.rejected}</td>
+                    <td style={{ padding: '9px 10px', color: '#1f8455', fontWeight: 600 }}>{row.accepted}</td>
+                    <td style={{ padding: '9px 10px', color: '#cc2424' }}>{row.rejected}</td>
                     <td style={{ padding: '9px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         <div style={{ height: 5, width: 60, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
-                          <div style={{ height: '100%', width: `${acceptance}%`, background: acceptance >= 50 ? '#16a34a' : '#dc2626', borderRadius: 4 }} />
+                          <div style={{ height: '100%', width: `${acceptance}%`, background: acceptance >= 50 ? '#1f8455' : '#cc2424', borderRadius: 4 }} />
                         </div>
                         <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{acceptance}%</span>
                       </div>

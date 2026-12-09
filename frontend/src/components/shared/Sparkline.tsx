@@ -1,12 +1,12 @@
 interface Props { values: (number | null)[]; color?: string; height?: number; }
 
-export default function Sparkline({ values, color = "#94a3b8", height = 24 }: Props) {
+export default function Sparkline({ values, color = "#738196", height = 24 }: Props) {
   const valid = values.filter((v): v is number => v !== null && v !== undefined && !isNaN(v as number));
 
   if (valid.length < 2) {
     return (
       <svg viewBox={`0 0 100 ${height}`} width="100%" height={height} preserveAspectRatio="none" style={{ display: "block" }}>
-        <line x1="0" y1={height / 2} x2="100" y2={height / 2} strokeWidth={1} opacity={0.35} style={{ stroke: "#94a3b8" }} />
+        <line x1="0" y1={height / 2} x2="100" y2={height / 2} strokeWidth={1} opacity={0.35} style={{ stroke: "#738196" }} />
       </svg>
     );
   }

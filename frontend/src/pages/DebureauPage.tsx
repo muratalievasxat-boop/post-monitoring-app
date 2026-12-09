@@ -256,9 +256,9 @@ function useIsMobile() {
 // ─── статусы по регионам ─────────────────────────────────────────────────────
 
 const SEG = [
-  { key: 'done', label: 'Исполнено', color: '#16a34a' },
-  { key: 'inWork', label: 'В работе', color: '#d97706' },
-  { key: 'excluded', label: 'Не поддерживается', color: '#94a3b8' },
+  { key: 'done', label: 'Исполнено', color: '#1f8455' },
+  { key: 'inWork', label: 'В работе', color: '#ce7509' },
+  { key: 'excluded', label: 'Не поддерживается', color: '#738196' },
   { key: 'rest', label: 'Без статуса', color: '#e2e8f0' },
 ] as const;
 
@@ -295,7 +295,7 @@ function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { row
         {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
       </div>
       <div className="deb-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
-        {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
+        {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#cc2424' }].map(x => (
           <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'hsl(var(--bg-elevated))' }}>
             <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: x.color, border: x.color === '#e2e8f0' ? '1px solid #cbd5e1' : 'none' }} />{x.label}
@@ -313,7 +313,7 @@ function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { row
             <div key={i.id} className="deb-od-row" style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
               <span className="deb-od-meta" style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
               <span className="deb-od-text" style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
-              <span className="deb-od-due" style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
+              <span className="deb-od-due" style={{ color: '#cc2424', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
             </div>
           ))}
           {onOpenOverdue && (
@@ -363,9 +363,9 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
               {SEG.map(s => { const v = r[s.key]; return v ? <span key={s.key} style={{ width: `${v / r.total * 100}%`, background: s.color }} /> : null; })}
             </span>
             <span className="deb-sb-total" style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
-            {num(r.done, r.total, '#15803d', 'Исполнено')}
+            {num(r.done, r.total, '#136c43', 'Исполнено')}
             {num(r.inWork, r.total, undefined, 'В работе')}
-            {num(r.overdue, r.total, '#dc2626', 'Просрочено')}
+            {num(r.overdue, r.total, '#cc2424', 'Просрочено')}
             {num(r.excluded, r.total, undefined, 'Не поддерж.')}
             {num(r.rest, r.total, undefined, 'Без статуса')}
           </button>
@@ -428,7 +428,7 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
         </div>
         <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {done && <div style={{ background: 'hsl(var(--status-done-soft))', color: 'hsl(var(--status-done))', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{done}</div>}
-          {(apply.error || undo.error) && <div style={{ background: '#fee2e2', color: '#991b1b', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{String((apply.error || undo.error) as Error)}</div>}
+          {(apply.error || undo.error) && <div style={{ background: 'hsl(var(--status-overdue-soft))', color: '#af1d1d', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{String((apply.error || undo.error) as Error)}</div>}
 
           <div>
             <div className="detail-block-title" style={{ marginBottom: 6 }}>1. Записи реестра, где ответственный похож на МИО</div>
@@ -551,7 +551,7 @@ function DedupeModal({ onClose }: { onClose: () => void }) {
           <button className="modal-close" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {done && <div style={{ padding: '8px 12px', borderRadius: 8, background: '#dcfce7', color: '#166534', fontSize: 13 }}>{done}</div>}
+          {done && <div style={{ padding: '8px 12px', borderRadius: 8, background: 'hsl(var(--status-done-soft))', color: '#136c43', fontSize: 13 }}>{done}</div>}
           {isFetching && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Поиск дублей…</div>}
           {preview && !isFetching && (preview.pairs === 0
             ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-body))' }}>Дублей не найдено.</div>
@@ -579,7 +579,7 @@ function DedupeModal({ onClose }: { onClose: () => void }) {
                 </button>
               </div>
             </>)}
-          {apply.error && <div style={{ fontSize: 13, color: '#dc2626' }}>{(apply.error as Error).message}</div>}
+          {apply.error && <div style={{ fontSize: 13, color: '#cc2424' }}>{(apply.error as Error).message}</div>}
           {merges.length > 0 && (
             <div>
               <div className="detail-block-title" style={{ marginBottom: 6 }}>Журнал объединений</div>
@@ -683,7 +683,7 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
           </div>
 
           {busy && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Обработка файла…</div>}
-          {err && <div style={box('#fee2e2', '#991b1b')}>{err}</div>}
+          {err && <div style={box('hsl(var(--status-overdue-soft))', '#af1d1d')}>{err}</div>}
           {result && (
             <div style={box('hsl(var(--status-done-soft))', 'hsl(var(--status-done))')}>
               Загружено: добавлено {result.to_insert}, обновлено {result.to_update}, без изменений {result.unchanged}. Резервная копия сохранена.
@@ -692,15 +692,15 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
 
           {preview && (
             <>
-              {mismatch && <div style={box('#fef3c7', '#92400e')}>Похоже, файл относится к региону «{preview.detected_region}», а выбран «{region}». Проверьте регион.</div>}
+              {mismatch && <div style={box('hsl(var(--status-active-soft))', '#964a08')}>Похоже, файл относится к региону «{preview.detected_region}», а выбран «{region}». Проверьте регион.</div>}
               {preview.text_changes > 0 && (
-                <div style={box('#fef3c7', '#92400e')}>
+                <div style={box('hsl(var(--status-active-soft))', '#964a08')}>
                   У {preview.text_changes} пунктов изменится текст рекомендации. Если это не правка формулировок, файл, вероятно, от другого региона.
                   {preview.text_changes_sample.slice(0, 3).map(t => <div key={t.mio_no} style={{ fontSize: 12, marginTop: 4 }}>№ {t.mio_no}: «{t.from.slice(0, 80)}» → «{t.to.slice(0, 80)}»</div>)}
                 </div>
               )}
               {(preview.fuzzy_matches ?? 0) > 0 && (
-                <div style={box('#e0f2fe', '#075985')}>
+                <div style={box('hsl(var(--status-info-soft))', '#115097')}>
                   {preview.fuzzy_matches} пунктов сопоставлены с уже имеющимися записями по похожему тексту (кавычки, точки, отдельные слова). Их текст заменится текстом из файла, новые записи не создаются.
                 </div>
               )}
@@ -816,7 +816,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
   }
 
   if (isLoading) return <div className="content"><div className="card" style={{ padding: 40, textAlign: 'center', color: 'hsl(var(--fg-meta))' }}>Загрузка…</div></div>;
-  if (error || !summary) return <div className="content"><div className="card" style={{ padding: 20, color: '#dc2626' }}>Не удалось загрузить раздел</div></div>;
+  if (error || !summary) return <div className="content"><div className="card" style={{ padding: 20, color: '#cc2424' }}>Не удалось загрузить раздел</div></div>;
 
   return (
     <div className="content debureau-page" style={{ gap: 16 }}>
@@ -825,7 +825,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
         <div className="deb-toolbar-desc" style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', flex: '1 1 260px', minWidth: 0 }}>
           Рекомендации по дебюрократизации местных исполнительных органов: {withData.length} из 20 регионов
         </div>
-        {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
+        {exportError && <span style={{ fontSize: 12, color: '#cc2424' }}>{exportError}</span>}
         {(isAdmin || canExport) && (
           // Служебные операции свернуты в одно меню, чтобы не занимать первый экран.
           <details className="deb-actions" ref={actionsRef}>

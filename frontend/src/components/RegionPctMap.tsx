@@ -217,7 +217,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
             <div style={{ color: 'hsl(var(--muted-foreground))', lineHeight: 1.55 }}>
               Исполнено <b style={{ color: pctColor(hs.pct) }}>{hs.done} из {hs.total} ({hs.pct}%)</b><br />
               В работе {hs.inWork} · Без статуса {hs.noStatus}<br />
-              Просрочено <b style={{ color: hs.overdue ? '#dc2626' : 'inherit' }}>{hs.overdue}</b>
+              Просрочено <b style={{ color: hs.overdue ? '#cc2424' : 'inherit' }}>{hs.overdue}</b>
             </div>
           ) : <div style={{ color: 'hsl(var(--muted-foreground))' }}>Нет рекомендаций</div>}
           <div style={{ marginTop: 4, fontSize: 11, color: 'hsl(var(--fg-meta))' }}>Нажмите, чтобы показать рекомендации региона</div>

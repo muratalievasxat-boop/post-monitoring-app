@@ -48,12 +48,12 @@ function lerpHex(a: string, b: string, t: number): string {
 
 function pctFill(pct: number): string {
   const v = Math.max(0, Math.min(100, pct));
-  return v < 50 ? lerpHex("#dc2626", "#d97706", v / 50) : lerpHex("#d97706", "#16a34a", (v - 50) / 50);
+  return v < 50 ? lerpHex("#cc2424", "#ce7509", v / 50) : lerpHex("#ce7509", "#1f8455", (v - 50) / 50);
 }
 
 function barColor(metric: Metric, row: OwnerRow): string {
-  if (metric === "volume")  return "#64748b";
-  if (metric === "overdue") return "#dc2626";
+  if (metric === "volume")  return "#5d6679";
+  if (metric === "overdue") return "#cc2424";
   return pctFill(row.pct_done);
 }
 

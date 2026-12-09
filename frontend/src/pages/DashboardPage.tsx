@@ -39,7 +39,7 @@ class ChartErrorBoundary extends Component<{ children: ReactNode }, { error: str
   static getDerivedStateFromError(e: Error) { return { error: e.message }; }
   render() {
     if (this.state.error) return (
-      <div style={{ padding: "16px", color: "#dc2626", fontSize: 12, background: "#fef2f2", borderRadius: 8, border: "1px solid #fca5a5" }}>
+      <div style={{ padding: "16px", color: "#cc2424", fontSize: 12, background: "hsl(var(--status-overdue-soft))", borderRadius: 8, border: "1px solid #fca5a5" }}>
         Ошибка графика: {this.state.error}
       </div>
     );
@@ -64,7 +64,7 @@ const STATUS_KEY_MAP: Record<string, keyof DashboardSummary["byCycleStatus"][0]>
 };
 // Static hex used only for non-chart UI (chip backgrounds, KPI rings)
 const STATUS_COLOR_MAP: Record<string, string> = {
-  "Исполнено": "#16a34a", "В работе": "#d97706", "Для снятия с контроля": "#94a3b8",
+  "Исполнено": "#1f8455", "В работе": "#ce7509", "Для снятия с контроля": "#738196",
 };
 
 const CYCLE_STATUS_LABELS = ["Исполнено", "В работе", "Для снятия с контроля"] as const;
@@ -545,7 +545,7 @@ function DashboardInner({
                 if (canvas) canvas.style.cursor = elements.length && onDrillDown ? "pointer" : "default";
               },
               plugins: {
-                legend: { display: true, position: "bottom" as const, labels: { color: "#64748b", boxWidth: 10, font: { size: 11 } } },
+                legend: { display: true, position: "bottom" as const, labels: { color: "#5d6679", boxWidth: 10, font: { size: 11 } } },
                 datalabels: { display: false },
               },
               scales: {
@@ -577,7 +577,7 @@ function DashboardInner({
                   if (canvas) canvas.style.cursor = elements.length && onDrillDown ? "pointer" : "default";
                 },
                 plugins: {
-                  legend: { display: true, position: "bottom" as const, labels: { color: "#64748b", boxWidth: 10, font: { size: 11 } } },
+                  legend: { display: true, position: "bottom" as const, labels: { color: "#5d6679", boxWidth: 10, font: { size: 11 } } },
                   datalabels: { display: false },
                 },
                 scales: {
@@ -601,7 +601,7 @@ function DashboardInner({
                   if (canvas) canvas.style.cursor = elements.length && onDrillDown ? "pointer" : "default";
                 },
                 plugins: {
-                  legend: { display: true, position: "bottom" as const, labels: { color: "#64748b", boxWidth: 10, font: { size: 11 } } },
+                  legend: { display: true, position: "bottom" as const, labels: { color: "#5d6679", boxWidth: 10, font: { size: 11 } } },
                   datalabels: { display: false },
                 },
                 scales: {

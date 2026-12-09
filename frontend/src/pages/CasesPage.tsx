@@ -69,12 +69,12 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: '#94a3b8',
-  pending: '#d97706',
-  in_review: '#2563eb',
-  returned: '#f59e0b',
-  accepted: '#16a34a',
-  rejected: '#dc2626',
+  draft: '#738196',
+  pending: '#ce7509',
+  in_review: '#1461b8',
+  returned: '#ce7509',
+  accepted: '#1f8455',
+  rejected: '#cc2424',
 };
 
 const EFFECT_TYPES = [
@@ -121,7 +121,7 @@ function fmtDateShort(iso: string) {
 // ─── shared UI ───────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: string }) {
-  const color = STATUS_COLORS[status] ?? '#94a3b8';
+  const color = STATUS_COLORS[status] ?? '#738196';
   return (
     <span style={{
       background: color + '18', color, border: `1px solid ${color}44`,
@@ -347,7 +347,7 @@ function CreateCaseModal({ onClose, onCreated }: { onClose: () => void; onCreate
             </div>
 
             {error && (
-              <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px', marginBottom: 14 }}>{error}</div>
+              <div style={{ fontSize: 13, color: '#cc2424', background: 'hsl(var(--status-overdue-soft))', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px', marginBottom: 14 }}>{error}</div>
             )}
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
@@ -356,7 +356,7 @@ function CreateCaseModal({ onClose, onCreated }: { onClose: () => void; onCreate
                 Сохранить черновик
               </button>
               <button type="submit" disabled={saving}
-                style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
+                style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
                 {saving ? 'Отправка...' : 'Отправить на рассмотрение'}
               </button>
             </div>
@@ -466,12 +466,12 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                 </span>
               )}
               {c.category_name && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 6, color: '#1d4ed8' }}>
+                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--status-info-soft))', border: '1px solid #bfdbfe', borderRadius: 6, color: '#115097' }}>
                   {c.category_name}
                 </span>
               )}
               {c.due_date && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: '#fefce8', border: '1px solid #fde68a', borderRadius: 6, color: '#92400e' }}>
+                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--status-active-soft))', border: '1px solid #fde68a', borderRadius: 6, color: '#964a08' }}>
                   Срок: {fmtDateShort(c.due_date)}
                 </span>
               )}
@@ -497,7 +497,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                           downloadWithAuth(`/api/cases/attachments/${a.id}/download`, a.filename)
                             .catch(err => alert(`Не удалось скачать: ${err.message}`));
                         }}
-                        style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#2563eb', fontSize: 11, textDecoration: 'none' }}>
+                        style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#1461b8', fontSize: 11, textDecoration: 'none' }}>
                         <Download size={12} />Скачать
                       </a>
                     </div>
@@ -530,7 +530,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
             {c.analyst_comment && (
               <>
                 <SectionTitle>Комментарий аналитика</SectionTitle>
-                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '12px 14px', fontSize: 13, color: '#92400e', marginBottom: 12 }}>
+                <div style={{ background: 'hsl(var(--status-active-soft))', border: '1px solid #fde68a', borderRadius: 10, padding: '12px 14px', fontSize: 13, color: '#964a08', marginBottom: 12 }}>
                   {c.analyst_comment}
                 </div>
               </>
@@ -563,12 +563,12 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                       placeholder="Обоснование решения, что доработать..." rows={2} />
                   </div>
                   {statusError && (
-                    <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 8 }}>{statusError}</div>
+                    <div style={{ fontSize: 12, color: '#cc2424', marginBottom: 8 }}>{statusError}</div>
                   )}
                   <button
                     disabled={!newStatus || statusMutation.isPending}
                     onClick={() => statusMutation.mutate()}
-                    style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: newStatus ? '#2563eb' : '#94a3b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: newStatus ? 'pointer' : 'not-allowed' }}>
+                    style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: newStatus ? '#1461b8' : '#738196', color: '#fff', fontWeight: 600, fontSize: 13, cursor: newStatus ? 'pointer' : 'not-allowed' }}>
                     {statusMutation.isPending ? 'Сохранение...' : 'Сохранить статус'}
                   </button>
                 </div>
@@ -611,16 +611,16 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                   <button
                     disabled={!commentText.trim() || commentMutation.isPending}
                     onClick={() => commentMutation.mutate()}
-                    style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: commentText.trim() ? '#2563eb' : '#94a3b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: commentText.trim() ? 'pointer' : 'not-allowed', alignSelf: 'flex-end' }}>
+                    style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: commentText.trim() ? '#1461b8' : '#738196', color: '#fff', fontWeight: 600, fontSize: 13, cursor: commentText.trim() ? 'pointer' : 'not-allowed', alignSelf: 'flex-end' }}>
                     {commentMutation.isPending ? '...' : 'Отправить'}
                   </button>
                 </div>
-                {commentError && <div style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{commentError}</div>}
+                {commentError && <div style={{ fontSize: 12, color: '#cc2424', marginTop: 4 }}>{commentError}</div>}
               </>
             )}
           </>
         ) : (
-          <div style={{ fontSize: 13, color: '#dc2626' }}>Не удалось загрузить кейс</div>
+          <div style={{ fontSize: 13, color: '#cc2424' }}>Не удалось загрузить кейс</div>
         )}
       </div>
     </div>
@@ -659,7 +659,7 @@ export default function CasesPage({ user }: { user: AuthUser }) {
           {isTd && (
             <button
               onClick={() => setCreateOpen(true)}
-              style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
               <Plus size={14} /> Создать кейс
             </button>
           )}

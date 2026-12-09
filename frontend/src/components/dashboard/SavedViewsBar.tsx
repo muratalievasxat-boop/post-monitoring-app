@@ -78,12 +78,12 @@ export default function SavedViewsBar() {
               fontSize: 12,
             }}
           >
-            <span style={{ color: '#dc2626', fontWeight: 500, whiteSpace: 'nowrap' }}>
+            <span style={{ color: '#cc2424', fontWeight: 500, whiteSpace: 'nowrap' }}>
               Удалить «{view.name.length > 20 ? view.name.slice(0, 18) + '…' : view.name}»?
             </span>
             <button
               onClick={() => { deleteView(view.id); setConfirmId(null); }}
-              style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: 4, padding: '1px 6px', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
+              style={{ background: '#cc2424', color: '#fff', border: 'none', borderRadius: 4, padding: '1px 6px', fontSize: 11, cursor: 'pointer', fontWeight: 600 }}
             >
               Да
             </button>
@@ -154,7 +154,7 @@ export default function SavedViewsBar() {
             disabled={!saveName.trim()}
             style={{
               padding: '3px 9px', borderRadius: 6, fontSize: 12, fontWeight: 600,
-              background: '#2563eb', color: '#fff', border: 'none', cursor: 'pointer',
+              background: '#1461b8', color: '#fff', border: 'none', cursor: 'pointer',
               opacity: saveName.trim() ? 1 : 0.5,
             }}
           >

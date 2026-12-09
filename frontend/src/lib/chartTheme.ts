@@ -5,6 +5,7 @@ export function withAlpha(hslColor: string, alpha: number): string {
   return hslColor.replace(/\)$/, ` / ${alpha})`);
 }
 
+// Значения совпадают с токенами design-system.css (canvas не читает CSS-переменные).
 export function getChartTheme() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
 
@@ -14,22 +15,22 @@ export function getChartTheme() {
     elevated: isDark ? 'hsl(222 47% 11%)'  : 'hsl(220 20% 96%)',
 
     // Text
-    muted: isDark ? 'hsl(215 20% 62%)' : 'hsl(222 15% 52%)',
+    muted: isDark ? 'hsl(215 15% 62%)' : 'hsl(222 13% 42%)',
     body:  isDark ? 'hsl(215 30% 84%)' : 'hsl(222 30% 18%)',
 
     // Status
-    statusDone:     isDark ? 'hsl(142 70% 45%)' : 'hsl(158 64% 38%)',
-    statusActive:   isDark ? 'hsl(35 91% 55%)'  : 'hsl(35 91% 48%)',
-    statusExcluded: isDark ? 'hsl(217 19% 65%)' : 'hsl(217 19% 55%)',
-    statusOverdue:  isDark ? 'hsl(0 72% 60%)'   : 'hsl(0 72% 51%)',
+    statusDone:     isDark ? 'hsl(150 58% 45%)' : 'hsl(152 62% 32%)',
+    statusActive:   isDark ? 'hsl(35 90% 55%)'  : 'hsl(33 92% 42%)',
+    statusExcluded: isDark ? 'hsl(217 16% 62%)' : 'hsl(217 14% 52%)',
+    statusOverdue:  isDark ? 'hsl(0 75% 60%)'   : 'hsl(0 70% 47%)',
 
     // Grid
     grid: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(100,116,139,0.10)',
 
     // Accent
-    accent:     isDark ? 'hsl(199 89% 55%)' : 'hsl(199 89% 48%)',
-    analiz:     isDark ? 'hsl(217 91% 65%)' : 'hsl(217 91% 60%)',
-    monitoring: isDark ? 'hsl(252 80% 70%)' : 'hsl(252 80% 62%)',
+    accent:     isDark ? 'hsl(212 92% 66%)' : 'hsl(212 80% 40%)',
+    analiz:     isDark ? 'hsl(212 92% 66%)' : 'hsl(212 80% 45%)',
+    monitoring: isDark ? 'hsl(228 70% 72%)' : 'hsl(228 62% 52%)',
   };
 }
 

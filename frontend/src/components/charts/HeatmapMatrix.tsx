@@ -23,8 +23,8 @@ function pctFill(pct: number | null): string {
   if (pct === null) return "hsl(var(--bg-elevated))";
   const p = Math.max(0, Math.min(100, pct));
   return p < 50
-    ? lerpHex("#dc2626", "#d97706", p / 50)
-    : lerpHex("#d97706", "#16a34a", (p - 50) / 50);
+    ? lerpHex("#cc2424", "#ce7509", p / 50)
+    : lerpHex("#ce7509", "#1f8455", (p - 50) / 50);
 }
 
 function textColor(rgb: string): string {

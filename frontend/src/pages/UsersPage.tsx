@@ -23,10 +23,10 @@ const ROLE_LABELS: Record<string, string> = {
 
 const ROLE_COLORS: Record<string, string> = {
   admin: '#7c3aed',
-  analyst: '#2563eb',
-  td: '#d97706',
+  analyst: '#1461b8',
+  td: '#ce7509',
   viewer: '#0891b2',
-  monitor: '#059669',
+  monitor: '#1f8455',
 };
 
 function authFetch(url: string, options: RequestInit = {}) {
@@ -46,7 +46,7 @@ function fmtDate(iso: string) {
 }
 
 function RoleBadge({ role }: { role: string }) {
-  const color = ROLE_COLORS[role] ?? '#94a3b8';
+  const color = ROLE_COLORS[role] ?? '#738196';
   return (
     <span style={{
       background: color + '15', color, border: `1px solid ${color}33`,
@@ -68,7 +68,7 @@ function inputStyle(): React.CSSProperties {
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
     <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>
-      {children}{required && <span style={{ color: '#dc2626', marginLeft: 2 }}>*</span>}
+      {children}{required && <span style={{ color: '#cc2424', marginLeft: 2 }}>*</span>}
     </label>
   );
 }
@@ -179,11 +179,11 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
           )}
 
           {error && (
-            <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
+            <div style={{ fontSize: 13, color: '#cc2424', background: 'hsl(var(--status-overdue-soft))', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
           )}
 
           <button type="submit" disabled={saving}
-            style={{ padding: '9px 0', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1, marginTop: 4 }}>
+            style={{ padding: '9px 0', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontWeight: 700, fontSize: 13, cursor: saving ? 'not-allowed' : 'pointer', opacity: saving ? 0.7 : 1, marginTop: 4 }}>
             {saving ? 'Сохранение...' : isNew ? 'Создать' : 'Сохранить'}
           </button>
         </form>
@@ -218,11 +218,11 @@ function DeleteConfirm({ user, onClose, onDeleted }: { user: User; onClose: () =
         <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 20 }}>
           <strong>{user.name}</strong> ({user.email}) будет удалён. Это действие нельзя отменить.
         </div>
-        {error && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{error}</div>}
+        {error && <div style={{ fontSize: 13, color: '#cc2424', marginBottom: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--foreground))', fontSize: 13, cursor: 'pointer' }}>Отмена</button>
           <button onClick={handleDelete} disabled={loading}
-            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 600, fontSize: 13, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
+            style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#cc2424', color: '#fff', fontWeight: 600, fontSize: 13, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
             {loading ? 'Удаление...' : 'Удалить'}
           </button>
         </div>
@@ -272,7 +272,7 @@ export default function UsersPage() {
           <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>Всего: {users.length}</span>
           <button
             onClick={() => setModalUser('new' as unknown as User)}
-            style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+            style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#1461b8', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             <Plus size={14} /> Создать пользователя
           </button>
         </div>
@@ -298,8 +298,8 @@ export default function UsersPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                         {u.role === 'admin' && <ShieldCheck size={13} style={{ color: '#7c3aed', flexShrink: 0 }} />}
                         <span style={{ fontWeight: 500, color: 'hsl(var(--foreground))' }}>{u.name}</span>
-                        {u.is_active === false && <span style={{ fontSize: 11, color: '#dc2626' }}>отключена</span>}
-                        {u.is_active !== false && u.must_change_password && <span style={{ fontSize: 11, color: '#d97706' }}>временный пароль</span>}
+                        {u.is_active === false && <span style={{ fontSize: 11, color: '#cc2424' }}>отключена</span>}
+                        {u.is_active !== false && u.must_change_password && <span style={{ fontSize: 11, color: '#ce7509' }}>временный пароль</span>}
                       </div>
                     </td>
                     <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{u.email}</td>
@@ -317,7 +317,7 @@ export default function UsersPage() {
                         <button
                           onClick={() => setDeleteUser(u)}
                           title="Удалить"
-                          style={{ background: 'none', border: '1px solid #fca5a5', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', color: '#dc2626', display: 'flex', alignItems: 'center' }}>
+                          style={{ background: 'none', border: '1px solid #fca5a5', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', color: '#cc2424', display: 'flex', alignItems: 'center' }}>
                           <Trash2 size={13} />
                         </button>
                       </div>
