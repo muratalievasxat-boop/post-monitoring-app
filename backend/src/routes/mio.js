@@ -15,9 +15,9 @@ router.use(authMiddleware);
 const nonTd = requireRole('admin', 'analyst', 'viewer');
 const admin = requireRole('admin');
 
-const DONE = `status_normalized ilike 'исполнено%'`;
+const DONE = `status_normalized = 'Исполнено'`;
 const WORK = `status_normalized ilike 'в работе%'`;
-const CLOSED = `(${DONE} or status_normalized = 'Для снятия с контроля' or status_normalized ilike 'не поддерживается%')`;
+const CLOSED = `(${DONE} or status_normalized in ('Для снятия с контроля', 'Снято с контроля') or status_normalized ilike 'не поддерживается%')`;
 const OVERDUE = `(not ${CLOSED} and due_sort_key < current_date and due_parse_failed is not true)`;
 
 // Сводка для карты, рейтинга и сравнения по сферам.
@@ -27,7 +27,9 @@ router.get('/summary', nonTd, async (_req, res) => {
       select region,
         count(*)::int as total,
         count(*) filter (where ${DONE})::int as done,
-        count(*) filter (where ${WORK})::int as in_work,
+        count(*) filter (where ${WORK} or status_normalized in ('Исполнено частично', 'Не исполнено'))::int as in_work,
+        count(*) filter (where status_normalized = 'Исполнено частично')::int as partial,
+        count(*) filter (where status_normalized ilike 'не поддерживается%' or status_normalized in ('Снято с контроля', 'Для снятия с контроля'))::int as excluded,
         count(*) filter (where ${OVERDUE})::int as overdue,
         count(*) filter (where coalesce(btrim(status_normalized), '') in ('', 'Не указано'))::int as no_status,
         max(updated_at) as updated_at
@@ -178,13 +180,14 @@ router.get('/template', nonTd, async (_req, res) => {
 // POST /import            — резервная копия, затем обновление и добавление.
 router.post('/import', admin, upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Файл не передан' });
+  // Пустой регион: определить по файлу (лист на регион или колонка «Регион МИО»).
   const region = String(req.body?.region || '').trim();
-  if (!REGIONS.includes(region)) return res.status(400).json({ error: 'Выберите регион из списка' });
+  if (region && !REGIONS.includes(region)) return res.status(400).json({ error: 'Выберите регион из списка' });
   const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
   const fileName = Buffer.from(req.file.originalname || 'file.xlsx', 'latin1').toString('utf8');
   let parsed;
   try {
-    parsed = await parseMioWorkbook(req.file.buffer, fileName);
+    parsed = await parseMioWorkbook(req.file.buffer, fileName, region);
   } catch (e) {
     if (e instanceof ImportError) return res.status(400).json({ error: e.message });
     console.error('MIO IMPORT PARSE ERROR:', e.message);
@@ -192,13 +195,14 @@ router.post('/import', admin, upload.single('file'), async (req, res) => {
   }
   try {
     if (dryRun) {
-      const plan = await planMioImport(pool, parsed, region);
+      const plan = await planMioImport(pool, parsed);
       return res.json({ dry_run: true, ...summarizeMio(plan, parsed) });
     }
-    const { plan, backups } = await applyMioImport(pool, parsed, region, { userEmail: req.user?.email });
-    console.log(`[mio import] ${region} ${fileName}: +${plan.inserts.length} ~${plan.updates.length} by ${req.user?.email}; backup ${backups.join(', ')}`);
+    const { plan, backups } = await applyMioImport(pool, parsed, { userEmail: req.user?.email });
+    console.log(`[mio import] ${parsed.regions.join(', ')} ${fileName}: +${plan.inserts.length} ~${plan.updates.length} by ${req.user?.email}; backup ${backups.join(', ')}`);
     return res.json({ ok: true, ...summarizeMio(plan, parsed), backups });
   } catch (e) {
+    if (e instanceof ImportError) return res.status(400).json({ error: e.message });
     console.error('MIO IMPORT ERROR:', e.message);
     return res.status(500).json({ error: 'Ошибка при загрузке, изменения не применены' });
   }
