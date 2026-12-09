@@ -11,3 +11,12 @@ coverage
 tmp
 temp
 *.bak*
+
+# Данные и выгрузки не хранятся в репозитории
+*.xlsx
+*.xls
+*.csv
+data/
+secrets/
+*.before_*
+*backup*

@@ -10,6 +10,7 @@ export interface AuthUser {
   name: string;
   role: 'admin' | 'analyst' | 'td' | 'viewer';
   td_name?: string;
+  must_change_password?: boolean;
 }
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
@@ -61,7 +62,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               onChange={e => setEmail(e.target.value)}
               required
               autoFocus
-              placeholder="admin@debiuro.kz"
+              placeholder="name@example.kz"
+              autoComplete="username"
               style={{
                 width: '100%', padding: '8px 12px', borderRadius: 8,
                 border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
@@ -79,6 +81,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               onChange={e => setPassword(e.target.value)}
               required
               placeholder="••••••••"
+              autoComplete="current-password"
               style={{
                 width: '100%', padding: '8px 12px', borderRadius: 8,
                 border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',

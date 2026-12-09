@@ -8,6 +8,8 @@ interface User {
   name: string;
   role: 'admin' | 'analyst' | 'td' | 'viewer';
   td_name: string | null;
+  is_active?: boolean;
+  must_change_password?: boolean;
   created_at: string;
 }
 
@@ -83,6 +85,7 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
     password: '',
     role: editing?.role ?? 'td',
     td_name: editing?.td_name ?? '',
+    is_active: editing?.is_active !== false,
   });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -100,13 +103,14 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
 
     setSaving(true); setError(null);
     try {
-      const body: Record<string, string | null> = {
+      const body: Record<string, string | boolean | null> = {
         name: form.name.trim(),
         email: form.email.trim(),
         role: form.role,
         td_name: form.role === 'td' ? form.td_name : null,
       };
       if (form.password) body.password = form.password;
+      if (editing) body.is_active = form.is_active;
 
       const url = editing ? `/api/users/${editing.id}` : '/api/users';
       const method = editing ? 'PATCH' : 'POST';
@@ -142,7 +146,8 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
           </div>
           <div>
             <Label required={isNew}>Пароль{!isNew && ' (оставьте пустым — не менять)'}</Label>
-            <input style={inputStyle()} type="password" value={form.password} onChange={set('password')} placeholder={isNew ? 'Минимум 6 символов' : '••••••••'} />
+            <input style={inputStyle()} type="password" value={form.password} onChange={set('password')} placeholder={isNew ? 'Не короче 10 символов, буквы и цифры' : '••••••••'} />
+            <div style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))', marginTop: 4 }}>Пароль временный: при первом входе пользователь задаст свой.</div>
           </div>
           <div>
             <Label required>Роль</Label>
@@ -161,6 +166,13 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
                 {tdList.map(td => <option key={td} value={td}>{td}</option>)}
               </select>
             </div>
+          )}
+
+          {!isNew && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'hsl(var(--foreground))' }}>
+              <input type="checkbox" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} />
+              Учетная запись активна
+            </label>
           )}
 
           {error && (
@@ -283,6 +295,8 @@ export default function UsersPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                         {u.role === 'admin' && <ShieldCheck size={13} style={{ color: '#7c3aed', flexShrink: 0 }} />}
                         <span style={{ fontWeight: 500, color: 'hsl(var(--foreground))' }}>{u.name}</span>
+                        {u.is_active === false && <span style={{ fontSize: 11, color: '#dc2626' }}>отключена</span>}
+                        {u.is_active !== false && u.must_change_password && <span style={{ fontSize: 11, color: '#d97706' }}>временный пароль</span>}
                       </div>
                     </td>
                     <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{u.email}</td>
