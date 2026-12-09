@@ -219,60 +219,57 @@ router.get('/export', async (req, res) => {
       where.push(`(
         coalesce(proposal_text,'') ilike $${i}
         or coalesce(responsible_org,'') ilike $${i}
-        or coalesce(sphere,'') ilike $${i}
+        or coalesce(sphere_normalized,'') ilike $${i}
       )`);
     }
-
 
     if (cycle) {
       values.push(cycle.trim());
       where.push(`btrim(coalesce(cycle,'')) = $${values.length}`);
     }
 
-
     if (status) {
       values.push(status.trim().toLowerCase());
       where.push(`lower(btrim(coalesce(status_normalized,''))) = $${values.length}`);
     }
 
-
     if (sphere) {
       values.push(sphere.trim());
-      where.push(`btrim(coalesce(sphere,'')) = $${values.length}`);
+      where.push(`btrim(coalesce(sphere_normalized,'')) = $${values.length}`);
     }
-
 
     if (responsible) {
       values.push(`%${responsible.trim()}%`);
-      where.push(`coalesce(responsible,'') ilike $${values.length}`);
+      const i = values.length;
+      where.push(`(coalesce(responsible_org,'') ilike $${i}
+        or exists (select 1 from recommendation_responsible rr
+                   where rr.record_id = recommendations.id and rr.org_name ilike $${i}))`);
     }
-
 
     const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 
-
+    // Таблица recommendations (sql/009); прежняя registry_records в базе отсутствует.
     const sql = `
       select
-        coalesce(row_number, id)         as "№",
-        record_type                      as "Тип записи",
+        coalesce(seq_no, id)             as "№",
+        record_type_normalized           as "Тип записи",
         cycle                            as "Цикл",
-        sphere                           as "Сфера",
+        sphere_normalized                as "Сфера",
         proposal_text                    as "Предложение",
         responsible_org                  as "Ответственный",
         interested_orgs                  as "Заинтересованные органы",
         completion_form                  as "Форма завершения",
         due_raw                          as "Срок исполнения",
-        status_raw                       as "Статус ГО (raw)",
-        status_normalized                as "Статус ГО (норм.)",
-        position_go_2024_2025            as "Позиция ГО 2024-2025",
-        position_go_2026_03_27           as "Позиция ГО 27.03.2026",
-        position_adgs                    as "Позиция АДГС",
-        case_raw                         as "Кейс"
-      from registry_records
+        status_raw                       as "Статус ГО (исходный)",
+        status_normalized                as "Статус ГО",
+        position_2024_2025               as "Позиция ГО 2024-2025",
+        position_2026                    as "Позиция ГО 2026",
+        adgs_position                    as "Позиция АДГС",
+        case_note                        as "Кейс"
+      from recommendations
       ${whereSql}
-      order by coalesce(row_number, id) asc, id asc
+      order by coalesce(seq_no, id) asc, id asc
     `;
-
 
     const { rows } = await pool.query(sql, values);
 
@@ -321,7 +318,7 @@ router.get('/export', async (req, res) => {
     console.error('EXPORT ERROR:', err);
     res
       .status(500)
-      .json({ error: 'Ошибка при экспорте', details: err.message });
+      .json({ error: 'Ошибка при экспорте' });
   }
 });
 

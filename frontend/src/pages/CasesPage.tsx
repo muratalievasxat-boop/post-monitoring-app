@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Briefcase, Plus, X, MessageSquare, ChevronRight, Paperclip, Download } from 'lucide-react';
 import type { AuthUser } from './LoginPage';
+import { downloadWithAuth } from '../lib/download';
 
 // ─── types ───────────────────────────────────────────────────────────────────
 
@@ -491,6 +492,11 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                       <Paperclip size={12} />
                       <span style={{ flex: 1 }}>{a.filename} <span style={{ color: 'hsl(var(--muted-foreground))' }}>({(a.size_bytes / 1024 / 1024).toFixed(1)} МБ)</span></span>
                       <a href={`/api/cases/attachments/${a.id}/download`}
+                        onClick={e => {
+                          e.preventDefault();
+                          downloadWithAuth(`/api/cases/attachments/${a.id}/download`, a.filename)
+                            .catch(err => alert(`Не удалось скачать: ${err.message}`));
+                        }}
                         style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#2563eb', fontSize: 11, textDecoration: 'none' }}>
                         <Download size={12} />Скачать
                       </a>

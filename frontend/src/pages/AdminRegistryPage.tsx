@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { downloadWithAuth } from '../lib/download';
 
 const API_BASE = '';
 
@@ -129,7 +130,7 @@ export function AdminRegistryPage() {
     if (q) params.set('q', q);
 
     const url = `${API_BASE}/api/admin/registry/export?${params.toString()}`;
-    window.location.href = url;
+    downloadWithAuth(url, 'registry_export.xlsx').catch(err => alert(`Не удалось скачать: ${err.message}`));
   }
 
   function resetFilters() {
