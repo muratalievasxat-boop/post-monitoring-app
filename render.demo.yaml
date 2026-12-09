@@ -8,7 +8,9 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install --omit=dev
+    # NODE_ENV=production доступна и при сборке, тогда npm install пропускает devDependencies
+    # и vite не устанавливается («vite: not found»). Поэтому --include=dev явно.
+    buildCommand: cd frontend && npm install --include=dev && npm run build && cd ../backend && npm install --omit=dev
     startCommand: node backend/src/main.js
     healthCheckPath: /api/health
     envVars:
@@ -20,6 +22,8 @@ services:
         generateValue: true
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: "22"
       - key: DEMO_MODE
         value: "1"
       # Пароли демо-учетных записей: Render генерирует случайные значения,
