@@ -7,8 +7,10 @@ import {
 } from "chart.js";
 import ChartDataLabels from "chartjs-plugin-datalabels";
 import { Bar, Line } from "react-chartjs-2";
-import { CheckCircle2, Clock, Ban, ListChecks, Trophy, BarChart2 } from "lucide-react";
-import type { RegistryDrillDown } from "@/App";
+import { CheckCircle2, Clock, Ban, ListChecks, Trophy, BarChart2, AlertTriangle, MapPinned, ArrowRight } from "lucide-react";
+import type { RegistryDrillDown, RegionsIntent } from "@/App";
+import ActiveFilters from "@/components/shared/ActiveFilters";
+import { toRegionSummaries, pctColor, type MioSummary } from "@/lib/debureau";
 import EmptyState from "@/components/shared/EmptyState";
 import ErrorState from "@/components/shared/ErrorState";
 import ActionQueueCard from "@/components/dashboard/ActionQueueCard";
@@ -94,7 +96,6 @@ function KpiCard({ label, labelShort, value, pct, icon: Icon, tone, selected, on
           ? <span className="kpi-pct">{pct}%</span>
           : <span />
         }
-        <span className="kpi-delta kpi-delta--flat">— нет данных</span>
       </div>
     </div>
   );
@@ -170,42 +171,108 @@ function PartialFilterBadge() {
 
 function FilterChipBar() {
   const { status, cycle, sphere, setStatus, setCycle, setSphere, reset } = useDashboardFilters();
+  const items = [
+    status ? { key: "status", label: status,          onRemove: () => setStatus(null) } : null,
+    cycle  ? { key: "cycle",  label: `Цикл ${cycle}`, onRemove: () => setCycle(null) } : null,
+    sphere ? { key: "sphere", label: sphere,          onRemove: () => setSphere(null) } : null,
+  ].filter((c): c is { key: string; label: string; onRemove: () => void } => c !== null);
+  return <ActiveFilters items={items} onReset={reset} />;
+}
 
-  type Chip = { key: string; label: string; onRemove: () => void };
-  const chips: Chip[] = [
-    status ? { key: "status", label: status,            onRemove: () => setStatus(null) } : null,
-    cycle  ? { key: "cycle",  label: `Цикл ${cycle}`,   onRemove: () => setCycle(null) } : null,
-    sphere ? { key: "sphere", label: sphere,             onRemove: () => setSphere(null) } : null,
-  ].filter((c): c is Chip => c !== null);
-
-  if (chips.length === 0) return null;
+// Блок «Требуют внимания»: два входа сразу после сводных показателей.
+function AttentionBlock({ overdue, overdueOrgs, onDrillDown, onOpenRegions }: {
+  overdue: number;
+  overdueOrgs: { responsible_org: string; overdue_count: number }[];
+  onDrillDown?: (f: RegistryDrillDown) => void;
+  onOpenRegions?: (i: RegionsIntent) => void;
+}) {
+  const { data: mio, isLoading: mioLoading } = useQuery<MioSummary>({
+    queryKey: ["/api/mio/summary"],
+    queryFn: () => apiRequest("GET", "/api/mio/summary").then((r) => r.json()),
+    enabled: !!onOpenRegions,
+  });
+  const regions = toRegionSummaries(mio).filter(r => r.total > 0);
+  const low = [...regions].sort((a, b) => a.pct - b.pct || b.overdue - a.overdue).slice(0, 3);
+  const lowCount = regions.filter(r => r.pct < 50).length;
+  const topOrgs = overdueOrgs.slice(0, 3);
 
   return (
-    <div className="filter-chip-bar">
-      {chips.map(({ key, label, onRemove }) => (
-        <div key={key} className="filter-chip">
-          <span>{label}</span>
-          <button
-            className="filter-chip-close"
-            onClick={onRemove}
-            aria-label={`Убрать фильтр ${label}`}
-          >✕</button>
+    <section className={`attention-grid${onOpenRegions ? "" : " attention-grid--single"}`} aria-label="Требуют внимания">
+      <div className="card attention-card">
+        <div className="attention-head">
+          <AlertTriangle size={16} color="hsl(var(--status-overdue))" style={{ alignSelf: "center" }} />
+          <span className="attention-title">Просрочки</span>
+          <span className="attention-num" style={{ color: overdue ? "hsl(var(--status-overdue))" : "hsl(var(--fg-meta))" }}>{overdue.toLocaleString("ru")}</span>
+          <span className="attention-sub">в работе, срок истек</span>
         </div>
-      ))}
-      {chips.length > 1 && (
-        <button className="filter-chip-reset" onClick={reset}>
-          Сбросить всё
-        </button>
+        {topOrgs.length > 0 && (
+          <div className="attention-list">
+            {topOrgs.map(o => (
+              <button key={o.responsible_org} type="button" className="attention-row"
+                disabled={!onDrillDown}
+                onClick={() => onDrillDown?.({ search: o.responsible_org, overdue: true })}
+                title={`${o.responsible_org}: открыть просроченные`}>
+                <span className="attention-row-name">{o.responsible_org}</span>
+                <span className="attention-row-meta" style={{ color: "hsl(var(--status-overdue))", fontWeight: 600 }}>{o.overdue_count} просрочено</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {onDrillDown && overdue > 0 && (
+          <div className="attention-foot">
+            <button type="button" className="open-list-btn open-list-btn--danger" onClick={() => onDrillDown({ overdue: true })}>
+              Открыть просроченные <ArrowRight size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      {onOpenRegions && (
+        <div className="card attention-card">
+          <div className="attention-head">
+            <MapPinned size={16} color="hsl(var(--accent))" style={{ alignSelf: "center" }} />
+            <span className="attention-title">Регионы с низким исполнением</span>
+            {mioLoading ? <span className="attention-sub">Загрузка…</span> : (
+              <>
+                <span className="attention-num" style={{ color: "hsl(var(--fg-headline))" }}>{lowCount}</span>
+                <span className="attention-sub">из {regions.length} регионов исполнили меньше половины</span>
+              </>
+            )}
+          </div>
+          {low.length > 0 && (
+            <div className="attention-list">
+              {low.map(r => (
+                <button key={r.region} type="button" className="attention-row"
+                  onClick={() => onOpenRegions({ region: r.region, sort: "low" })}
+                  title={`${r.region}: открыть в разделе регионов`}>
+                  <span className="attention-row-name">{r.region}</span>
+                  <span className="attention-row-meta">
+                    {r.done} из {r.total} · <b style={{ color: pctColor(r.pct) }}>{r.pct}%</b>
+                    {r.overdue > 0 && <> · <span style={{ color: "hsl(var(--status-overdue))", fontWeight: 600 }}>{r.overdue} просрочено</span></>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {!mioLoading && regions.length === 0 && <div className="attention-sub">Рекомендаций по регионам пока нет.</div>}
+          <div className="attention-foot">
+            <button type="button" className="open-list-btn" onClick={() => onOpenRegions({ sort: "low" })}>
+              Открыть рейтинг регионов <ArrowRight size={14} />
+            </button>
+          </div>
+        </div>
       )}
-    </div>
+    </section>
   );
 }
 
 function DashboardInner({
   onDrillDown,
+  onOpenRegions,
   role = 'viewer',
 }: {
   onDrillDown?: (f: RegistryDrillDown) => void;
+  onOpenRegions?: (i: RegionsIntent) => void;
   role?: DashboardRole;
 }) {
   const isAnalyst = role === 'admin' || role === 'analyst';
@@ -327,6 +394,14 @@ function DashboardInner({
       </div>
 
       {!!status && <FilterChipBar />}
+
+      <AttentionBlock
+        overdue={stats.totals.overdue ?? 0}
+        overdueOrgs={stats.byOverdueOrg ?? []}
+        onDrillDown={onDrillDown}
+        onOpenRegions={onOpenRegions}
+      />
+
       <SavedViewsBar />
 
       {/* Компактный прогресс — только мобильный */}
@@ -541,6 +616,7 @@ function DashboardInner({
 
 export default function DashboardPage(props: {
   onDrillDown?: (f: RegistryDrillDown) => void;
+  onOpenRegions?: (i: RegionsIntent) => void;
   role?: DashboardRole;
 }) {
   return (

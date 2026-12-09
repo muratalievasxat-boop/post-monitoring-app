@@ -1,8 +1,9 @@
 import { useMemo, useState, useEffect, useRef } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import type { RegistryDrillDown } from "@/App";
 import type { AuthUser } from "@/pages/LoginPage";
+import ActiveFilters, { type ActiveFilter } from "@/components/shared/ActiveFilters";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -268,6 +269,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (drillDown.cycle !== undefined) setCycle(drillDown.cycle);
     if (drillDown.status !== undefined) setStatus(drillDown.status);
     if (drillDown.sphere !== undefined) setSphere(drillDown.sphere);
+    if (drillDown.overdue !== undefined) setOverdueFilter(drillDown.overdue);
     setPage(1);
     onDrillDownApplied?.();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -291,9 +293,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   useEffect(() => { setPage(1); setSelectedIds(new Set()); }, [region]);
 
   // Queries
-  const { data, isLoading, error } = useQuery<PageResult>({
+  // При смене фильтра прежние строки остаются на экране (приглушенно) до прихода новых,
+  // а счетчик показывает «Загрузка», а не ноль.
+  const { data, isLoading, isPlaceholderData, error } = useQuery<PageResult>({
     queryKey: ["/api/recommendations", params],
     queryFn: () => apiRequest("GET", `/api/recommendations?${params}`).then(r => r.json()),
+    placeholderData: keepPreviousData,
   });
 
   const { data: filters } = useQuery<Filters>({
@@ -325,7 +330,19 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const normalizedSpheres = uniqNormalized(filters?.spheres);
   const rawCycles = uniqRaw(filters?.cycles);
   const rawTypes = uniqRaw(filters?.types);
-  const overdueCount = filters?.overdueCount ?? 0;
+  const overdueCount = filters?.overdueCount;
+
+  const activeFilters: ActiveFilter[] = [
+    overdueFilter ? { key: "overdue", label: "Просрочено", onRemove: () => { setOverdueFilter(false); setPage(1); } } : null,
+    isMio && region ? { key: "region", label: region, onRemove: () => onRegionChange?.("") } : null,
+    search ? { key: "search", label: `Поиск: «${search}»`, onRemove: () => { setSearch(""); setPage(1); } } : null,
+    cycle !== ALL ? { key: "cycle", label: `Цикл ${cycle}`, onRemove: () => { setCycle(ALL); setPage(1); } } : null,
+    status !== ALL ? { key: "status", label: status, onRemove: () => { setStatus(ALL); setPage(1); } } : null,
+    sphere !== ALL ? { key: "sphere", label: sphere, onRemove: () => { setSphere(ALL); setPage(1); } } : null,
+    type !== ALL ? { key: "type", label: `Тип: ${type}`, onRemove: () => { setType(ALL); setPage(1); } } : null,
+    exec !== ALL ? { key: "exec", label: includeCo ? `${exec} (с соисполнителями)` : exec, onRemove: () => { setExec(ALL); setIncludeCo(false); setPage(1); } } : null,
+  ].filter((f): f is ActiveFilter => f !== null);
+  const isRefetching = isPlaceholderData;
 
   // Bulk selection helpers
   const allSelected = rows.length > 0 && rows.every(r => selectedIds.has(r.id));
@@ -494,18 +511,14 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       {/* ── Quick filter + meta ── */}
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <button
+          type="button"
+          className={`overdue-toggle${overdueFilter ? " on" : ""}`}
+          aria-pressed={overdueFilter}
           onClick={() => { setOverdueFilter(f => !f); setPage(1); setSelectedIds(new Set()); }}
-          style={{
-            height: 28, padding: "0 12px",
-            borderRadius: 14, fontSize: 12, fontWeight: 600, fontFamily: "inherit",
-            border: `1.5px solid ${overdueFilter ? "#d97706" : "hsl(var(--border))"}`,
-            background: overdueFilter ? "#fef3c7" : "transparent",
-            color: overdueFilter ? "#92400e" : "hsl(var(--muted-foreground))",
-            cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5,
-            transition: "all 0.15s",
-          }}
+          title={isMio ? "Не исполнено, срок истек" : "В работе, срок истек"}
         >
-          ⏰ В работе давно ({overdueCount})
+          <span className="overdue-dot" />
+          Просрочено{overdueCount !== undefined ? ` (${overdueCount})` : ""}
         </button>
         {exec !== ALL && (
           <button
@@ -524,10 +537,15 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             {includeCo ? "✓" : "+"} Вкл. соисполнителей
           </button>
         )}
-        <div className="registry-meta" style={{ margin: 0 }}>
-          Найдено: {total.toLocaleString("ru-RU")} записей
+        <div className="registry-meta" style={{ margin: 0 }} aria-live="polite">
+          {isLoading || isRefetching ? "Загрузка…" : `Найдено: ${total.toLocaleString("ru-RU")} записей`}
         </div>
       </div>
+
+      <ActiveFilters
+        items={activeFilters}
+        onReset={() => { reset(); if (isMio) onRegionChange?.(""); }}
+      />
 
       {/* ── Bulk action panel ── */}
       {selectedIds.size >= 2 && !isViewer && (
@@ -570,7 +588,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       ) : (
         <>
           {isMobile ? (
-            <div className="registry-cards">
+            <div className={`registry-cards${isRefetching ? " is-refetching" : ""}`}>
               {rows.length === 0 ? (
                 <div style={{ padding: "24px", textAlign: "center", fontSize: 13, color: "hsl(var(--fg-meta))" }}>
                   Нет данных для отображения
@@ -580,7 +598,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               ))}
             </div>
           ) : (
-            <div className="table-wrap">
+            <div className={`table-wrap${isRefetching ? " is-refetching" : ""}`}>
               <table className="data-table data-table-compact">
                 <thead>
                   <tr>
@@ -629,7 +647,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                         <div className="proposal-clamp">{item.proposal_text || "—"}</div>
                       </td>
                       <td className={`org-cell${(item.responsible_org || "").length > 16 ? " org-cell--wrap" : ""}`}>{item.responsible_org || "—"}</td>
-                      <td>{item.due_raw || "—"}</td>
+                      <td className="due-cell">{item.due_raw || "—"}</td>
                       <td style={{ position: "relative" }}>
                         <span
                           className={`rec-status ${statusClass(item.status_normalized)}`}

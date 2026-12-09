@@ -3438,3 +3438,112 @@ button {
 }
 html.demo-mode .sidebar-brand-sub { font-size: 0; }
 html.demo-mode .sidebar-brand-sub::after { content: 'ДЕМО'; font-size: 10px; }
+
+/* ── Аудит интерфейса: единые фильтры, «Просрочено», блок «Требуют внимания» ── */
+.active-filters { padding: 2px 0; }
+.active-filters-label { font-size: 12px; color: hsl(var(--fg-meta)); }
+.filter-chip--overdue { background: hsl(var(--status-overdue-soft)); border-color: hsl(var(--status-overdue) / 0.4); color: hsl(var(--status-overdue)); font-weight: 600; }
+
+/* Переключатель «Просрочено»: одинаковый в реестре и в разделе регионов. */
+.overdue-toggle {
+  height: 30px; padding: 0 12px; border-radius: 15px;
+  font-size: 12px; font-weight: 600; font-family: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1.5px solid hsl(var(--border)); background: transparent; color: hsl(var(--fg-body));
+  transition: all .15s;
+}
+.overdue-toggle .overdue-dot { width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--status-overdue)); }
+.overdue-toggle.on { border-color: hsl(var(--status-overdue)); background: hsl(var(--status-overdue-soft)); color: hsl(var(--status-overdue)); }
+
+/* Явная кнопка перехода к списку. */
+.open-list-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px;
+  border-radius: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--bg-card));
+  color: hsl(var(--fg-headline)); font-size: 12.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+  white-space: nowrap;
+}
+.open-list-btn:hover { border-color: hsl(var(--accent)); color: hsl(var(--accent)); }
+.open-list-btn--danger { border-color: hsl(var(--status-overdue) / 0.45); color: hsl(var(--status-overdue)); }
+.open-list-btn--danger:hover { background: hsl(var(--status-overdue-soft)); border-color: hsl(var(--status-overdue)); color: hsl(var(--status-overdue)); }
+
+.kpi-card--red::before { background: hsl(var(--status-overdue)); }
+.kpi-card--clickable { cursor: pointer; }
+.kpi-card--clickable:hover { border-color: hsl(var(--status-overdue) / 0.6); }
+.kpi-open { font-size: 12px; font-weight: 600; color: hsl(var(--status-overdue)); line-height: 1.3; }
+
+.is-refetching { opacity: .55; transition: opacity .15s; }
+
+/* Блок «Требуют внимания» на дашборде */
+.attention-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.attention-grid--single { grid-template-columns: minmax(0, 1fr); }
+.attention-card { padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.attention-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.attention-title { font-size: 14px; font-weight: 600; color: hsl(var(--fg-headline)); }
+.attention-num { font-size: 26px; font-weight: 700; line-height: 1; }
+.attention-sub { font-size: 12.5px; color: hsl(var(--fg-meta)); }
+.attention-list { display: flex; flex-direction: column; }
+.attention-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  padding: 7px 0; border: none; border-top: 1px solid hsl(var(--border-hair)); background: none;
+  text-align: left; font-family: inherit; font-size: 12.5px; color: hsl(var(--fg-body)); cursor: pointer; width: 100%;
+}
+.attention-row:hover .attention-row-name { color: hsl(var(--accent)); }
+.attention-row-name { color: hsl(var(--fg-headline)); font-weight: 500; overflow-wrap: break-word; }
+.attention-row-meta { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.attention-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
+@media (max-width: 900px) { .attention-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Рейтинг регионов: полное название, вторая строка с показателями, подсветка выбранного. */
+.region-rating-list { display: flex; flex-direction: column; }
+.region-row {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr) 76px; gap: 10px; align-items: center;
+  width: 100%; min-height: 52px; padding: 7px 8px 7px 4px; border: none; border-bottom: 1px solid hsl(var(--border-hair));
+  border-left: 3px solid transparent; background: none; text-align: left; font-family: inherit; cursor: pointer;
+}
+.region-row:hover { background: hsl(var(--bg-elevated) / 0.6); }
+.region-row.selected { background: hsl(var(--accent) / 0.10); border-left-color: hsl(var(--accent)); }
+.region-row-rank { color: hsl(var(--fg-meta)); font-weight: 600; font-size: 12px; text-align: center; }
+.region-row-name { color: hsl(var(--fg-headline)); font-weight: 500; font-size: 13px; line-height: 1.3; overflow-wrap: break-word; }
+.region-row-stats { font-size: 12px; color: hsl(var(--fg-body)); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.region-row-stats .od { color: hsl(var(--status-overdue)); font-weight: 600; white-space: nowrap; }
+.region-row-stats .od-zero { color: hsl(var(--fg-meta)); white-space: nowrap; }
+.region-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.region-row-pct { font-weight: 700; font-size: 13px; }
+.region-sort { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: hsl(var(--fg-meta)); }
+.region-sort select { flex: 1 1 auto; width: auto !important; min-width: 0; max-width: 260px; }
+
+/* Служебные действия раздела регионов свернуты в одно меню. */
+.deb-actions { position: relative; }
+.deb-actions > summary { list-style: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.deb-actions > summary::-webkit-details-marker { display: none; }
+.deb-actions-menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; min-width: 220px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 10px;
+  background: hsl(var(--bg-card)); border: 1px solid hsl(var(--border)); box-shadow: 0 8px 24px rgba(0,0,0,.14);
+}
+.deb-actions-menu button {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border: none; border-radius: 6px;
+  background: none; font-family: inherit; font-size: 13px; color: hsl(var(--fg-body)); cursor: pointer; text-align: left;
+}
+.deb-actions-menu button:hover { background: hsl(var(--bg-elevated)); }
+
+/* Срок: дата не разрывается внутри числа («28.02.2025» целиком). */
+.registry-card .data-table-compact .col-deadline { width: 92px !important; }
+.registry-card .data-table td.due-cell {
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  hyphens: none !important;
+}
+
+/* Телефон: на дашборде показатели 2×2, чтобы блок «Требуют внимания» попадал на первый экран;
+   в списке регионов вторая строка содержит долю, боковая колонка не нужна. */
+@media (max-width: 767px) {
+  .dashboard-page .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .attention-card { padding: 14px 14px; }
+  .attention-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .attention-row-meta { white-space: normal; }
+}
+@media (max-width: 640px) {
+  .region-row { grid-template-columns: 22px minmax(0, 1fr); }
+  .region-row-side { display: none; }
+}
