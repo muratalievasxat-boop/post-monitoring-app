@@ -64,9 +64,10 @@ export default function RegionPctMap({ rows, selected, onClickRegion }: {
                 onClick={() => onClickRegion(region)}
               />
               {s && s.total > 0 && !CITIES.has(f.properties.name) && !Number.isNaN(center[0]) && (
-                <text x={center[0]} y={center[1]} textAnchor="middle" dominantBaseline="central"
+                <text x={center[0]} y={center[1]} textAnchor="middle"
                   style={{ fontSize: 13, fontWeight: 700, fill: '#fff', pointerEvents: 'none', paintOrder: 'stroke', stroke: 'rgba(0,0,0,.25)', strokeWidth: 2 }}>
-                  {s.pct}%
+                  <tspan x={center[0]} dy="-0.2em">{s.done} из {s.total}</tspan>
+                  <tspan x={center[0]} dy="1.15em" style={{ fontSize: 12 }}>{s.pct}%</tspan>
                 </text>
               )}
             </g>

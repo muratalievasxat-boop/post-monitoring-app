@@ -45,14 +45,14 @@ function Rating({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: s
       {withData.map((r, i) => (
         <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
           title={`${r.region}: исполнено ${r.done} из ${r.total}, просрочено ${r.overdue}`}
-          style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 40px 64px', alignItems: 'center', gap: 8,
+          style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 72px 40px', alignItems: 'center', gap: 8,
             padding: '6px 4px', border: 'none', borderBottom: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left', fontSize: 12.5,
             background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none' }}>
           <span style={{ color: 'hsl(var(--fg-meta))', fontWeight: 600 }}>{i + 1}</span>
           <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
           <Bar pct={r.pct} />
+          <span style={{ fontSize: 12, color: 'hsl(var(--fg-body))', textAlign: 'right', whiteSpace: 'nowrap' }}>{r.done} из {r.total}</span>
           <span style={{ fontWeight: 700, color: pctColor(r.pct), textAlign: 'right' }}>{r.pct}%</span>
-          <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', textAlign: 'right' }}>{r.done}/{r.total}</span>
         </button>
       ))}
       {without.length > 0 && (
@@ -96,7 +96,7 @@ function SphereMatrix({ summary, rows, onOpen }: { summary: MioSummary; rows: Re
                     style={{ textAlign: 'center', borderRadius: 4, height: 24, fontWeight: 600,
                       background: pct == null ? 'transparent' : pctColor(pct), color: pct == null ? 'hsl(var(--fg-meta))' : '#fff',
                       border: pct == null ? '1px dashed hsl(var(--border))' : 'none' }}>
-                    {c ? `${c.done}/${c.total}` : '—'}
+                    {c ? `${c.done} из ${c.total} · ${pct}%` : '—'}
                   </td>
                 );
               })}
@@ -262,7 +262,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   const inWork = withData.reduce((a, r) => a + r.inWork, 0);
   const overdue = withData.reduce((a, r) => a + r.overdue, 0);
   const noStatus = withData.reduce((a, r) => a + r.noStatus, 0);
-  const pct = (n: number) => (total ? `${Math.round(n / total * 100)}%` : '');
+  const pct = (n: number) => (total ? `${n} из ${total} · ${Math.round(n / total * 100)}%` : '');
 
   function openRegion(r: string) {
     setRegion(r);
@@ -297,8 +297,8 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         <Kpi label="Рекомендаций" value={total} foot={`${withData.length} из 20 регионов`} tone="blue" icon={ListChecks} />
         <Kpi label="Исполнено" value={done} foot={pct(done)} tone="green" icon={CheckCircle2} />
         <Kpi label="В работе" value={inWork} foot={pct(inWork)} tone="amber" icon={Loader} />
-        <Kpi label="Просрочено" value={overdue} foot="срок прошел, не исполнено" tone="slate" icon={AlertTriangle} />
-        <Kpi label="Без статуса" value={noStatus} foot="статус не указан" tone="slate" icon={HelpCircle} />
+        <Kpi label="Просрочено" value={overdue} foot={pct(overdue)} tone="slate" icon={AlertTriangle} />
+        <Kpi label="Без статуса" value={noStatus} foot={pct(noStatus)} tone="slate" icon={HelpCircle} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(300px, 1fr)', gap: 16 }} className="debureau-2col">
@@ -312,7 +312,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         <div className="card" style={{ padding: '16px 20px' }}>
           <div className="card-title-row" style={{ marginBottom: 8 }}>
             <div className="card-title">Рейтинг регионов</div>
-            <div className="card-meta">доля исполненных</div>
+            <div className="card-meta">исполнено из всего · доля</div>
           </div>
           <Rating rows={rows} selected={region} onOpen={openRegion} />
         </div>
@@ -322,7 +322,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         <div className="card" style={{ padding: '16px 20px' }}>
           <div className="card-title-row" style={{ marginBottom: 10 }}>
             <div className="card-title">Сравнение регионов по сферам</div>
-            <div className="card-meta">исполнено / всего; пунктир: в сфере нет рекомендаций</div>
+            <div className="card-meta">исполнено из всего · доля; пунктир: в сфере нет рекомендаций</div>
           </div>
           <SphereMatrix summary={summary} rows={rows} onOpen={openRegion} />
         </div>
