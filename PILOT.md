@@ -60,22 +60,7 @@ TD_EMAIL_DOMAIN=<домен> node backend/scripts/seed-td-users.js --reset  # н
 
 ## 5. Перенос в локальную сеть
 
-Нужен сервер с Docker. Тот же образ, что и для пилота.
-
-```bash
-git clone <репозиторий> && cd post-monitoring-app
-cp .env.example .env   # JWT_SECRET, ADMIN_EMAIL, POSTGRES_PASSWORD, APP_PORT
-docker compose -f docker-compose.prod.yml up -d db
-# перенос данных из Neon
-pg_dump "$NEON_DATABASE_URL" --no-owner --no-acl -Fc -f pilot.dump
-docker compose -f docker-compose.prod.yml exec -T db \
-  pg_restore -U debiuro -d debiuro --no-owner < pilot.dump
-docker compose -f docker-compose.prod.yml up -d --build app
-```
-
-Приложение откроется на `http://<сервер>:8080`. Для работы по HTTPS поставьте
-перед ним обратный прокси организации (nginx) с внутренним сертификатом.
-Резервное копирование: ежедневный `pg_dump` тома `pgdata` за пределы сервера.
+Пошаговая инструкция: [deploy/LAN.md](deploy/LAN.md).
 
 ## Известные ограничения
 
