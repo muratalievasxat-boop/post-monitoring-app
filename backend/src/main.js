@@ -16,6 +16,7 @@ import { ensureMioSchema } from './lib/mioSchema.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
+import { DEMO_MODE, DEMO_READONLY, demoBeforeMigrations, demoAfterMigrations } from './demo/demoMode.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -32,6 +33,8 @@ const corsOrigins = (process.env.CORS_ORIGIN || '').split(',').map(s => s.trim()
 if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
 
 app.use((_req, res, next) => {
+  // Демо-копия закрыта от поисковых систем.
+  if (DEMO_MODE) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
@@ -40,7 +43,7 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true });
+  res.json(DEMO_MODE ? { ok: true, demo: true, readonly: DEMO_READONLY } : { ok: true });
 });
 
 app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'analyst', 'viewer', 'monitor'), async (_req, res) => {
@@ -399,6 +402,16 @@ async function normalizeExistingStatuses() {
 
 app.listen(port, async () => {
   console.log(`Backend started on port ${port}`);
+  let demoState = null;
+  if (DEMO_MODE) {
+    try {
+      demoState = await demoBeforeMigrations(pool);
+      console.log(`[demo] демо-режим, база: ${demoState === 'empty' ? 'пустая, будут созданы условные данные' : 'уже заполнена демо-данными'}`);
+    } catch (e) {
+      console.error(`FATAL [demo] ${e.message}`);
+      process.exit(1);
+    }
+  }
   await ensureMioSchema(pool);
   await createStatusHistoryTable();
   await createCasesTables();
@@ -410,4 +423,12 @@ app.listen(port, async () => {
   await renameStatus();
   await normalizeSpecificStatuses();
   await normalizeExistingStatuses();
+  if (DEMO_MODE) {
+    try {
+      await demoAfterMigrations(pool, demoState);
+    } catch (e) {
+      console.error(`FATAL [demo] не удалось подготовить демо-данные: ${e.message}`);
+      process.exit(1);
+    }
+  }
 });
