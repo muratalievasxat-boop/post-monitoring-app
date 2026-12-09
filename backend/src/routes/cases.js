@@ -365,6 +365,13 @@ router.post('/:id/attachments', requireRole('admin', 'analyst', 'td'), upload.si
   if (!ALLOWED_MIMETYPES.includes(mimetype)) {
     return res.status(400).json({ error: 'Разрешены только PDF, DOCX, XLSX' });
   }
+  // Тип файла по содержимому, а не только по заявленному браузером: PDF начинается
+  // с %PDF, DOCX и XLSX являются ZIP-архивами (PK\x03\x04).
+  const isPdf = buffer.subarray(0, 5).toString('latin1') === '%PDF-';
+  const isZip = buffer.length > 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04;
+  if (mimetype === 'application/pdf' ? !isPdf : !isZip) {
+    return res.status(400).json({ error: 'Содержимое файла не соответствует формату PDF, DOCX или XLSX' });
+  }
   if (size > 10 * 1024 * 1024) {
     return res.status(400).json({ error: 'Максимальный размер файла 10MB' });
   }

@@ -4,10 +4,17 @@ import { randomBytes, randomInt } from 'crypto';
 // отключаются при старте сервера.
 export const LEAKED_PASSWORDS = ['Admin123', 'Test123'];
 
-export function validatePassword(pw) {
+// Частые пароли и шаблоны, которые подбираются первыми.
+const WEAK_PATTERNS = [/^(.)\1+$/, /^(?:0123456789|1234567890|qwertyuiop|йцукенгшщз)/i, /^(?:password|пароль|admin|qwerty)\d*$/i];
+
+export function validatePassword(pw, { email } = {}) {
   if (typeof pw !== 'string' || pw.length < 10) return 'Пароль должен быть не короче 10 символов';
-  if (!/[A-Za-zА-Яа-я]/.test(pw) || !/\d/.test(pw)) return 'Пароль должен содержать буквы и цифры';
+  if (pw.length > 128) return 'Пароль должен быть не длиннее 128 символов';
+  if (!/[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/.test(pw) || !/\d/.test(pw)) return 'Пароль должен содержать буквы и цифры';
   if (LEAKED_PASSWORDS.some(p => p.toLowerCase() === pw.toLowerCase())) return 'Этот пароль запрещен';
+  if (WEAK_PATTERNS.some(re => re.test(pw))) return 'Пароль слишком простой';
+  const local = String(email || '').split('@')[0].toLowerCase();
+  if (local.length >= 4 && pw.toLowerCase().includes(local)) return 'Пароль не должен содержать имя учетной записи';
   return null;
 }
 

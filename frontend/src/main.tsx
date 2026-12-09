@@ -25,6 +25,23 @@ window.fetch = async (input, init) => {
     localStorage.removeItem('user')
     window.location.reload()
   }
+  // Сервер требует сменить пароль или подключить второй фактор (например,
+  // администратор включил обязательный 2FA для роли): показать нужный экран.
+  if (res.status === 403 && isApi && token) {
+    try {
+      const body = await res.clone().json()
+      if (body?.mfa_setup_required || body?.must_change_password) {
+        const user = JSON.parse(localStorage.getItem('user') || '{}')
+        if (body.mfa_setup_required && !user.mfa_setup_required) {
+          localStorage.setItem('user', JSON.stringify({ ...user, mfa_setup_required: true }))
+          window.location.reload()
+        } else if (body.must_change_password && !user.must_change_password) {
+          localStorage.setItem('user', JSON.stringify({ ...user, must_change_password: true }))
+          window.location.reload()
+        }
+      }
+    } catch { /* не JSON */ }
+  }
   return res
 }
 
