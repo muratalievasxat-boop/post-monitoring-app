@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { Download, Upload, FileSpreadsheet, FileCheck, X, AlertCircle, CheckCircle2 } from "lucide-react";
+import { downloadWithAuth } from '../lib/download';
 
 interface Meta {
   spheres: string[];
@@ -42,8 +43,9 @@ export default function ExportPage() {
     if (sphere) p.set("sphere", sphere);
     if (exec)   p.set("responsible", exec);
     setExporting(true);
-    window.location.href = `/api/admin/registry/export${p.toString() ? "?" + p.toString() : ""}`;
-    setTimeout(() => setExporting(false), 1500);
+    downloadWithAuth(`/api/admin/registry/export${p.toString() ? "?" + p.toString() : ""}`, "registry_export.xlsx")
+      .catch(err => alert(`Не удалось скачать: ${err.message}`))
+      .finally(() => setExporting(false));
   }
 
   function onFileSelected(file: File | null) {

@@ -3345,3 +3345,30 @@ button {
   font-size: 14px;
 }
 .file-item button:hover { color: hsl(var(--status-overdue)); }
+
+/* ─── Реестр: таблица не выходит за границы карточки ─────────────────────
+   Кнопки действий располагаются друг под другом в узкой колонке,
+   длинные статусы переносятся, при нехватке ширины появляется прокрутка. */
+.registry-card .table-wrap {
+  overflow-x: auto !important;
+}
+.registry-card .data-table-compact .col-actions {
+  width: 112px !important;
+}
+.registry-card .data-table-compact td:last-child {
+  white-space: normal !important;
+}
+.registry-card .data-table-compact .action-row {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+.registry-card .data-table-compact .action-row .btn-link {
+  width: 100%;
+  text-align: center;
+}
+.registry-card .data-table-compact td span[style*="border-radius: 999px"] {
+  white-space: normal !important;
+  display: inline-block;
+  max-width: 100%;
+}
