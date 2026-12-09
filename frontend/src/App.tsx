@@ -20,6 +20,21 @@ export interface RegistryDrillDown {
   status?: string
   sphere?: string
   search?: string
+  /** Только просроченные: в работе и срок истек. */
+  overdue?: boolean
+}
+
+/** Переход в раздел регионов: какой регион выбрать и как отсортировать рейтинг. */
+export interface RegionsIntent {
+  region?: string
+  sort?: 'low' | 'overdue'
+}
+
+// Прокрутка страницы в начало. На компьютере прокручивается контейнер раздела
+// (main.page-content), на телефоне окно; сбрасываем все три.
+function scrollToTop() {
+  for (const el of document.querySelectorAll<HTMLElement>('.page-content, .main')) el.scrollTop = 0
+  window.scrollTo({ top: 0 })
 }
 
 function loadAuth(): { token: string; user: AuthUser } | null {
@@ -42,6 +57,7 @@ export function App() {
     return (localStorage.getItem('theme') as 'light' | 'dark') || 'light'
   })
   const [drillDown, setDrillDown] = useState<RegistryDrillDown | null>(null)
+  const [regionsIntent, setRegionsIntent] = useState<RegionsIntent | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
@@ -75,12 +91,22 @@ export function App() {
     if (auth?.user.role === 'monitor' && !MONITOR_ALLOWED_TABS.includes(newTab)) return;
     setTab(newTab);
     setSidebarOpen(false);
+    // Переход через меню открывает раздел с начала, а не с места прокрутки прошлого раздела.
+    requestAnimationFrame(scrollToTop);
+  }
+
+  function handleOpenRegions(intent: RegionsIntent) {
+    if (auth?.user.role === 'td' || auth?.user.role === 'monitor') return;
+    setRegionsIntent(intent)
+    setTab('debureau')
+    requestAnimationFrame(scrollToTop)
   }
 
   function handleDrillDown(filter: RegistryDrillDown) {
     if (auth?.user.role === 'td') return;
     setDrillDown(filter)
     setTab('registry')
+    requestAnimationFrame(scrollToTop)
   }
 
   if (!auth) {
@@ -100,7 +126,7 @@ export function App() {
     : tab === 'cycles' ? 'Циклы кейсов'
     : tab === 'users' ? 'Пользователи'
     : tab === 'debureau' ? 'Дебюрократизация МИО'
-    : 'Администрирование'
+    : 'Импорт и экспорт'
 
   return (
     <div className="app-shell">
@@ -122,7 +148,11 @@ export function App() {
         <Topbar title={title} theme={theme} onToggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} onMenuToggle={() => setSidebarOpen(o => !o)} user={auth.user} />
         <main className="page-content">
           {tab === 'dashboard' && auth.user.role !== 'td' && (
-            <DashboardPage onDrillDown={handleDrillDown} role={(auth.user.role === 'monitor' ? 'viewer' : auth.user.role) as 'admin' | 'analyst' | 'viewer'} />
+            <DashboardPage
+              onDrillDown={handleDrillDown}
+              onOpenRegions={auth.user.role === 'monitor' ? undefined : handleOpenRegions}
+              role={(auth.user.role === 'monitor' ? 'viewer' : auth.user.role) as 'admin' | 'analyst' | 'viewer'}
+            />
           )}
           {tab === 'registry' && auth.user.role !== 'td' && (
             <RegistryPage
@@ -137,7 +167,7 @@ export function App() {
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
-          {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} />}
+          {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} intent={regionsIntent} onIntentApplied={() => setRegionsIntent(null)} />}
         </main>
       </section>
     </div>

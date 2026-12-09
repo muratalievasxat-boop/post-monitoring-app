@@ -24,6 +24,15 @@ const REGISTRY = 'registry_recommendations';
 const MIO = 'mio_recommendations';
 const sourceFor = (params = {}) => (params.section === 'mio' ? MIO : REGISTRY);
 
+// «Просрочено» в реестре: в работе и срок истек.
+const REGISTRY_OVERDUE_SQL = `(${statusNormSql} like 'в работе%' and due_sort_key < current_date and due_parse_failed is not true)`;
+// «Просрочено» в разделе МИО, как в сводке routes/mio.js: все незакрытые (в работе,
+// не исполнено, частично, без статуса) с истекшим сроком.
+const MIO_OVERDUE_SQL = `(coalesce(status_normalized, '') <> 'Исполнено'
+  and coalesce(status_normalized, '') not in ('Для снятия с контроля', 'Снято с контроля')
+  and coalesce(status_normalized, '') not ilike 'не поддерживается%'
+  and due_sort_key < current_date and due_parse_failed is not true)`;
+
 export async function getDashboardSummary({ includeCo = false } = {}) {
   const activeSql   = `(status_normalized ilike 'в работе%' or status_normalized = 'Не поддерживается')`;
   const doneSql     = `status_normalized ilike 'исполнено%'`;
@@ -41,7 +50,7 @@ export async function getDashboardSummary({ includeCo = false } = {}) {
       count(*) filter (where ${excludedSql})::int as excluded,
       0::int as rejected,
       0::int as unknown,
-      0::int as overdue
+      count(*) filter (where ${REGISTRY_OVERDUE_SQL})::int as overdue
     from ${REGISTRY}
   `);
 
@@ -211,12 +220,11 @@ export async function getRecommendationFilters(params = {}) {
     limit 200
   `);
 
+  // Число на кнопке «Просрочено» считается так же, как сам фильтр в listRecommendations.
   const overdueRes = await pool.query(`
     select count(*)::int as count
     from ${src}
-    where ${statusNormSql} like 'в работе%'
-      and due_sort_key < current_date
-      and due_parse_failed is not true
+    where ${src === MIO ? MIO_OVERDUE_SQL : REGISTRY_OVERDUE_SQL}
   `);
 
   return {
@@ -295,18 +303,7 @@ export async function listRecommendations(params) {
     where.push(`region = $${values.length}`);
   }
 
-  if (overdue && src === MIO) {
-    // Как в сводке раздела МИО: все незакрытые (в работе, не исполнено, частично, без статуса).
-    where.push(`coalesce(status_normalized, '') <> 'Исполнено'`);
-    where.push(`coalesce(status_normalized, '') not in ('Для снятия с контроля', 'Снято с контроля')`);
-    where.push(`coalesce(status_normalized, '') not ilike 'не поддерживается%'`);
-    where.push(`due_sort_key < current_date`);
-    where.push(`due_parse_failed is not true`);
-  } else if (overdue) {
-    where.push(`${statusNormSql} like 'в работе%'`);
-    where.push(`due_sort_key < current_date`);
-    where.push(`due_parse_failed is not true`);
-  }
+  if (overdue) where.push(src === MIO ? MIO_OVERDUE_SQL : REGISTRY_OVERDUE_SQL);
 
   const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 

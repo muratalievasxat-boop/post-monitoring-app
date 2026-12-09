@@ -13,10 +13,15 @@ interface SidebarProps {
 }
 
 const mainItems = [
-  { id: 'dashboard' as TabId, label: 'Дашборд',          icon: LayoutDashboard },
-  { id: 'registry'  as TabId, label: 'Реестр',            icon: Table2 },
-  { id: 'update'    as TabId, label: 'Обновление',        icon: RefreshCw },
-  { id: 'export'    as TabId, label: 'Администрирование', icon: Settings },
+  { id: 'dashboard' as TabId, label: 'Дашборд', icon: LayoutDashboard },
+  { id: 'registry'  as TabId, label: 'Реестр',  icon: Table2 },
+];
+
+// Служебные разделы собраны в отдельную группу внизу меню.
+const systemItems = [
+  { id: 'update' as TabId, label: 'Обновление',       icon: RefreshCw, adminOnly: false },
+  { id: 'export' as TabId, label: 'Импорт и экспорт', icon: Settings,  adminOnly: false },
+  { id: 'users'  as TabId, label: 'Пользователи',     icon: Users,     adminOnly: true },
 ];
 
 function userInitials(name: string): string {
@@ -34,11 +39,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
   const isAnalyst = isAdmin || user?.role === 'analyst';
   const showCases = isAdmin || user?.role === 'analyst' || isTd || isViewer;
 
-  const visibleMainItems = mainItems.filter(({ id }) => {
-    if (isTd) return false;
-    if (isViewer || isMonitor) return id !== 'update' && id !== 'export';
-    return true;
-  });
+  const visibleMainItems = isTd ? [] : mainItems;
+  // Обновление и импорт видят администратор и аналитик, пользователей только администратор.
+  const visibleSystemItems = systemItems.filter(({ adminOnly }) => (adminOnly ? isAdmin : isAnalyst));
 
   return (
     <aside className={`sidebar${isOpen ? ' sidebar--open' : ''}`}>
@@ -112,16 +115,25 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
                 <span>Циклы кейсов</span>
               </button>
             )}
-            {isAdmin && (
+          </>
+        )}
+
+        {visibleSystemItems.length > 0 && (
+          <>
+            <div className="sidebar-section-label" style={{ marginTop: 10 }}>
+              Управление системой
+            </div>
+            {visibleSystemItems.map(({ id, label, icon: Icon }) => (
               <button
+                key={id}
                 type="button"
-                className={`sidebar-item${current === 'users' ? ' active' : ''}`}
-                onClick={() => onChange('users')}
+                className={`sidebar-item${current === id ? ' active' : ''}`}
+                onClick={() => onChange(id)}
               >
-                <Users size={16} strokeWidth={1.8} />
-                <span>Пользователи</span>
+                <Icon size={16} strokeWidth={1.8} />
+                <span>{label}</span>
               </button>
-            )}
+            ))}
           </>
         )}
       </nav>

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet, Copy, ChevronUp, ChevronDown } from 'lucide-react';
+import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet, Copy, ChevronUp, ChevronDown, ArrowRight, Wrench } from 'lucide-react';
 import RegionPctMap from '@/components/RegionPctMap';
 import RegistryPage from '@/pages/RegistryPage';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -8,25 +8,36 @@ import { downloadWithAuth } from '@/lib/download';
 import { shortRegion } from '@/lib/kzRegions';
 import { pctColor, toRegionSummaries, type MioSummary, type RegionSummary } from '@/lib/debureau';
 import type { AuthUser } from '@/pages/LoginPage';
+import type { RegistryDrillDown, RegionsIntent } from '@/App';
 
-function Kpi({ label, value, foot, tone, icon: Icon }: {
-  label: string; value: number; foot?: string; tone: 'blue' | 'green' | 'amber' | 'slate'; icon: React.ElementType;
+function Kpi({ label, value, foot, tone, icon: Icon, onOpen, openLabel }: {
+  label: string; value: number; foot?: string; tone: 'blue' | 'green' | 'amber' | 'slate' | 'red'; icon: React.ElementType;
+  /** Карточка, которая открывает список: вся карточка нажимается, внизу явная подпись. */
+  onOpen?: () => void; openLabel?: string;
 }) {
-  return (
-    <div className={`kpi-card kpi-card--${tone}`}>
+  const body = (
+    <>
       <div className="kpi-top">
         <div className="kpi-label">{label}</div>
         <div className="kpi-icon"><Icon size={16} strokeWidth={1.5} /></div>
       </div>
       <div className="kpi-value">{value.toLocaleString('ru')}</div>
       <div className="kpi-foot"><span className="kpi-pct">{foot ?? ''}</span><span /></div>
+      {onOpen && <div className="kpi-open" style={{ marginTop: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>{openLabel} <ArrowRight size={13} /></div>}
+    </>
+  );
+  if (!onOpen) return <div className={`kpi-card kpi-card--${tone}`}>{body}</div>;
+  return (
+    <div className={`kpi-card kpi-card--${tone} kpi-card--clickable`} role="button" tabIndex={0} onClick={onOpen}
+      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}>
+      {body}
     </div>
   );
 }
 
 function Bar({ pct }: { pct: number }) {
   return (
-    <div style={{ height: 6, flex: 1, minWidth: 50, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
+    <div style={{ height: 6, flex: 1, minWidth: 40, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
       <div style={{ height: '100%', width: `${pct}%`, background: pctColor(pct), borderRadius: 4 }} />
     </div>
   );
@@ -34,15 +45,22 @@ function Bar({ pct }: { pct: number }) {
 
 // ─── рейтинг регионов ────────────────────────────────────────────────────────
 
-type SortKey = 'pct' | 'open';
+export type SortKey = 'low' | 'overdue' | 'open' | 'top';
 // Осталось исполнить: все, кроме исполненных и не поддерживаемых (снятых).
 const openOf = (r: RegionSummary) => Math.max(0, r.total - r.done - r.excluded);
 
-function SortSwitch({ value, onChange }: { value: SortKey; onChange: (v: SortKey) => void }) {
-  return (
-    <Segmented value={value} onChange={onChange} options={[['pct', 'По доле исполнения'], ['open', 'По остатку']]} small />
-  );
-}
+const SORTS: [SortKey, string][] = [
+  ['low', 'Низкое исполнение'],
+  ['overdue', 'Больше просрочек'],
+  ['open', 'Больше остаток'],
+  ['top', 'Лидеры исполнения'],
+];
+const SORT_FN: Record<SortKey, (a: RegionSummary, b: RegionSummary) => number> = {
+  low: (a, b) => a.pct - b.pct || b.overdue - a.overdue,
+  overdue: (a, b) => b.overdue - a.overdue || a.pct - b.pct,
+  open: (a, b) => openOf(b) - openOf(a) || a.pct - b.pct,
+  top: (a, b) => b.pct - a.pct || openOf(a) - openOf(b),
+};
 
 function Segmented<T extends string>({ value, onChange, options, small }: { value: T; onChange: (v: T) => void; options: [T, string][]; small?: boolean }) {
   return (
@@ -60,41 +78,68 @@ function Segmented<T extends string>({ value, onChange, options, small }: { valu
   );
 }
 
-function Rating({ rows, selected, onOpen, sort, onSort }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void; sort: SortKey; onSort: (s: SortKey) => void }) {
-  const withData = rows.filter(r => r.total > 0).sort(sort === 'pct'
-    ? (a, b) => b.pct - a.pct || openOf(a) - openOf(b)
-    : (a, b) => openOf(b) - openOf(a) || a.pct - b.pct);
+// Список регионов: основной инструмент сравнения. Полное название, вторая строка
+// «исполнено из всего · доля · просрочено». Выбранный на карте регион подсвечивается
+// и прокручивается в видимую часть списка.
+function Rating({ rows, selected, onOpen, sort, onSort, maxHeight }: {
+  rows: RegionSummary[]; selected: string; onOpen: (r: string) => void; sort: SortKey; onSort: (s: SortKey) => void; maxHeight?: number;
+}) {
+  const withData = rows.filter(r => r.total > 0).sort(SORT_FN[sort]);
   const without = rows.filter(r => r.total === 0);
-  const row = { display: 'grid', alignItems: 'center', gap: 8, padding: '6px 4px', border: 'none', borderBottom: '1px solid hsl(var(--border-hair))',
-    cursor: 'pointer', textAlign: 'left' as const, fontSize: 12.5, minHeight: 44, width: '100%' };
+  const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const box = listRef.current;
+    if (!box || !selected) return;
+    const row = box.querySelector<HTMLElement>(`[data-region="${CSS.escape(selected)}"]`);
+    if (!row) return;
+    if (box.scrollHeight > box.clientHeight) {
+      // Прокручиваем только сам список, страница остается на месте.
+      const top = row.offsetTop - box.clientHeight / 2 + row.offsetHeight / 2;
+      box.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+  }, [selected, sort]);
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column' }}>
-      <div style={{ marginBottom: 8 }}><SortSwitch value={sort} onChange={onSort} /></div>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+      <label className="region-sort">
+        Сортировка
+        <select className="filter-select" value={sort} onChange={e => onSort(e.target.value as SortKey)}>
+          {SORTS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </label>
       {withData.length === 0 && (
         <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', padding: '8px 0 12px' }}>Рекомендаций МИО пока нет.</div>
       )}
-      {withData.map((r, i) => (
-        <button key={r.region} type="button" className="deb-rating-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
-          title={`${r.region}: исполнено ${r.done} из ${r.total}, осталось ${openOf(r)}, просрочено ${r.overdue}`}
-          style={{ ...row, gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 72px 40px', background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none' }}>
-          <span style={{ color: 'hsl(var(--fg-meta))', fontWeight: 600 }}>{i + 1}</span>
-          <span className="deb-rating-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {shortRegion(r.region)}
-            {sort === 'open' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'hsl(var(--fg-meta))' }}>осталось {openOf(r)}</span>}
-          </span>
-          <span className="deb-rating-bar" style={{ display: 'flex' }}><Bar pct={r.pct} /></span>
-          <span style={{ fontSize: 12, color: 'hsl(var(--fg-body))', textAlign: 'right', whiteSpace: 'nowrap' }}>{r.done} из {r.total}</span>
-          <span style={{ fontWeight: 700, color: pctColor(r.pct), textAlign: 'right' }}>{r.pct}%</span>
-        </button>
-      ))}
-      {without.map(r => (
-        <button key={r.region} type="button" className="deb-rating-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
-          style={{ ...row, gridTemplateColumns: '22px minmax(0,1fr) auto', background: 'none' }}>
-          <span style={{ color: 'hsl(var(--fg-meta))' }}>·</span>
-          <span className="deb-rating-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500 }}>{shortRegion(r.region)}</span>
-          <span style={{ fontSize: 12, color: 'hsl(var(--fg-meta))' }}>Нет рекомендаций</span>
-        </button>
-      ))}
+      <div ref={listRef} className="region-rating-list" style={{ position: 'relative', ...(maxHeight ? { maxHeight, overflowY: 'auto' } : {}) }}>
+        {withData.map((r, i) => (
+          <button key={r.region} type="button" data-region={r.region} aria-pressed={selected === r.region}
+            className={`region-row${selected === r.region ? ' selected' : ''}`}
+            onClick={() => onOpen(selected === r.region ? '' : r.region)}
+            title={`${r.region}: исполнено ${r.done} из ${r.total}, осталось ${openOf(r)}, просрочено ${r.overdue}`}>
+            <span className="region-row-rank">{i + 1}</span>
+            <span style={{ minWidth: 0 }}>
+              <span className="region-row-name" style={{ display: 'block' }}>{r.region}</span>
+              <span className="region-row-stats" style={{ display: 'block' }}>
+                {r.done} из {r.total} · <b style={{ color: pctColor(r.pct) }}>{r.pct}%</b> · <span className={r.overdue ? 'od' : 'od-zero'}>{r.overdue} просрочено</span>
+                {sort === 'open' && <> · осталось {openOf(r)}</>}
+              </span>
+            </span>
+            <span className="region-row-side">
+              <span className="region-row-pct" style={{ color: pctColor(r.pct) }}>{r.pct}%</span>
+              <span style={{ display: 'flex', width: '100%' }}><Bar pct={r.pct} /></span>
+            </span>
+          </button>
+        ))}
+        {without.map(r => (
+          <button key={r.region} type="button" data-region={r.region} className={`region-row${selected === r.region ? ' selected' : ''}`}
+            onClick={() => onOpen(selected === r.region ? '' : r.region)}>
+            <span className="region-row-rank">·</span>
+            <span className="region-row-name">{r.region}</span>
+            <span className="region-row-stats" style={{ textAlign: 'right', color: 'hsl(var(--fg-meta))' }}>нет рекомендаций</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -163,7 +208,7 @@ function CityButtons({ rows, selected, onOpen }: { rows: RegionSummary[]; select
 }
 
 // Нижняя выдвижная карточка выбранного региона (телефон).
-function RegionSheet({ rows, region, onClose, onGo }: { rows: RegionSummary[]; region: string; onClose: () => void; onGo: () => void }) {
+function RegionSheet({ rows, region, onClose, onGo, onOpenOverdue }: { rows: RegionSummary[]; region: string; onClose: () => void; onGo: () => void; onOpenOverdue?: () => void }) {
   const [open, setOpen] = useState(false);
   const r = rows.find(x => x.region === region);
   if (!r) return null;
@@ -189,7 +234,7 @@ function RegionSheet({ rows, region, onClose, onGo }: { rows: RegionSummary[]; r
       </div>
       {open && (
         <div style={{ overflowY: 'auto', padding: '0 16px 16px', flex: 1 }}>
-          <RegionPanel rows={rows} region={region} onReset={onClose} onGo={() => { setOpen(false); onGo(); }} flat />
+          <RegionPanel rows={rows} region={region} onReset={onClose} onGo={() => { setOpen(false); onGo(); }} onOpenOverdue={onOpenOverdue ? () => { setOpen(false); onOpenOverdue(); } : undefined} flat />
         </div>
       )}
     </div>
@@ -221,7 +266,7 @@ const SEG = [
 
 interface OverdueItem { id: number; mio_no: number | null; region?: string; proposal_text: string; due_raw: string; status_normalized: string }
 
-function RegionPanel({ rows, region, onReset, onGo, flat }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void; flat?: boolean }) {
+function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void; onOpenOverdue?: () => void; flat?: boolean }) {
   const list = region ? rows.filter(r => r.region === region) : rows;
   const sum = (k: 'total' | 'done' | 'inWork' | 'excluded' | 'overdue') => list.reduce((a, r) => a + r[k], 0);
   const total = sum('total');
@@ -271,6 +316,13 @@ function RegionPanel({ rows, region, onReset, onGo, flat }: { rows: RegionSummar
               <span className="deb-od-due" style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
             </div>
           ))}
+          {onOpenOverdue && (
+            <div style={{ marginTop: 8 }}>
+              <button type="button" className="open-list-btn open-list-btn--danger" onClick={onOpenOverdue}>
+                Открыть просроченные{data.total ? ` (${data.total})` : ''} <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -702,16 +754,19 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
 
 // ─── страница ────────────────────────────────────────────────────────────────
 
-export default function DebureauPage({ user }: { user: AuthUser }) {
+export default function DebureauPage({ user, intent, onIntentApplied }: { user: AuthUser; intent?: RegionsIntent | null; onIntentApplied?: () => void }) {
   const [region, setRegion] = useState('');
   const isMobile = useIsMobile();
   // На телефоне по умолчанию список: карта Казахстана на узком экране мелкая.
   const [mode, setMode] = useState<'map' | 'tiles' | 'list'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches ? 'list' : 'map'));
-  const [sort, setSort] = useState<SortKey>('pct');
+  // По умолчанию сверху регионы с низким исполнением: руководителю сразу видно, где нужна помощь.
+  const [sort, setSort] = useState<SortKey>(intent?.sort ?? 'low');
+  const [tableDrill, setTableDrill] = useState<RegistryDrillDown | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [dedupeOpen, setDedupeOpen] = useState(false);
   const [exportError, setExportError] = useState('');
+  const actionsRef = useRef<HTMLDetailsElement>(null);
   const isAdmin = user.role === 'admin';
   const canExport = user.role === 'admin' || user.role === 'analyst';
 
@@ -730,9 +785,23 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   const excluded = withData.reduce((a, r) => a + r.excluded, 0);
   const pct = (n: number) => (total ? `${n} из ${total} · ${Math.round(n / total * 100)}%` : '');
 
+  // Переход с дашборда: выбрать регион и сортировку.
+  useEffect(() => {
+    if (!intent) return;
+    if (intent.sort) setSort(intent.sort);
+    if (intent.region !== undefined) setRegion(intent.region);
+    onIntentApplied?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent]);
+
   // Выбор региона только фильтрует таблицу, страница не прокручивается.
   function openRegion(r: string) { setRegion(r); }
   function goToTable() { document.getElementById('mio-table')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  // Карточка и кнопка «Просрочено» открывают список просроченных (с учетом выбранного региона).
+  function openOverdue() {
+    setTableDrill({ overdue: true });
+    requestAnimationFrame(goToTable);
+  }
 
   async function exportExcel() {
     setExportError('');
@@ -753,17 +822,26 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
           Рекомендации по дебюрократизации местных исполнительных органов: {withData.length} из 20 регионов
         </div>
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
-        {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить планы</button>}
-        {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}
-        {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setDedupeOpen(true)}><Copy size={14} />Проверить дубли</button>}
-        {canExport && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={exportExcel}><Download size={14} />Скачать Excel</button>}
+        {(isAdmin || canExport) && (
+          // Служебные операции свернуты в одно меню, чтобы не занимать первый экран.
+          <details className="deb-actions" ref={actionsRef}>
+            <summary className="btn-secondary"><Wrench size={14} />Действия с данными<ChevronDown size={14} /></summary>
+            <div className="deb-actions-menu" onClick={() => actionsRef.current?.removeAttribute('open')}>
+              {isAdmin && <button type="button" onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить планы</button>}
+              {isAdmin && <button type="button" onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}
+              {isAdmin && <button type="button" onClick={() => setDedupeOpen(true)}><Copy size={14} />Проверить дубли</button>}
+              {canExport && <button type="button" onClick={exportExcel}><Download size={14} />Скачать Excel{region ? ' по региону' : ''}</button>}
+            </div>
+          </details>
+        )}
       </div>
 
       <div className="kpi-grid">
         <Kpi label="Рекомендаций" value={total} foot={`${withData.length} из 20 регионов`} tone="blue" icon={ListChecks} />
         <Kpi label="Исполнено" value={done} foot={pct(done)} tone="green" icon={CheckCircle2} />
         <Kpi label="В работе" value={inWork} foot={pct(inWork)} tone="amber" icon={Loader} />
-        <Kpi label="Просрочено" value={overdue} foot={pct(overdue)} tone="slate" icon={AlertTriangle} />
+        <Kpi label="Просрочено" value={overdue} foot={pct(overdue)} tone="red" icon={AlertTriangle}
+          onOpen={overdue ? openOverdue : undefined} openLabel="Открыть просроченные" />
         <Kpi label="Не поддерживается" value={excluded} foot={noStatus ? `${pct(excluded)}; без статуса ${noStatus}` : pct(excluded)} tone="slate" icon={HelpCircle} />
       </div>
 
@@ -779,15 +857,15 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
           </>}
           {mode === 'tiles' && <TileGrid rows={rows} selected={region} onOpen={openRegion} />}
           {mode === 'list' && <Rating rows={rows} selected={region} onOpen={openRegion} sort={sort} onSort={setSort} />}
-          <RegionPanel rows={rows} region={isMobile ? '' : region} onReset={() => setRegion('')} onGo={goToTable} />
+          <RegionPanel rows={rows} region={isMobile ? '' : region} onReset={() => setRegion('')} onGo={goToTable} onOpenOverdue={openOverdue} />
         </div>
         {!isMobile && mode !== 'list' && (
           <div className="card" style={{ padding: '16px 20px' }}>
             <div className="card-title-row" style={{ marginBottom: 8 }}>
               <div className="card-title">Рейтинг регионов</div>
-              <div className="card-meta">исполнено из всего · доля</div>
+              <div className="card-meta">исполнено из всего · доля · просрочено</div>
             </div>
-            <Rating rows={rows} selected={region} onOpen={openRegion} sort={sort} onSort={setSort} />
+            <Rating rows={rows} selected={region} onOpen={openRegion} sort={sort} onSort={setSort} maxHeight={640} />
           </div>
         )}
       </div>
@@ -803,11 +881,12 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
       )}
 
       <div id="mio-table" style={{ scrollMarginTop: 64 }}>
-        <RegistryPage user={user} section="mio" region={region} regions={summary.regions} onRegionChange={setRegion} />
+        <RegistryPage user={user} section="mio" region={region} regions={summary.regions} onRegionChange={setRegion}
+          drillDown={tableDrill} onDrillDownApplied={() => setTableDrill(null)} />
       </div>
 
       {importOpen && <ImportModal regions={summary.regions} initialRegion={region} onClose={() => setImportOpen(false)} />}
-      {isMobile && region && <RegionSheet key={region} rows={rows} region={region} onClose={() => setRegion('')} onGo={goToTable} />}
+      {isMobile && region && <RegionSheet key={region} rows={rows} region={region} onClose={() => setRegion('')} onGo={goToTable} onOpenOverdue={openOverdue} />}
       {isMobile && region && <div style={{ height: 90 }} />}
       {dedupeOpen && <DedupeModal onClose={() => setDedupeOpen(false)} />}
       {transferOpen && <TransferModal regions={summary.regions} onClose={() => setTransferOpen(false)} />}
