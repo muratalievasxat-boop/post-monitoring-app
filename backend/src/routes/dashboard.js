@@ -3,7 +3,7 @@ import { getDashboardSummary, getStatusTrends, getActionQueue, getSphereCycleMat
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
-const nonTd = requireRole('admin', 'analyst', 'viewer');
+const nonTd = requireRole('admin', 'analyst', 'viewer', 'monitor');
 
 router.get('/summary', authMiddleware, nonTd, async (req, res) => {
   try {

@@ -8,7 +8,7 @@ export interface AuthUser {
   id: number;
   email: string;
   name: string;
-  role: 'admin' | 'analyst' | 'td' | 'viewer';
+  role: 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
   td_name?: string;
   must_change_password?: boolean;
 }

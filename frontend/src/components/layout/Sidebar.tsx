@@ -28,13 +28,15 @@ function userInitials(name: string): string {
 export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLogout, isOpen = false }) => {
   const isTd      = user?.role === 'td';
   const isViewer  = user?.role === 'viewer';
+  // «Мониторинг исполнения»: только дашборд и реестр, без кейсов ТД и раздела МИО.
+  const isMonitor = user?.role === 'monitor';
   const isAdmin   = user?.role === 'admin';
   const isAnalyst = isAdmin || user?.role === 'analyst';
   const showCases = isAdmin || user?.role === 'analyst' || isTd || isViewer;
 
   const visibleMainItems = mainItems.filter(({ id }) => {
     if (isTd) return false;
-    if (isViewer) return id !== 'update' && id !== 'export';
+    if (isViewer || isMonitor) return id !== 'update' && id !== 'export';
     return true;
   });
 
@@ -61,7 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
           </button>
         ))}
 
-        {!isTd && (
+        {!isTd && !isMonitor && (
           <>
             <div className="sidebar-section-label" style={{ marginTop: 10 }}>
               МИО

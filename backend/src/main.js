@@ -43,7 +43,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'analyst', 'viewer'), async (_req, res) => {
+app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'analyst', 'viewer', 'monitor'), async (_req, res) => {
   try {
     const result = await pool.query(`
       select id, record_id, old_status, new_status, comment, changed_at
@@ -136,7 +136,7 @@ async function createCasesTables() {
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
         name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('admin', 'analyst', 'td', 'viewer')),
+        role TEXT NOT NULL CHECK (role IN ('admin', 'analyst', 'td', 'viewer', 'monitor')),
         td_name TEXT,
         created_at TIMESTAMPTZ DEFAULT now()
       )
@@ -242,7 +242,7 @@ async function migrateUsersSecurity() {
   try {
     // Роль viewer используется в коде, но не была разрешена ограничением таблицы.
     await pool.query(`ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check`);
-    await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','analyst','td','viewer'))`);
+    await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','analyst','td','viewer','monitor'))`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ`);

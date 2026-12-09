@@ -6,7 +6,7 @@ interface User {
   id: number;
   email: string;
   name: string;
-  role: 'admin' | 'analyst' | 'td' | 'viewer';
+  role: 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
   td_name: string | null;
   is_active?: boolean;
   must_change_password?: boolean;
@@ -18,6 +18,7 @@ const ROLE_LABELS: Record<string, string> = {
   analyst: 'Аналитик',
   td: 'ТД',
   viewer: 'Наблюдатель',
+  monitor: 'Мониторинг исполнения',
 };
 
 const ROLE_COLORS: Record<string, string> = {
@@ -25,6 +26,7 @@ const ROLE_COLORS: Record<string, string> = {
   analyst: '#2563eb',
   td: '#d97706',
   viewer: '#0891b2',
+  monitor: '#059669',
 };
 
 function authFetch(url: string, options: RequestInit = {}) {
@@ -155,6 +157,7 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
               <option value="td">ТД (территориальный департамент)</option>
               <option value="analyst">Аналитик</option>
               <option value="viewer">Наблюдатель (только чтение)</option>
+              <option value="monitor">Мониторинг исполнения (дашборд и реестр, только чтение)</option>
               <option value="admin">Администратор</option>
             </select>
           </div>
@@ -257,7 +260,7 @@ export default function UsersPage() {
 
   function refresh() { qc.invalidateQueries({ queryKey: ['/api/users'] }); }
 
-  const roleOrder: Record<string, number> = { admin: 0, analyst: 1, td: 2, viewer: 3 };
+  const roleOrder: Record<string, number> = { admin: 0, analyst: 1, td: 2, viewer: 3, monitor: 4 };
   const sorted = [...users].sort((a, b) => (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9));
 
   return (

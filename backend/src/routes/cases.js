@@ -5,6 +5,8 @@ import multer from 'multer';
 
 const router = Router();
 router.use(authMiddleware);
+// Роль «Мониторинг исполнения» работает только с реестром и дашбордом.
+router.use((req, res, next) => req.user.role === 'monitor' ? res.status(403).json({ error: 'Нет доступа' }) : next());
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 1 } });
 

@@ -32,7 +32,7 @@ router.post('/', async (req, res) => {
   if (!email || !password || !name || !role) {
     return res.status(400).json({ error: 'email, password, name, role обязательны' });
   }
-  if (!['admin', 'analyst', 'td', 'viewer'].includes(role)) {
+  if (!['admin', 'analyst', 'td', 'viewer', 'monitor'].includes(role)) {
     return res.status(400).json({ error: 'Недопустимая роль' });
   }
   if (role === 'td' && !td_name) {
@@ -67,7 +67,7 @@ router.patch('/:id', async (req, res) => {
   if (String(req.params.id) === String(req.user.id) && (is_active === false || (role && role !== 'admin'))) {
     return res.status(400).json({ error: 'Нельзя отключить себя или снять с себя роль администратора' });
   }
-  if (role && !['admin', 'analyst', 'td', 'viewer'].includes(role)) {
+  if (role && !['admin', 'analyst', 'td', 'viewer', 'monitor'].includes(role)) {
     return res.status(400).json({ error: 'Недопустимая роль' });
   }
   if (role === 'td' && td_name === '') {
