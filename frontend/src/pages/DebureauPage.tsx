@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet, Copy } from 'lucide-react';
+import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet, Copy, ChevronUp, ChevronDown } from 'lucide-react';
 import RegionPctMap from '@/components/RegionPctMap';
 import RegistryPage from '@/pages/RegistryPage';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -34,34 +34,178 @@ function Bar({ pct }: { pct: number }) {
 
 // ─── рейтинг регионов ────────────────────────────────────────────────────────
 
-function Rating({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void }) {
-  const withData = rows.filter(r => r.total > 0).sort((a, b) => b.pct - a.pct || a.overdue - b.overdue);
+type SortKey = 'pct' | 'open';
+// Осталось исполнить: все, кроме исполненных и не поддерживаемых (снятых).
+const openOf = (r: RegionSummary) => Math.max(0, r.total - r.done - r.excluded);
+
+function SortSwitch({ value, onChange }: { value: SortKey; onChange: (v: SortKey) => void }) {
+  return (
+    <Segmented value={value} onChange={onChange} options={[['pct', 'По доле исполнения'], ['open', 'По остатку']]} small />
+  );
+}
+
+function Segmented<T extends string>({ value, onChange, options, small }: { value: T; onChange: (v: T) => void; options: [T, string][]; small?: boolean }) {
+  return (
+    <div role="tablist" style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'hsl(var(--bg-elevated))', gap: 2, maxWidth: '100%' }}>
+      {options.map(([k, label]) => (
+        <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
+          style={{ border: 'none', cursor: 'pointer', borderRadius: 8, padding: small ? '6px 10px' : '8px 14px', minHeight: small ? 32 : 40,
+            fontSize: small ? 12 : 13, fontWeight: value === k ? 600 : 500, whiteSpace: 'nowrap',
+            background: value === k ? 'hsl(var(--bg-card))' : 'transparent', boxShadow: value === k ? '0 1px 3px rgba(0,0,0,.12)' : 'none',
+            color: value === k ? 'hsl(var(--fg-headline))' : 'hsl(var(--fg-meta))' }}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Rating({ rows, selected, onOpen, sort, onSort }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void; sort: SortKey; onSort: (s: SortKey) => void }) {
+  const withData = rows.filter(r => r.total > 0).sort(sort === 'pct'
+    ? (a, b) => b.pct - a.pct || openOf(a) - openOf(b)
+    : (a, b) => openOf(b) - openOf(a) || a.pct - b.pct);
   const without = rows.filter(r => r.total === 0);
+  const row = { display: 'grid', alignItems: 'center', gap: 8, padding: '6px 4px', border: 'none', borderBottom: '1px solid hsl(var(--border-hair))',
+    cursor: 'pointer', textAlign: 'left' as const, fontSize: 12.5, minHeight: 44, width: '100%' };
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
+      <div style={{ marginBottom: 8 }}><SortSwitch value={sort} onChange={onSort} /></div>
       {withData.length === 0 && (
         <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', padding: '8px 0 12px' }}>Рекомендаций МИО пока нет.</div>
       )}
       {withData.map((r, i) => (
-        <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
-          title={`${r.region}: исполнено ${r.done} из ${r.total}, просрочено ${r.overdue}`}
-          style={{ display: 'grid', gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 72px 40px', alignItems: 'center', gap: 8,
-            padding: '6px 4px', border: 'none', borderBottom: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left', fontSize: 12.5,
-            background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none' }}>
+        <button key={r.region} type="button" className="deb-rating-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+          title={`${r.region}: исполнено ${r.done} из ${r.total}, осталось ${openOf(r)}, просрочено ${r.overdue}`}
+          style={{ ...row, gridTemplateColumns: '22px minmax(0,1.3fr) minmax(0,1fr) 72px 40px', background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none' }}>
           <span style={{ color: 'hsl(var(--fg-meta))', fontWeight: 600 }}>{i + 1}</span>
-          <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
-          <Bar pct={r.pct} />
+          <span className="deb-rating-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {shortRegion(r.region)}
+            {sort === 'open' && <span style={{ display: 'block', fontSize: 11, fontWeight: 400, color: 'hsl(var(--fg-meta))' }}>осталось {openOf(r)}</span>}
+          </span>
+          <span className="deb-rating-bar" style={{ display: 'flex' }}><Bar pct={r.pct} /></span>
           <span style={{ fontSize: 12, color: 'hsl(var(--fg-body))', textAlign: 'right', whiteSpace: 'nowrap' }}>{r.done} из {r.total}</span>
           <span style={{ fontWeight: 700, color: pctColor(r.pct), textAlign: 'right' }}>{r.pct}%</span>
         </button>
       ))}
-      {without.length > 0 && (
-        <div style={{ fontSize: 11.5, color: 'hsl(var(--fg-meta))', marginTop: 10, lineHeight: 1.5 }}>
-          Нет рекомендаций ({without.length}): {without.map(r => shortRegion(r.region)).join(', ')}
+      {without.map(r => (
+        <button key={r.region} type="button" className="deb-rating-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+          style={{ ...row, gridTemplateColumns: '22px minmax(0,1fr) auto', background: 'none' }}>
+          <span style={{ color: 'hsl(var(--fg-meta))' }}>·</span>
+          <span className="deb-rating-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500 }}>{shortRegion(r.region)}</span>
+          <span style={{ fontSize: 12, color: 'hsl(var(--fg-meta))' }}>Нет рекомендаций</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── плитки: одинаковые квадраты, расположение примерно как на карте ─────────
+
+const TILE_ORDER: [string, string][] = [
+  ['Западно-Казахстанская область', 'ЗКО'], ['Актюбинская область', 'Актюб.'], ['Костанайская область', 'Кост.'], ['Северо-Казахстанская область', 'СКО'],
+  ['Атырауская область', 'Атырау'], ['Область Ұлытау', 'Ұлытау'], ['Акмолинская область', 'Акмол.'], ['Павлодарская область', 'Павл.'],
+  ['Мангистауская область', 'Манг.'], ['Карагандинская область', 'Караг.'], ['город Астана', 'Астана'], ['Восточно-Казахстанская область', 'ВКО'],
+  ['Кызылординская область', 'Кызыл.'], ['Туркестанская область', 'Турк.'], ['Жамбылская область', 'Жамб.'], ['Область Абай', 'Абай'],
+  ['город Шымкент', 'Шымкент'], ['Алматинская область', 'Алмат.'], ['город Алматы', 'Алматы'], ['Область Жетісу', 'Жетісу'],
+];
+
+function TileGrid({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void }) {
+  const by = new Map(rows.map(r => [r.region, r]));
+  return (
+    <div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+        {TILE_ORDER.map(([region, abbr]) => {
+          const r = by.get(region);
+          const has = !!r && r.total > 0;
+          const sel = selected === region;
+          return (
+            <button key={region} type="button" onClick={() => onOpen(sel ? '' : region)} title={region}
+              style={{ aspectRatio: '1 / 1', minHeight: 44, border: sel ? '2px solid hsl(var(--fg-headline))' : '2px solid transparent', borderRadius: 10, cursor: 'pointer',
+                background: has ? pctColor(r!.pct) : '#cbd5e1', color: has ? '#fff' : '#475569', padding: 4,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', lineHeight: 1.15 }}>
+              <span style={{ fontSize: 12, fontWeight: 700 }}>{abbr}</span>
+              {has ? <>
+                <span style={{ fontSize: 15, fontWeight: 700 }}>{r!.pct}%</span>
+                <span style={{ fontSize: 10.5, opacity: .95 }}>{r!.done} из {r!.total}</span>
+              </> : <span style={{ fontSize: 10.5 }}>нет рекомендаций</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', marginTop: 8 }}>Плитки одного размера, расположение приблизительно повторяет карту.</div>
+    </div>
+  );
+}
+
+// Города республиканского значения на карте слишком мелкие для нажатия.
+function CityButtons({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void }) {
+  const by = new Map(rows.map(r => [r.region, r]));
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6, marginTop: 8 }}>
+      {['город Астана', 'город Алматы', 'город Шымкент'].map(c => {
+        const r = by.get(c);
+        const has = !!r && r.total > 0;
+        const sel = selected === c;
+        return (
+          <button key={c} type="button" onClick={() => onOpen(sel ? '' : c)}
+            style={{ minHeight: 48, minWidth: 0, borderRadius: 10, cursor: 'pointer', padding: '4px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
+              border: sel ? '2px solid hsl(var(--fg-headline))' : '1px solid hsl(var(--border))', boxShadow: `inset 5px 0 0 ${has ? pctColor(r!.pct) : '#cbd5e1'}`, background: 'hsl(var(--bg-card))', fontSize: 12.5 }}>
+            <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500 }}>{shortRegion(c).replace('г. ', '')}</span>
+            {has ? <>
+              <b style={{ color: pctColor(r!.pct), fontSize: 13 }}>{r!.pct}%</b>
+              <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap' }}>{r!.done} из {r!.total}</span>
+            </> : <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>нет рекомендаций</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Нижняя выдвижная карточка выбранного региона (телефон).
+function RegionSheet({ rows, region, onClose, onGo }: { rows: RegionSummary[]; region: string; onClose: () => void; onGo: () => void }) {
+  const [open, setOpen] = useState(false);
+  const r = rows.find(x => x.region === region);
+  if (!r) return null;
+  return (
+    <div role="dialog" aria-label={region} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 900, background: 'hsl(var(--bg-card))',
+      borderRadius: '16px 16px 0 0', boxShadow: '0 -6px 24px rgba(0,0,0,.18)', maxHeight: open ? '80vh' : 90 + 'px', height: open ? '80vh' : 'auto',
+      display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom, 0px)', transition: 'max-height .2s' }}>
+      <button type="button" onClick={() => setOpen(o => !o)} aria-label={open ? 'Свернуть' : 'Развернуть'}
+        style={{ border: 'none', background: 'none', padding: '8px 0 0', cursor: 'pointer', display: 'flex', justifyContent: 'center' }}>
+        <span style={{ width: 40, height: 4, borderRadius: 2, background: 'hsl(var(--border))' }} />
+      </button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px 10px 16px', minHeight: 60 }}>
+        <div style={{ flex: 1, minWidth: 0 }} onClick={() => setOpen(o => !o)}>
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'hsl(var(--fg-headline))' }}>{region}</div>
+          <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-body))', marginTop: 2 }}>
+            {r.total ? <>Исполнено <b style={{ color: pctColor(r.pct) }}>{r.done} из {r.total} · {r.pct}%</b>, просрочено {r.overdue}</> : 'Нет рекомендаций'}
+          </div>
+        </div>
+        <button type="button" className="btn-secondary" style={{ minHeight: 44, minWidth: 44, padding: '0 10px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={() => setOpen(o => !o)} aria-label={open ? 'Свернуть' : 'Подробнее'}>{open ? <ChevronDown size={18} /> : <ChevronUp size={18} />}</button>
+        <button type="button" className="btn-secondary" style={{ minHeight: 44, minWidth: 44, padding: 0, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={onClose} aria-label="Закрыть"><X size={18} /></button>
+      </div>
+      {open && (
+        <div style={{ overflowY: 'auto', padding: '0 16px 16px', flex: 1 }}>
+          <RegionPanel rows={rows} region={region} onReset={onClose} onGo={() => { setOpen(false); onGo(); }} flat />
         </div>
       )}
     </div>
   );
+}
+
+function useIsMobile() {
+  const q = '(max-width: 640px)';
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(q);
+    const on = () => setM(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return m;
 }
 
 // ─── статусы по регионам ─────────────────────────────────────────────────────
@@ -77,7 +221,7 @@ const SEG = [
 
 interface OverdueItem { id: number; mio_no: number | null; region?: string; proposal_text: string; due_raw: string; status_normalized: string }
 
-function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void }) {
+function RegionPanel({ rows, region, onReset, onGo, flat }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void; flat?: boolean }) {
   const list = region ? rows.filter(r => r.region === region) : rows;
   const sum = (k: 'total' | 'done' | 'inWork' | 'excluded' | 'overdue') => list.reduce((a, r) => a + r[k], 0);
   const total = sum('total');
@@ -94,18 +238,18 @@ function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; r
   const p = (n: number) => (total ? Math.round(n / total * 100) : 0);
   if (!total) return null;
   return (
-    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid hsl(var(--border-hair))', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ marginTop: flat ? 0 : 14, paddingTop: flat ? 0 : 14, borderTop: flat ? 'none' : '1px solid hsl(var(--border-hair))', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--fg-headline))' }}>{region || 'Все регионы'}</div>
-        <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>{total} рекомендаций</div>
-        <span style={{ flex: 1 }} />
-        {region && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onGo}>К рекомендациям региона</button>}
-        {region && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onReset}>Все регионы</button>}
+        {!flat && <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--fg-headline))' }}>{region || 'Все регионы'}</div>}
+        {!flat && <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>{total} рекомендаций</div>}
+        {!flat && <span style={{ flex: 1 }} />}
+        {region && <button className="btn-secondary" style={{ padding: flat ? '10px 14px' : '4px 10px', fontSize: flat ? 13 : 12, width: flat ? '100%' : undefined }} onClick={onGo}>{flat ? 'Показать рекомендации региона' : 'К рекомендациям региона'}</button>}
+        {region && !flat && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onReset}>Все регионы</button>}
       </div>
       <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'hsl(var(--border))' }}>
         {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+      <div className="deb-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
         {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
           <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'hsl(var(--bg-elevated))' }}>
             <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -121,10 +265,10 @@ function RegionPanel({ rows, region, onReset, onGo }: { rows: RegionSummary[]; r
             Просроченные, самые давние{data.total > data.items.length ? ` (${data.items.length} из ${data.total})` : ''}
           </div>
           {data.items.map(i => (
-            <div key={i.id} style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
-              <span style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
-              <span style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
-              <span style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
+            <div key={i.id} className="deb-od-row" style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
+              <span className="deb-od-meta" style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
+              <span className="deb-od-text" style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
+              <span className="deb-od-due" style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
             </div>
           ))}
         </div>
@@ -139,40 +283,39 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
     .sort((a, b) => b.pct - a.pct || b.total - a.total);
   if (!data.length) return null;
   const cols = 'minmax(130px,1.1fr) minmax(160px,2fr) 52px 92px 72px 82px 92px 74px';
-  const num = (n: number, t: number, color?: string) => (
-    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
+  const num = (n: number, t: number, color?: string, label?: string) => (
+    <span className="deb-sb-num" data-label={label} style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
       {n ? <>{n} <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{Math.round(n / t * 100)}%</span></> : '—'}
     </span>
   );
   const head = { fontSize: 11, fontWeight: 600, color: 'hsl(var(--fg-meta))', textAlign: 'right' as const };
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <div style={{ minWidth: 820 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, padding: '0 6px 6px', alignItems: 'end' }}>
-          <span style={{ ...head, textAlign: 'left' }}>Регион</span>
-          <span style={{ ...head, textAlign: 'left', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+    <div className="deb-sb" style={{ overflowX: 'auto' }}>
+      <div className="deb-sb-inner" style={{ minWidth: 820 }}>
+        <div className="deb-sb-head" style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, padding: '0 6px 6px', alignItems: 'end' }}>
+          <span className="deb-sb-hcol" style={{ ...head, textAlign: 'left' }}>Регион</span>
+          <span className="deb-sb-legend" style={{ ...head, textAlign: 'left', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {SEG.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>
               <span style={{ width: 9, height: 9, borderRadius: 2, background: s.color, border: s.key === 'rest' ? '1px solid #cbd5e1' : 'none' }} />{s.label}</span>)}
           </span>
-          <span style={head}>Всего</span><span style={head}>Исполнено</span><span style={head}>В работе</span>
-          <span style={head}>Просрочено</span><span style={head}>Не поддерж.</span><span style={head}>Без статуса</span>
+          {['Всего', 'Исполнено', 'В работе', 'Просрочено', 'Не поддерж.', 'Без статуса'].map(h => <span key={h} className="deb-sb-hcol" style={head}>{h}</span>)}
         </div>
         {data.map(r => (
-          <button key={r.region} type="button" onClick={() => onOpen(selected === r.region ? '' : r.region)}
+          <button key={r.region} type="button" className="deb-sb-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
             title={`${r.region}: показать рекомендации`}
             style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', width: '100%', padding: '6px', fontSize: 12.5,
               border: 'none', borderTop: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left',
               background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none', color: 'hsl(var(--fg-body))' }}>
-            <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
-            <span style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+            <span className="deb-sb-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
+            <span className="deb-sb-bar" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
               {SEG.map(s => { const v = r[s.key]; return v ? <span key={s.key} style={{ width: `${v / r.total * 100}%`, background: s.color }} /> : null; })}
             </span>
-            <span style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
-            {num(r.done, r.total, '#15803d')}
-            {num(r.inWork, r.total)}
-            {num(r.overdue, r.total, '#dc2626')}
-            {num(r.excluded, r.total)}
-            {num(r.rest, r.total)}
+            <span className="deb-sb-total" style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
+            {num(r.done, r.total, '#15803d', 'Исполнено')}
+            {num(r.inWork, r.total, undefined, 'В работе')}
+            {num(r.overdue, r.total, '#dc2626', 'Просрочено')}
+            {num(r.excluded, r.total, undefined, 'Не поддерж.')}
+            {num(r.rest, r.total, undefined, 'Без статуса')}
           </button>
         ))}
       </div>
@@ -561,6 +704,10 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
 
 export default function DebureauPage({ user }: { user: AuthUser }) {
   const [region, setRegion] = useState('');
+  const isMobile = useIsMobile();
+  // На телефоне по умолчанию список: карта Казахстана на узком экране мелкая.
+  const [mode, setMode] = useState<'map' | 'tiles' | 'list'>(() => (typeof window !== 'undefined' && window.matchMedia('(max-width: 640px)').matches ? 'list' : 'map'));
+  const [sort, setSort] = useState<SortKey>('pct');
   const [transferOpen, setTransferOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [dedupeOpen, setDedupeOpen] = useState(false);
@@ -599,13 +746,12 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
   if (error || !summary) return <div className="content"><div className="card" style={{ padding: 20, color: '#dc2626' }}>Не удалось загрузить раздел</div></div>;
 
   return (
-    <div className="content" style={{ gap: 16 }}>
+    <div className="content debureau-page" style={{ gap: 16 }}>
 
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>
+      <div className="deb-toolbar" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="deb-toolbar-desc" style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', flex: '1 1 260px', minWidth: 0 }}>
           Рекомендации по дебюрократизации местных исполнительных органов: {withData.length} из 20 регионов
         </div>
-        <div style={{ flex: 1 }} />
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить планы</button>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}
@@ -621,22 +767,29 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         <Kpi label="Не поддерживается" value={excluded} foot={noStatus ? `${pct(excluded)}; без статуса ${noStatus}` : pct(excluded)} tone="slate" icon={HelpCircle} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.65fr) minmax(300px, 1fr)', gap: 16 }} className="debureau-2col">
-        <div className="card" style={{ padding: '16px 20px' }}>
-          <div className="card-title-row" style={{ marginBottom: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile || mode === 'list' ? 'minmax(0, 1fr)' : 'minmax(0, 1.65fr) minmax(300px, 1fr)', gap: 16 }} className="debureau-2col">
+        <div className="card" style={{ padding: isMobile ? '14px 14px' : '16px 20px' }}>
+          <div className="card-title-row" style={{ marginBottom: 10 }}>
             <div className="card-title">Исполнение рекомендаций по регионам</div>
-            <div className="card-meta">Нажмите на регион, чтобы показать его рекомендации</div>
+            <Segmented value={mode} onChange={setMode} options={[['map', 'Карта'], ['tiles', 'Плитки'], ['list', 'Список']]} />
           </div>
-          <RegionPctMap rows={rows} selected={region} onClickRegion={r => openRegion(region === r ? '' : r)} />
-          <RegionPanel rows={rows} region={region} onReset={() => setRegion('')} onGo={goToTable} />
+          {mode === 'map' && <>
+            <RegionPctMap rows={rows} selected={region} onClickRegion={r => openRegion(region === r ? '' : r)} compact={isMobile} />
+            {isMobile && <CityButtons rows={rows} selected={region} onOpen={openRegion} />}
+          </>}
+          {mode === 'tiles' && <TileGrid rows={rows} selected={region} onOpen={openRegion} />}
+          {mode === 'list' && <Rating rows={rows} selected={region} onOpen={openRegion} sort={sort} onSort={setSort} />}
+          <RegionPanel rows={rows} region={isMobile ? '' : region} onReset={() => setRegion('')} onGo={goToTable} />
         </div>
-        <div className="card" style={{ padding: '16px 20px' }}>
-          <div className="card-title-row" style={{ marginBottom: 8 }}>
-            <div className="card-title">Рейтинг регионов</div>
-            <div className="card-meta">исполнено из всего · доля</div>
+        {!isMobile && mode !== 'list' && (
+          <div className="card" style={{ padding: '16px 20px' }}>
+            <div className="card-title-row" style={{ marginBottom: 8 }}>
+              <div className="card-title">Рейтинг регионов</div>
+              <div className="card-meta">исполнено из всего · доля</div>
+            </div>
+            <Rating rows={rows} selected={region} onOpen={openRegion} sort={sort} onSort={setSort} />
           </div>
-          <Rating rows={rows} selected={region} onOpen={openRegion} />
-        </div>
+        )}
       </div>
 
       {withData.length > 0 && (
@@ -654,6 +807,8 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
       </div>
 
       {importOpen && <ImportModal regions={summary.regions} initialRegion={region} onClose={() => setImportOpen(false)} />}
+      {isMobile && region && <RegionSheet key={region} rows={rows} region={region} onClose={() => setRegion('')} onGo={goToTable} />}
+      {isMobile && region && <div style={{ height: 90 }} />}
       {dedupeOpen && <DedupeModal onClose={() => setDedupeOpen(false)} />}
       {transferOpen && <TransferModal regions={summary.regions} onClose={() => setTransferOpen(false)} />}
     </div>
