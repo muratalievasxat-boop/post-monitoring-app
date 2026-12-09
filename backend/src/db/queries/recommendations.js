@@ -307,6 +307,7 @@ export async function listRecommendations(params) {
     select
       id,
       seq_no,
+      mio_no,
       btrim(coalesce(record_type_normalized, '')) as record_type_normalized,
       btrim(coalesce(cycle, '')) as cycle,
       btrim(coalesce(sphere_normalized, '')) as sphere_normalized,
@@ -316,7 +317,7 @@ export async function listRecommendations(params) {
       btrim(coalesce(status_normalized, '')) as status_normalized
     from ${src}
     ${whereSql}
-    order by id asc
+    order by ${src === MIO ? 'region, mio_no nulls last, seq_no, id' : 'id asc'}
     limit $${values.length + 1}
     offset $${values.length + 2}
   `;
@@ -348,6 +349,8 @@ export async function getRecommendationById(id) {
     select
       r.id,
       r.seq_no,
+      r.mio_no,
+      r.region,
       btrim(coalesce(r.record_type_raw, '')) as record_type_raw,
       btrim(coalesce(r.record_type_normalized, '')) as record_type_normalized,
       btrim(coalesce(r.cycle, '')) as cycle,

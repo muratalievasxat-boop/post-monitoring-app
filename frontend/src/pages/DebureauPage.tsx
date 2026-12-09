@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2 } from 'lucide-react';
+import { ListChecks, CheckCircle2, Loader, AlertTriangle, HelpCircle, ArrowRightLeft, Download, X, Undo2, Upload, FileSpreadsheet } from 'lucide-react';
 import RegionPctMap from '@/components/RegionPctMap';
 import RegistryPage from '@/pages/RegistryPage';
 import { apiRequest, queryClient } from '@/lib/queryClient';
@@ -241,11 +241,143 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
   );
 }
 
+
+// ─── загрузка плана региона из Excel ─────────────────────────────────────────
+
+interface ImportSummary {
+  region: string; sheet: string; columns: Record<string, boolean>;
+  in_file: number; in_region: number; to_insert: number; to_update: number; unchanged: number; not_in_file: number;
+  status_changes: number; status_changes_sample: { mio_no: number; from: string | null; to: string }[];
+  text_changes: number; text_changes_sample: { mio_no: number; from: string; to: string }[];
+  detected_region: string | null;
+  sample: { mio_no: number; sphere: string; proposal_text: string; due_raw: string; status: string }[];
+  warnings: string[]; warnings_total: number;
+  ok?: boolean; error?: string;
+}
+
+async function postImport(file: File, region: string, dryRun: boolean): Promise<ImportSummary> {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('region', region);
+  const token = localStorage.getItem('jwt');
+  const res = await fetch(`/api/mio/import${dryRun ? '?dry_run=1' : ''}`, { method: 'POST', body: fd, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Ошибка ${res.status}`);
+  return data;
+}
+
+function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; initialRegion: string; onClose: () => void }) {
+  const [region, setRegion] = useState(initialRegion);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<ImportSummary | null>(null);
+  const [result, setResult] = useState<ImportSummary | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  async function check(f = file, r = region) {
+    setPreview(null); setResult(null); setErr('');
+    if (!f || !r) return;
+    setBusy(true);
+    try { setPreview(await postImport(f, r, true)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+  async function apply() {
+    if (!file || !region) return;
+    setBusy(true); setErr('');
+    try {
+      setResult(await postImport(file, region, false)); setPreview(null);
+      for (const k of ['/api/mio/summary', '/api/recommendations', '/api/recommendations/filters']) queryClient.invalidateQueries({ queryKey: [k] });
+    } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  }
+
+  const mismatch = preview?.detected_region && preview.detected_region !== region;
+  const box = (bg: string, fg: string): React.CSSProperties => ({ background: bg, color: fg, borderRadius: 8, padding: '8px 12px', fontSize: 13, lineHeight: 1.5 });
+  const missingCols = preview ? Object.entries(preview.columns).filter(([, v]) => !v).map(([k]) => k) : [];
+
+  return (
+    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1000 }}>
+      <div className="modal" onClick={e => e.stopPropagation()} style={{ width: 'min(980px, 100%)' }}>
+        <div className="modal-header">
+          <div>
+            <div className="modal-title">Загрузка плана региона</div>
+            <div className="modal-subtitle">Один файл на один регион. Повторная загрузка обновляет пункты по номеру и добавляет новые, ничего не удаляет. Перед загрузкой делается резервная копия.</div>
+          </div>
+          <button className="modal-close" onClick={onClose}><X size={16} /></button>
+        </div>
+        <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+            <select className="filter-select" value={region} onChange={e => { setRegion(e.target.value); check(file, e.target.value); }}>
+              <option value="">Выберите регион</option>
+              {regions.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+            <input type="file" accept=".xlsx" onChange={e => { const f = e.target.files?.[0] ?? null; setFile(f); check(f, region); }} />
+            <div style={{ flex: 1 }} />
+            <button className="btn-secondary" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
+              onClick={() => downloadWithAuth('/api/mio/template', 'Шаблон плана МИО.xlsx').catch(e => setErr((e as Error).message))}>
+              <FileSpreadsheet size={14} />Шаблон Excel
+            </button>
+          </div>
+
+          {busy && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Обработка файла…</div>}
+          {err && <div style={box('#fee2e2', '#991b1b')}>{err}</div>}
+          {result && (
+            <div style={box('hsl(var(--status-done-soft))', 'hsl(var(--status-done))')}>
+              Загружено: добавлено {result.to_insert}, обновлено {result.to_update}, без изменений {result.unchanged}. Резервная копия сохранена.
+            </div>
+          )}
+
+          {preview && (
+            <>
+              {mismatch && <div style={box('#fef3c7', '#92400e')}>Похоже, файл относится к региону «{preview.detected_region}», а выбран «{region}». Проверьте регион.</div>}
+              {preview.text_changes > 0 && (
+                <div style={box('#fef3c7', '#92400e')}>
+                  У {preview.text_changes} пунктов изменится текст рекомендации. Если это не правка формулировок, файл, вероятно, от другого региона.
+                  {preview.text_changes_sample.slice(0, 3).map(t => <div key={t.mio_no} style={{ fontSize: 12, marginTop: 4 }}>№ {t.mio_no}: «{t.from.slice(0, 80)}» → «{t.to.slice(0, 80)}»</div>)}
+                </div>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
+                {[['В файле', preview.in_file], ['Сейчас в регионе', preview.in_region], ['Будет добавлено', preview.to_insert], ['Будет обновлено', preview.to_update],
+                  ['Без изменений', preview.unchanged], ['Смена статуса', preview.status_changes], ['Есть в базе, нет в файле', preview.not_in_file]].map(([k, v]) => (
+                  <div key={k as string} className="card" style={{ padding: '10px 12px' }}>
+                    <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{k}</div>
+                    <div style={{ fontSize: 20, fontWeight: 700 }}>{v as number}</div>
+                  </div>
+                ))}
+              </div>
+              {missingCols.length > 0 && <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>Не найдены колонки: {missingCols.join(', ')}. Они останутся пустыми.</div>}
+              {preview.warnings_total > 0 && (
+                <details style={{ fontSize: 12.5 }}>
+                  <summary>Пропущено строк: {preview.warnings_total}</summary>
+                  {preview.warnings.map(w => <div key={w}>{w}</div>)}
+                </details>
+              )}
+              <div>
+                <div className="detail-block-title" style={{ marginBottom: 6 }}>Первые строки файла</div>
+                <table className="data-table" style={{ minWidth: 0 }}>
+                  <thead><tr><th style={{ width: 44 }}>№</th><th style={{ width: 130 }}>Сфера</th><th>Рекомендация</th><th style={{ width: 130 }}>Срок</th><th style={{ width: 100 }}>Статус</th></tr></thead>
+                  <tbody>{preview.sample.map(r => (
+                    <tr key={r.mio_no}><td>{r.mio_no}</td><td style={{ fontSize: 12 }}>{r.sphere || '—'}</td><td style={{ fontSize: 12.5 }}>{r.proposal_text}</td><td style={{ fontSize: 12 }}>{r.due_raw || '—'}</td><td style={{ fontSize: 12 }}>{r.status || '—'}</td></tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <button className="btn-primary" disabled={busy || (preview.to_insert + preview.to_update === 0)} onClick={apply}>
+                  Загрузить в «{region}»
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── страница ────────────────────────────────────────────────────────────────
 
 export default function DebureauPage({ user }: { user: AuthUser }) {
   const [region, setRegion] = useState('');
   const [transferOpen, setTransferOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [exportError, setExportError] = useState('');
   const isAdmin = user.role === 'admin';
   const canExport = user.role === 'admin' || user.role === 'analyst';
@@ -289,6 +421,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         </div>
         <div style={{ flex: 1 }} />
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}
+        {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setImportOpen(true)}><Upload size={14} />Загрузить план региона</button>}
         {isAdmin && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setTransferOpen(true)}><ArrowRightLeft size={14} />Перенести из реестра</button>}
         {canExport && <button className="btn-secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={exportExcel}><Download size={14} />Скачать Excel</button>}
       </div>
@@ -332,6 +465,7 @@ export default function DebureauPage({ user }: { user: AuthUser }) {
         <RegistryPage user={user} section="mio" region={region} regions={summary.regions} onRegionChange={setRegion} />
       </div>
 
+      {importOpen && <ImportModal regions={summary.regions} initialRegion={region} onClose={() => setImportOpen(false)} />}
       {transferOpen && <TransferModal regions={summary.regions} onClose={() => setTransferOpen(false)} />}
     </div>
   );

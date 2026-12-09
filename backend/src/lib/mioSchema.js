@@ -48,6 +48,8 @@ export async function ensureMioSchema(pool) {
   try {
     await pool.query(`ALTER TABLE recommendations ADD COLUMN IF NOT EXISTS section text NOT NULL DEFAULT 'registry'`);
     await pool.query(`ALTER TABLE recommendations ADD COLUMN IF NOT EXISTS region text`);
+    // Номер пункта в плане региона. seq_no остается пустым: он принадлежит своду реестра.
+    await pool.query(`ALTER TABLE recommendations ADD COLUMN IF NOT EXISTS mio_no integer`);
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_recommendations_section ON recommendations(section)`);
     // Представления пересоздаются при каждом старте, чтобы подхватить новые колонки таблицы.
     const client = await pool.connect();
@@ -75,6 +77,18 @@ export async function ensureMioSchema(pool) {
         backups     text[],
         undone_at   timestamptz,
         undone_by   text
+      )
+    `);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS mio_imports (
+        id          serial PRIMARY KEY,
+        created_at  timestamptz NOT NULL DEFAULT now(),
+        created_by  text,
+        region      text NOT NULL,
+        file_name   text,
+        inserted    integer NOT NULL DEFAULT 0,
+        updated     integer NOT NULL DEFAULT 0,
+        backups     text[]
       )
     `);
     console.log('[migration] mio section ready');

@@ -1,7 +1,9 @@
 import express from 'express';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
-import { backupTables } from '../lib/registryImport.js';
+import multer from 'multer';
+import { backupTables, ImportError } from '../lib/registryImport.js';
+import { buildTemplate, parseMioWorkbook, planMioImport, applyMioImport, summarizeMio } from '../lib/mioImport.js';
 import { REGIONS, detectRegion } from '../lib/mioSchema.js';
 
 // Раздел «Дебюрократизация МИО»: сводка по регионам и перенос рекомендаций из реестра.
@@ -154,6 +156,61 @@ router.post('/transfers/:id/undo', admin, async (req, res) => {
     res.status(500).json({ error: 'Отмена не выполнена' });
   } finally {
     client.release();
+  }
+});
+
+// ---------- загрузка плана региона из Excel ----------
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024, files: 1 } });
+
+router.get('/template', nonTd, async (_req, res) => {
+  try {
+    const buf = await buildTemplate();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="mio_plan_template.xlsx"; filename*=UTF-8''${encodeURIComponent('Шаблон плана МИО.xlsx')}`);
+    res.end(Buffer.from(buf));
+  } catch (e) {
+    console.error('mio template error:', e.message);
+    res.status(500).json({ error: 'Не удалось сформировать шаблон' });
+  }
+});
+
+// POST /import?dry_run=1 — сравнение файла с рекомендациями региона, ничего не меняет.
+// POST /import            — резервная копия, затем обновление и добавление.
+router.post('/import', admin, upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Файл не передан' });
+  const region = String(req.body?.region || '').trim();
+  if (!REGIONS.includes(region)) return res.status(400).json({ error: 'Выберите регион из списка' });
+  const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
+  const fileName = Buffer.from(req.file.originalname || 'file.xlsx', 'latin1').toString('utf8');
+  let parsed;
+  try {
+    parsed = await parseMioWorkbook(req.file.buffer, fileName);
+  } catch (e) {
+    if (e instanceof ImportError) return res.status(400).json({ error: e.message });
+    console.error('MIO IMPORT PARSE ERROR:', e.message);
+    return res.status(400).json({ error: 'Не удалось прочитать файл. Сохраните его в Excel как .xlsx и загрузите снова.' });
+  }
+  try {
+    if (dryRun) {
+      const plan = await planMioImport(pool, parsed, region);
+      return res.json({ dry_run: true, ...summarizeMio(plan, parsed) });
+    }
+    const { plan, backups } = await applyMioImport(pool, parsed, region, { userEmail: req.user?.email });
+    console.log(`[mio import] ${region} ${fileName}: +${plan.inserts.length} ~${plan.updates.length} by ${req.user?.email}; backup ${backups.join(', ')}`);
+    return res.json({ ok: true, ...summarizeMio(plan, parsed), backups });
+  } catch (e) {
+    console.error('MIO IMPORT ERROR:', e.message);
+    return res.status(500).json({ error: 'Ошибка при загрузке, изменения не применены' });
+  }
+});
+
+router.get('/imports', admin, async (_req, res) => {
+  try {
+    const { rows } = await pool.query('select id, created_at, created_by, region, file_name, inserted, updated from mio_imports order by id desc limit 50');
+    res.json(rows);
+  } catch (e) {
+    console.error('mio imports error:', e.message);
+    res.status(500).json({ error: 'Не удалось загрузить журнал' });
   }
 });
 
