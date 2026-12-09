@@ -20,3 +20,7 @@ data/
 secrets/
 *.before_*
 *backup*
+!deploy/scripts/*.sh
+deploy/certs/
+backups/
+debiuro-images.tar
