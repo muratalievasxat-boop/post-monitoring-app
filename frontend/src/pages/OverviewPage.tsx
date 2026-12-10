@@ -193,7 +193,7 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, 
                 {orgs.slice(0, ORGS_N).map(o => (
                   <li key={o.org}>
                     <button type="button" className="st-ov-org" aria-label={t('overview.orgOpen', { org: o.org, n: o.overdue })}
-                      onClick={() => onDrillDown({ search: o.org, overdue: true })}>
+                      onClick={() => onDrillDown({ org: o.org, overdue: true })}>
                       <span className="st-ov-org-name">{o.org}<span className="st-ov-q-meta">{t('overview.orgsDone', { pct: o.pct_done, done: o.done, total: o.total })}</span></span>
                       <span className="st-bar-track" aria-hidden="true"><span className="st-bar-fill st-bar-fill--late" style={{ width: `${maxOrg ? (o.overdue / maxOrg) * 100 : 0}%` }} /></span>
                       <b className="st-ov-org-n">{o.overdue}</b>
