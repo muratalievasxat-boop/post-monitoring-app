@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from 'react'
 import './styles.css'
 import OverviewPage from './pages/OverviewPage'
 import RegistryPage from './pages/RegistryPage'
-import RegistryAnalyticsPage from './pages/RegistryAnalyticsPage'
 import UpdatePage from './pages/UpdatePage'
 import ExportPage from './pages/ExportPage'
 import CasesPage from './pages/CasesPage'
@@ -30,7 +29,7 @@ export function initialTheme(): 'light' | 'dark' {
 }
 
 // Разделы, которые уже рисуют свой заголовок по макету.
-const OWN_HEADER = new Set<TabId>(['registry', 'registry-analytics', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
+const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
 
 export interface RegistryDrillDown {
   cycle?: string
@@ -246,7 +245,6 @@ export function App() {
               user={auth.user}
             />
           )}
-          {tab === 'registry-analytics' && auth.user.role !== 'td' && <RegistryAnalyticsPage onDrillDown={handleDrillDown} />}
           {tab === 'update' && auth.user.role !== 'td' && <UpdatePage />}
           {tab === 'export' && auth.user.role !== 'td' && <ExportPage user={auth.user} />}
           {tab === 'cases' && <CasesPage user={auth.user} />}

@@ -1,7 +1,7 @@
 import type { TKey } from '@/i18n';
 
 // Разделы и их адреса (хэш-маршруты, как в макете). Внутренние id разделов прежние.
-export type TabId = 'dashboard' | 'registry' | 'registry-analytics' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
+export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
 export type Role = 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
 export type NavGroup = 'monitoring' | 'td' | 'admin' | 'profile';
 
@@ -12,7 +12,6 @@ export const ROUTES: RouteDef[] = [
   { id: 'dashboard',       hash: 'overview',  label: 'nav.overview',  group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
   { id: 'debureau',        hash: 'regions',   label: 'nav.regions',   group: 'monitoring', roles: ['admin', 'analyst', 'viewer'] },
   { id: 'registry',        hash: 'registry',  label: 'nav.registry',  group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
-  { id: 'registry-analytics', hash: 'registry-analytics', label: 'nav.registryAnalytics', group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
   { id: 'cases',           hash: 'cases',     label: 'nav.cases',     group: 'td',         roles: ['admin', 'analyst', 'viewer', 'td'] },
   { id: 'cases-dashboard', hash: 'analytics', label: 'nav.analytics', group: 'td',         roles: ['admin', 'analyst', 'viewer'] },
   { id: 'update',          hash: 'history',   label: 'nav.history',   group: 'admin',      roles: ['admin', 'analyst'] },
@@ -42,6 +41,8 @@ export function routeById(id: TabId): RouteDef | undefined { return ROUTES.find(
 
 export function tabFromHash(hash: string): TabId | null {
   const h = hash.replace(/^#\/?/, '').split(/[?/]/)[0];
+  // «Аналитика реестра» вошла в Обзор (10.12): старые ссылки ведут на Обзор.
+  if (h === 'registry-analytics') return 'dashboard';
   return ROUTES.find(r => r.hash === h)?.id ?? null;
 }
 

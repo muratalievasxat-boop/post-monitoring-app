@@ -287,7 +287,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               <Kpi label={t('registry.kpiTotal')} value={tot.all.toLocaleString('ru-RU')} />
               <Kpi label={t('registry.kpiDone')} value={tot.done} extra={`${pct(tot.done, tot.all)}%`} />
               <Kpi label={t('registry.kpiInWork')} value={inWork} extra={tot.overdue > 0 ? <span className="st-kpi-extra is-late">{t('registry.kpiOverdueOf', { n: tot.overdue })}</span> : undefined} />
-              <Kpi label={t('registry.kpiClosed')} value={closed} />
+              <Kpi label={t('registry.kpiClosed')} value={closed} extra={closed > 0 ? <span className="st-kpi-extra st-ov-kpi-split"><span><span className="st-ov-mk st-stack-seg--removed" aria-hidden="true" />{t('overview.kpiRemoved', { n: tot.excluded })}</span><span><span className="st-ov-mk st-stack-seg--nosup" aria-hidden="true" />{t('overview.kpiNoSup', { n: ns })}</span></span> : undefined} />
             </Card>
           )}
         </>

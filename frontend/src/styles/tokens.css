@@ -9,7 +9,8 @@
   --active-bg:#E1F0F4; --active-text:#08465A;
   --late-bg:#FBEDE8; --late-border:#F0CFC4; --late-text:#A52E15; --late-strong:#8C2711;
   --focus-bg:#FFF6DA; --focus-border:#EFDDA0; --focus-text:#5C4A12;
-  --st-work:#8A94A0; --st-review:#C99A24; --st-done:#0B6E8A;
+  /* Статусы рекомендаций: исполнено зеленый, в работе янтарный, для снятия серый, не поддерживается черный (решение 10.12). */
+  --st-done:#2E8B4A; --st-work:#B08316; --st-review:#C99A24; --st-removed:#8A94A0; --st-nosup:var(--ink);
   --map-0:#B4381F; --map-25:#EDA985; --map-50:#92CAD8; --map-75:#0B6E8A; /* доля исполнения, слабые = самый контрастный */
   --r-card:16px; --r-ctl:10px; --r-chip:8px;
   --sidebar:232px;
@@ -22,7 +23,7 @@
   --active-bg:#143947; --active-text:#BDE6F3;
   --late-bg:#3A1B15; --late-border:#6B2E22; --late-text:#FF9C85; --late-strong:#FFB5A3;
   --focus-bg:#2E2711; --focus-border:#5C4A1A; --focus-text:#F0D58A;
-  --st-work:#7D8C98; --st-review:#E3B64A; --st-done:#3AA7C7;
+  --st-done:#5CC27A; --st-work:#E3B64A; --st-review:#E3B64A; --st-removed:#7D8C98; --st-nosup:var(--ink);
   --map-0:#FF8A6B; --map-25:#B5654A; --map-50:#3F7C90; --map-75:#2E7F9A;
 }
 
@@ -36,8 +37,7 @@
   --st-done-soft:color-mix(in srgb, var(--st-done) 12%, var(--surface));
   --st-work-soft:color-mix(in srgb, var(--st-work) 14%, var(--surface));
   --st-review-soft:color-mix(in srgb, var(--st-review) 16%, var(--surface));
-  /* «Снято, не поддерживается» на составной полосе (в макете #C9CED3) */
-  --st-closed:color-mix(in srgb, var(--st-work) 45%, var(--track));
+  --st-removed-soft:color-mix(in srgb, var(--st-removed) 14%, var(--surface));
   --qr-bg:#FFFFFF; /* QR-код сканируется только на белом */
   /* текст на плитке региона, цвет которой --map-N */
   --on-map-0:#FFFFFF; --on-map-25:var(--ink); --on-map-50:var(--ink); --on-map-75:#FFFFFF;

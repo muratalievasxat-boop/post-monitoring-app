@@ -286,10 +286,10 @@ function StatusCard({ rows, region }: { rows: RegionSummary[]; region: string })
   const none = Math.max(0, total - s('done') - inWork - s('excluded'));
   const odWork = Math.min(s('overdueInWork'), inWork);
   const odNone = Math.max(0, s('overdue') - odWork);
-  const items: { label: string; n: number; tone: 'done' | 'work' | 'review' | 'draft'; od?: number }[] = [
+  const items: { label: string; n: number; tone: 'done' | 'work' | 'removed' | 'draft'; od?: number }[] = [
     { label: t('regions.statusDone'), n: s('done'), tone: 'done' },
     { label: t('regions.statusInWork'), n: inWork, tone: 'work', od: odWork },
-    { label: t('regions.statusExcluded'), n: s('excluded'), tone: 'review' },
+    { label: t('regions.statusExcluded'), n: s('excluded'), tone: 'removed' },
     { label: t('regions.statusNone'), n: none, tone: 'draft', od: odNone },
   ];
   return (

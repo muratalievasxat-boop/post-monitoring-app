@@ -72,14 +72,15 @@ export function Field({ label, hint, error, hideLabel, children }: { label: stri
   );
 }
 
-export type StatusKind = 'done' | 'work' | 'review' | 'none';
+export type StatusKind = 'done' | 'work' | 'removed' | 'nosup' | 'none';
 
 /** Класс статуса по нормализованному тексту из базы. */
 export function statusKind(status: string | null | undefined): StatusKind {
   const s = (status ?? '').trim().toLowerCase();
   if (!s) return 'none';
   if (s.startsWith('исполнено') && !s.includes('частично')) return 'done';
-  if (s === 'для снятия с контроля' || s === 'снято с контроля' || s.startsWith('не поддерживается')) return 'review';
+  if (s === 'для снятия с контроля' || s === 'снято с контроля') return 'removed';
+  if (s.startsWith('не поддерживается')) return 'nosup';
   return 'work';
 }
 
