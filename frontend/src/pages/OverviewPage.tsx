@@ -3,27 +3,27 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Download } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { downloadWithAuth } from '@/lib/download';
-import { toRegionSummaries, type MioSummary } from '@/lib/debureau';
+import { pctBucket, toRegionSummaries, type MioSummary } from '@/lib/debureau';
+import { groupCompletionForms } from '@/lib/completionForm';
 import { useI18n } from '@/i18n';
 import { PageHeader, Card, CardHead, Button, LoadingBlock, ErrorBlock, EmptyBlock } from '@/components/ui';
+import { useRegistryTotals, useOverdueRecs, useInWorkRecs, pctOf, type StatusMode } from '@/lib/registryTotals';
+import { TotalsWaffle, TotalsKpis, StatusSwitch, CyclesHeat, OrgsTable, SpheresBars, OrgsTiles, type OwnerRow } from '@/components/registry/RegistryCharts';
 import type { RegistryDrillDown, RegionsIntent } from '@/App';
 
-interface Summary {
-  totals: { all: number; active: number; done: number; excluded: number; overdue: number };
-  byCycle?: { cycle: string; count: number }[];
-}
-interface OwnerRow { org: string; total: number; done: number; overdue: number; pct_done: number }
 interface QueueItem {
   id: number | string; seq_no?: number | string | null; proposal_text?: string | null; responsible_org?: string | null;
   due_raw?: string | null; days_overdue?: number | null;
 }
-interface PageResult { total: number }
+interface MatrixCell { sphere: string; cycle: string; total: number; done: number; pct: number }
 
-const NOT_SUPPORTED = 'Не поддерживается';
 const QUEUE_N = 4;
-const ORGS_N = 4;
-const pctOf = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
+const ORGS_N = 6;
+const WEAK_N = 3;
+const IN_WORK = 'В работе';
 const fmt = (n: number) => n.toLocaleString('ru-RU');
+
+function startOfToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
 
 /** Составная полоса статусов: части не пересекаются, сумма равна целому. */
 function StackBar({ parts, label, size = 'md' }: { parts: { n: number; tone: string }[]; label: string; size?: 'md' | 'sm' }) {
@@ -37,7 +37,10 @@ function StackBar({ parts, label, size = 'md' }: { parts: { n: number; tone: str
   );
 }
 
-/** Обзор (вариант A): основной реестр в центре, МИО узкой полосой внизу. */
+/**
+ * Обзор: одна страница. Сверху рядом «Центр» (реестр центральных госорганов) и «Регионы» (МИО),
+ * ниже переключатель статуса и разрезы Центра. Цифры только из API.
+ */
 export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, canExport }: {
   onDrillDown: (f: RegistryDrillDown) => void;
   onOpenRegions?: (i: RegionsIntent) => void;
@@ -49,16 +52,11 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, 
   const { t } = useI18n();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [mode, setMode] = useState<StatusMode>('late');
 
-  const summaryQ = useQuery<Summary>({
-    queryKey: ['/api/dashboard/summary'],
-    queryFn: () => apiRequest('GET', '/api/dashboard/summary').then(r => r.json()),
-  });
-  // «Не поддерживается» бэкенд относит к активным; на экране они вместе со снятыми (как в Реестре).
-  const notSupportedQ = useQuery<PageResult>({
-    queryKey: ['/api/recommendations', 'count-not-supported'],
-    queryFn: () => apiRequest('GET', `/api/recommendations?status=${encodeURIComponent(NOT_SUPPORTED)}&limit=1`).then(r => r.json()),
-  });
+  const { summaryQ, totals } = useRegistryTotals();
+  const overdueQ = useOverdueRecs();
+  const inWorkQ = useInWorkRecs();
   const queueQ = useQuery<{ items: QueueItem[] }>({
     queryKey: ['/api/dashboard/action-queue', QUEUE_N],
     queryFn: () => apiRequest('GET', `/api/dashboard/action-queue?limit=${QUEUE_N}`).then(r => r.json()),
@@ -67,24 +65,75 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, 
     queryKey: ['/api/dashboard/owners-ranking', 'overdue', 50],
     queryFn: () => apiRequest('GET', '/api/dashboard/owners-ranking?metric=overdue&limit=50').then(r => r.json()),
   });
+  const matrixQ = useQuery<MatrixCell[]>({
+    queryKey: ['/api/dashboard/sphere-cycle-matrix'],
+    queryFn: () => apiRequest('GET', '/api/dashboard/sphere-cycle-matrix').then(r => r.json()),
+  });
   const mioQ = useQuery<MioSummary>({
     queryKey: ['/api/mio/summary'],
     queryFn: () => apiRequest('GET', '/api/mio/summary').then(r => r.json()),
     enabled: showRegions,
   });
 
-  const orgs = useMemo(() => (ownersQ.data ?? []).filter(o => o.overdue > 0).sort((a, b) => b.overdue - a.overdue), [ownersQ.data]);
   const mio = useMemo(() => {
     const rows = toRegionSummaries(mioQ.data).filter(r => r.total > 0);
-    const sum = (k: 'total' | 'done' | 'inWork' | 'overdue' | 'overdueInWork') => rows.reduce((a, r) => a + r[k], 0);
-    const total = sum('total'), done = sum('done'), overdue = sum('overdue');
-    const work = Math.max(0, sum('inWork') - sum('overdueInWork'));
-    return { total, done, overdue, work, other: Math.max(0, total - done - overdue - work), pct: pctOf(done, total) };
+    const sum = (k: 'total' | 'done' | 'inWork' | 'overdue' | 'overdueInWork' | 'excluded') => rows.reduce((a, r) => a + r[k], 0);
+    const total = sum('total'), done = sum('done'), overdue = sum('overdue'), inWork = sum('inWork'), excluded = sum('excluded');
+    const work = Math.max(0, inWork - sum('overdueInWork'));
+    const other = Math.max(0, total - done - overdue - work);
+    const weak = [...rows].sort((a, b) => a.pct - b.pct || b.total - a.total).slice(0, WEAK_N);
+    return { total, done, overdue, inWork, work, other, excluded: Math.min(excluded, other), none: Math.max(0, other - excluded), weak };
   }, [mioQ.data]);
 
-  const s = summaryQ.data?.totals;
+  // «Главное»: три вывода из тех же данных, что и графики ниже.
+  const insight = useMemo(() => {
+    const od = overdueQ.data ?? [];
+    const byCycle = new Map<string, number>();
+    for (const r of od) if (r.cycle) byCycle.set(r.cycle, (byCycle.get(r.cycle) ?? 0) + 1);
+    const cycles = summaryQ.data?.byCycleStatus ?? [];
+    let worst: { cycle: string; late: number; total: number; pct: number } | null = null;
+    for (const c of cycles) {
+      const late = byCycle.get(c.cycle) ?? 0;
+      if (late > 0 && (!worst || late > worst.late)) worst = { cycle: c.cycle, late, total: c.total, pct: pctOf(c.done, c.total) };
+    }
+    const top = [...(ownersQ.data ?? [])].filter(o => o.overdue > 0).sort((a, b) => b.overdue - a.overdue).slice(0, 3);
+    return { worst, topN: top.length, topSum: top.reduce((a, o) => a + o.overdue, 0) };
+  }, [overdueQ.data, summaryQ.data, ownersQ.data]);
+
+  // Ближайшие сроки: только «В работе» с неистекшим сроком.
+  const deadlines = useMemo(() => {
+    const today = startOfToday().getTime();
+    const day = 86_400_000;
+    const c = { d30: 0, d90: 0, later: 0, none: 0 };
+    for (const r of inWorkQ.data ?? []) {
+      if (!r.due_sort_key || r.due_parse_failed) { c.none++; continue; }
+      const diff = (new Date(r.due_sort_key).getTime() - today) / day;
+      if (diff < 0) continue;
+      if (diff < 30) c.d30++; else if (diff < 90) c.d90++; else c.later++;
+    }
+    return { ...c, inTime: c.d30 + c.d90 + c.later + c.none };
+  }, [inWorkQ.data]);
+
+  const forms = useMemo(() => {
+    const g = groupCompletionForms(summaryQ.data?.byCompletionForm ?? []).map(x => ({ ...x, pct: pctOf(x.done, x.total) }));
+    const other = g.filter(x => x.category === 'Прочее');
+    return [...g.filter(x => x.category !== 'Прочее').sort((a, b) => b.pct - a.pct), ...other];
+  }, [summaryQ.data]);
+  const worstForm = useMemo(() => forms.filter(f => f.total > 0).reduce<typeof forms[number] | null>((w, f) => (!w || f.pct < w.pct ? f : w), null), [forms]);
+
+  const matrix = useMemo(() => {
+    const cells = matrixQ.data ?? [];
+    const cycles = [...new Set(cells.map(c => c.cycle))];
+    const spheres = [...(summaryQ.data?.bySphereStatus ?? [])].sort((a, b) => b.pct - a.pct || b.total - a.total).map(s => s.sphere);
+    const rows = spheres.length ? spheres : [...new Set(cells.map(c => c.sphere))];
+    const by = new Map(cells.map(c => [`${c.sphere}|${c.cycle}`, c]));
+    return { cycles, rows, by };
+  }, [matrixQ.data, summaryQ.data]);
+
+  const s = totals;
   const header = (
-    <PageHeader title={t('overview.title')} subtitle={t('overview.subtitle')}
+    <PageHeader title={t('overview.title')}
+      subtitle={s ? t('overview.subtitleN', { n: fmt(s.all), cycles: s.cyclesLabel }) : t('overview.subtitle')}
       actions={canExport && (
         <Button onClick={doExport} disabled={exporting}><Download size={16} aria-hidden="true" />{t('overview.export')}</Button>
       )} />
@@ -98,72 +147,117 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, 
       .finally(() => setExporting(false));
   }
 
+  const state = (q: { isLoading: boolean; error: unknown; refetch: () => unknown }) =>
+    q.isLoading ? <LoadingBlock /> : q.error ? <ErrorBlock onRetry={() => q.refetch()} /> : null;
+  const more = (label: string, onClick: () => void) => (
+    <button type="button" className="st-link st-ov-more" onClick={onClick}>{label} <ArrowRight size={14} aria-hidden="true" /></button>
+  );
+
   if (summaryQ.isLoading) return <div className="st-page">{header}<LoadingBlock /></div>;
   if (summaryQ.error || !s) return <div className="st-page">{header}<ErrorBlock onRetry={() => summaryQ.refetch()} /></div>;
 
-  const ns = notSupportedQ.data?.total ?? 0;
-  const inWork = Math.max(0, s.active - ns);
-  const closed = s.excluded + ns;
-  const overdue = Math.min(s.overdue, inWork);
-  const workOk = inWork - overdue;
-  const cycles = (summaryQ.data?.byCycle ?? []).map(c => c.cycle).filter(Boolean);
-  const cyclesLabel = cycles.length > 1 ? `${cycles[0]}–${cycles[cycles.length - 1]}` : (cycles[0] ?? '');
-
-  const legend = [
-    { tone: 'done', label: t('overview.legendDone'), n: s.done },
-    { tone: 'work', label: t('overview.legendWork'), n: workOk },
-    { tone: 'late', label: t('overview.legendOverdue'), n: overdue },
-    { tone: 'closed', label: t('overview.legendClosed'), n: closed },
-  ];
-  const restOrgs = orgs.slice(ORGS_N);
-  const maxOrg = orgs[0]?.overdue ?? 0;
+  const regionsCard = showRegions && (
+    <Card className="st-ov-regions">
+      <CardHead title={t('overview.mioTitle')} subtitle={t('overview.mioSub', { n: mio.weak.length ? toRegionSummaries(mioQ.data).filter(r => r.total > 0).length : 0 })}
+        action={onOpenRegions && more(t('overview.mioOpen'), () => onOpenRegions({}))} />
+      {state(mioQ) ?? (mio.total === 0 ? <EmptyBlock /> : (
+        <>
+          <div className="st-ov-kpis-mio">
+            <div className="st-kpi"><div className="st-label">{t('overview.kpiTotal')}</div><div className="st-kpi-value">{fmt(mio.total)}</div></div>
+            <div className="st-kpi"><div className="st-label">{t('overview.kpiDone')}</div><div className="st-kpi-value">{fmt(mio.done)}</div><div className="st-ov-kpi-sub">{t('overview.ofAll', { pct: pctOf(mio.done, mio.total) })}</div></div>
+            <div className="st-kpi"><div className="st-label">{t('overview.kpiInWork')}</div><div className="st-kpi-value">{fmt(mio.inWork)}</div><div className="st-ov-kpi-sub">{t('overview.mioInWorkSub')}</div></div>
+            <div className="st-kpi"><div className="st-label">{t('overview.mioOverdue')}</div><div className="st-kpi-value st-late-value">{fmt(mio.overdue)}</div>
+              <div className="st-ov-kpi-sub">{mio.overdue > 0 && onOpenRegions
+                ? <button type="button" className="st-link st-late-link" onClick={() => onOpenRegions({ overdue: true })}>{t('overview.mioOverdueOpen')}</button>
+                : null}</div></div>
+          </div>
+          <StackBar label={t('overview.mioBar', { done: mio.done, work: mio.work, overdue: mio.overdue, other: mio.other })}
+            parts={[{ n: mio.done, tone: 'done' }, { n: mio.work, tone: 'work' }, { n: mio.overdue, tone: 'late' }, { n: mio.other, tone: 'other' }]} />
+          <ul className="st-ov-legend">
+            <li><span className="st-ov-mk st-stack-seg--done" aria-hidden="true" />{t('overview.legendDone')} <b>{fmt(mio.done)}</b></li>
+            <li><span className="st-ov-mk st-stack-seg--work" aria-hidden="true" />{t('overview.legendWork')} <b>{fmt(mio.work)}</b></li>
+            <li><span className="st-ov-mk st-stack-seg--late" aria-hidden="true" />{t('overview.legendOverdue')} <b>{fmt(mio.overdue)}</b></li>
+            {mio.other > 0 && <li><span className="st-ov-mk st-stack-seg--other" aria-hidden="true" />{t('overview.mioOther', { n: fmt(mio.other), excluded: mio.excluded, none: mio.none })}</li>}
+          </ul>
+          {mio.weak.length > 0 && (
+            <div className="st-ov-weak">
+              <div className="st-label">{t('overview.mioWeak')}</div>
+              <ul>
+                {mio.weak.map(r => (
+                  <li key={r.region}>
+                    {onOpenRegions
+                      ? <button type="button" aria-label={t('overview.mioWeakOpen', { region: r.region, pct: r.pct })} onClick={() => onOpenRegions({ region: r.region })}>{r.region} <b>{r.pct}%</b></button>
+                      : <span>{r.region} <b>{r.pct}%</b></span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
+      ))}
+    </Card>
+  );
 
   return (
     <div className="st-page st-ov">
       {header}
       {exportError && <div className="st-state st-state--error" role="alert">{exportError}</div>}
 
-      {/* Телефон: сначала крупная плашка просрочки (OvM). */}
-      {overdue > 0 && (
+      {/* Телефон: сначала крупная плашка просрочки. */}
+      {s.overdue > 0 && (
         <button type="button" className="st-ov-late-banner" onClick={() => onDrillDown({ overdue: true })}>
-          <span><b className="st-num">{fmt(overdue)}</b> {t('overview.lateBanner')}</span>
+          <span><b className="st-num">{fmt(s.overdue)}</b> {t('overview.lateBanner')}</span>
           <b>{t('overview.toRegistry')} <ArrowRight size={14} aria-hidden="true" /></b>
         </button>
       )}
 
-      <Card className="st-ov-totals">
-        <CardHead
-          title={t('overview.totalsTitle')}
-          subtitle={<>
-            <span className="st-ov-wide">{t('overview.totalsSub', { n: fmt(s.all), cycles: cyclesLabel })}</span>
-            <span className="st-ov-narrow">{t('overview.totalsSubShort', { n: fmt(s.all), cycles: cyclesLabel })}</span>
-          </>}
-          action={<button type="button" className="st-link st-ov-more" onClick={() => onDrillDown({})}>{t('overview.allRegistry')} <ArrowRight size={14} aria-hidden="true" /></button>}
-        />
-        <div className="st-ov-kpis4">
-          <div className="st-kpi"><div className="st-label">{t('overview.kpiTotal')}</div><div className="st-kpi-value">{fmt(s.all)}</div></div>
-          <div className="st-kpi"><div className="st-label">{t('overview.kpiDone')}</div><div className="st-kpi-value">{fmt(s.done)}</div><div className="st-ov-kpi-sub">{t('overview.ofAll', { pct: pctOf(s.done, s.all) })}</div></div>
-          <div className="st-kpi"><div className="st-label">{t('overview.kpiInWork')}</div><div className="st-kpi-value">{fmt(inWork)}</div>
-            <div className="st-ov-kpi-sub">{overdue > 0
-              ? <button type="button" className="st-link st-late-link" onClick={() => onDrillDown({ overdue: true })}>{t('overview.overdueOf', { n: fmt(overdue) })}</button>
-              : t('overview.overdueOf', { n: 0 })}</div>
+      <div className={showRegions ? 'st-ov-top' : undefined}>
+        <Card className="st-ov-totals">
+          <CardHead title={t('overview.totalsTitle')}
+            subtitle={t('overview.totalsSub', { cycles: s.cyclesLabel })}
+            action={more(t('overview.allRegistry'), () => onDrillDown({}))} />
+          <TotalsKpis totals={s} onOverdue={() => onDrillDown({ overdue: true })} />
+          <div className="st-ov-center-body">
+            <TotalsWaffle totals={s} />
+            {s.overdue > 0 && (
+              <div className="st-ov-insight">
+                <div className="st-label">{t('overview.insightTitle')}</div>
+                <p><b className="st-late">{t('overview.insightLate', { n: fmt(s.overdue), of: fmt(s.inWork) })}</b> {t('overview.insightLateTail')}</p>
+                {insight.worst && <p>{t('overview.insightCycle', { c: insight.worst.cycle, pct: insight.worst.pct, late: insight.worst.late, total: insight.worst.total })}</p>}
+                {insight.topN > 0 && <p>{t('overview.insightOrgs', { n: insight.topN, sum: insight.topSum, total: s.overdue })}</p>}
+                {more(t('overview.insightOpen'), () => onDrillDown({ overdue: true }))}
+              </div>
+            )}
           </div>
-          <div className="st-kpi"><div className="st-label"><span className="st-ov-wide">{t('overview.kpiClosed')}</span><span className="st-ov-narrow">{t('overview.kpiClosedShort')}</span></div><div className="st-kpi-value">{fmt(closed)}</div><div className="st-ov-kpi-sub">{t('overview.ofAll', { pct: pctOf(closed, s.all) })}</div></div>
-        </div>
-        <StackBar parts={legend} label={t('overview.barLabel', { done: s.done, work: workOk, overdue, closed })} />
-        <ul className="st-ov-legend">
-          {legend.map(l => (
-            <li key={l.tone}><span className={`st-ov-mk st-stack-seg--${l.tone}`} aria-hidden="true" />{l.label} <b>{fmt(l.n)}</b></li>
-          ))}
-        </ul>
-        <p className="st-ov-note">{t('overview.overdueNote')}</p>
-      </Card>
+        </Card>
+        {regionsCard}
+      </div>
 
-      <div className="st-ov-grid">
+      {showRegions && mio.total > 0 && (
+        <p className="st-ov-both">{t('overview.both', { n: fmt(s.all + mio.total), center: fmt(s.all), regions: fmt(mio.total) })}</p>
+      )}
+
+      <div className="st-ov-switch">
+        <span>{t('overview.switchLabel')}</span>
+        <StatusSwitch mode={mode} onChange={setMode} />
+        <span className="st-muted">{t('overview.switchHint')}</span>
+      </div>
+
+      <div className="st-ov-row">
+        <Card>
+          <CardHead title={t('overview.cyclesTitle')} subtitle={t('overview.cyclesSub')} />
+          {state(overdueQ) ?? state(inWorkQ) ?? (
+            <>
+              <CyclesHeat summary={summaryQ.data!} overdue={overdueQ.data ?? []} inWork={inWorkQ.data ?? []} mode={mode} onDrillDown={onDrillDown} />
+              <p className="st-ov-note">{t('charts.cyclesNote')}</p>
+            </>
+          )}
+        </Card>
+
         <Card className="st-ov-queue">
           <CardHead title={t('overview.queueTitle')} subtitle={t('overview.queueSub')}
-            action={<button type="button" className="st-link st-ov-more" onClick={() => onDrillDown({ overdue: true })}>{t('overview.queueAll')} <ArrowRight size={14} aria-hidden="true" /></button>} />
-          {queueQ.isLoading ? <LoadingBlock /> : queueQ.error ? <ErrorBlock onRetry={() => queueQ.refetch()} /> : !(queueQ.data?.items ?? []).length ? <EmptyBlock>{t('overview.queueEmpty')}</EmptyBlock> : (
+            action={more(t('overview.queueAll'), () => onDrillDown({ overdue: true }))} />
+          {state(queueQ) ?? (!(queueQ.data?.items ?? []).length ? <EmptyBlock>{t('overview.queueEmpty')}</EmptyBlock> : (
             <ol className="st-ov-list">
               {queueQ.data!.items.slice(0, QUEUE_N).map(it => {
                 const no = String(it.seq_no ?? it.id);
@@ -182,55 +276,161 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, showRegions, 
                 );
               })}
             </ol>
+          ))}
+        </Card>
+      </div>
+
+      <Card className="st-ov-full st-ov-orgs">
+        <CardHead title={t('overview.orgsTitle')} subtitle={t(`overview.orgsSub_${mode}`)} />
+        {state(ownersQ) ?? (!(ownersQ.data ?? []).length ? <EmptyBlock>{t('overview.orgsEmpty')}</EmptyBlock> : (
+          <OrgsTable orgs={ownersQ.data ?? []} limit={ORGS_N} mode={mode} onDrillDown={onDrillDown} />
+        ))}
+      </Card>
+
+      <div className="st-ov-row">
+        <Card>
+          <CardHead title={t('charts.spheresTitle')} subtitle={t(`overview.spheresSub_${mode}`)} />
+          {state(overdueQ) ?? state(inWorkQ) ?? (!(summaryQ.data?.bySphereStatus ?? []).length ? <EmptyBlock /> : (
+            <SpheresBars summary={summaryQ.data!} overdue={overdueQ.data ?? []} inWork={inWorkQ.data ?? []} mode={mode} onDrillDown={onDrillDown} />
+          ))}
+        </Card>
+
+        <Card>
+          <CardHead title={t('ranalytics.heatTitle')} subtitle={t('ranalytics.heatSub')} />
+          {state(matrixQ) ?? (!matrix.cycles.length ? <EmptyBlock /> : (
+            <>
+              <div className="st-ra-heat-wrap" tabIndex={0} role="region" aria-label={t('ranalytics.heatScroll')}>
+                <table className="st-ra-heat">
+                  <caption className="st-sr-only">{t('ranalytics.heatCaption')}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" className="st-sr-only">{t('ranalytics.sphere')}</th>
+                      {matrix.cycles.map(c => <th key={c} scope="col"><span className="st-sr-only">{t('ranalytics.cycleN', { c })}</span><span aria-hidden="true">{c}</span></th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {matrix.rows.map(sp => (
+                      <tr key={sp}>
+                        <th scope="row">{sp}</th>
+                        {matrix.cycles.map(c => {
+                          const cell = matrix.by.get(`${sp}|${c}`);
+                          if (!cell) return <td key={c}><span className="st-ra-cell st-ra-cell--empty" title={t('ranalytics.heatEmpty')}><span aria-hidden="true">·</span><span className="st-sr-only">{t('ranalytics.heatEmpty')}</span></span></td>;
+                          const label = t('ranalytics.heatCell', { sphere: sp, cycle: c, pct: cell.pct, done: cell.done, total: cell.total });
+                          return (
+                            <td key={c}>
+                              <button type="button" className={`st-ra-cell st-ra-cell--b${pctBucket(cell.pct)}`} title={label} aria-label={label}
+                                onClick={() => onDrillDown({ sphere: sp, cycle: c })}>{cell.pct}%</button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="st-map-legend st-ra-legend">
+                <ul aria-label={t('ranalytics.legend')}>
+                  {([0, 25, 50, 75] as const).map(b => <li key={b}><span className={`st-ra-sw st-ra-cell--b${b}`} aria-hidden="true" />{t(`ranalytics.bucket${b}`)}</li>)}
+                </ul>
+              </div>
+              <p className="st-ov-note">{t('ranalytics.heatNote')}</p>
+            </>
+          ))}
+        </Card>
+      </div>
+
+      <div className="st-ov-row">
+        <Card>
+          <CardHead title={t('ranalytics.deadlinesTitle')} subtitle={t('ranalytics.deadlinesSub')} action={more(t('ranalytics.toRegistry'), () => onDrillDown({ status: IN_WORK }))} />
+          {state(inWorkQ) ?? (
+            <>
+              <ul className="st-ra-tiles">
+                {([['d30', deadlines.d30], ['d90', deadlines.d90], ['dLater', deadlines.later], ['dNone', deadlines.none]] as const).map(([k, n]) => (
+                  <li key={k} className={`st-ra-tile${k === 'd30' && n > 0 ? ' st-ra-tile--soon' : ''}`}>
+                    <b className="st-ra-tile-n">{fmt(n)}</b>
+                    <span>{t(`ranalytics.${k}`)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="st-ov-note">{deadlines.none > 0
+                ? t('ranalytics.deadlinesNote', { n: deadlines.inTime, none: deadlines.none })
+                : t('ranalytics.deadlinesNoteOk', { n: deadlines.inTime })}</p>
+            </>
           )}
         </Card>
 
-        <Card className="st-ov-orgs">
-          <CardHead title={t('overview.orgsTitle')} subtitle={t('overview.orgsSub')} />
-          {ownersQ.isLoading ? <LoadingBlock /> : ownersQ.error ? <ErrorBlock onRetry={() => ownersQ.refetch()} /> : !orgs.length ? <EmptyBlock>{t('overview.orgsEmpty')}</EmptyBlock> : (
+        <Card>
+          <CardHead title={t('ranalytics.formsTitle')} subtitle={t('ranalytics.formsSub')} />
+          {!forms.length ? <EmptyBlock /> : (
             <>
-              <ol className="st-ov-list">
-                {orgs.slice(0, ORGS_N).map(o => (
-                  <li key={o.org}>
-                    <button type="button" className="st-ov-org" aria-label={t('overview.orgOpen', { org: o.org, n: o.overdue })}
-                      onClick={() => onDrillDown({ org: o.org, overdue: true })}>
-                      <span className="st-ov-org-name">{o.org}<span className="st-ov-q-meta">{t('overview.orgsDone', { pct: o.pct_done, done: o.done, total: o.total })}</span></span>
-                      <span className="st-bar-track" aria-hidden="true"><span className="st-bar-fill st-bar-fill--late" style={{ width: `${maxOrg ? (o.overdue / maxOrg) * 100 : 0}%` }} /></span>
-                      <b className="st-ov-org-n">{o.overdue}</b>
-                    </button>
+              <ul className="st-ra-bars">
+                {forms.map(f => (
+                  <li key={f.category} className="st-ra-bar st-ra-bar--static" title={t('ranalytics.formsVariants', { n: f.variants.length })}>
+                    <span className="st-ra-bar-label">{f.category}</span>
+                    <span className="st-bar-track" aria-hidden="true"><span className="st-bar-fill st-bar-fill--done" style={{ width: `${f.pct}%` }} /></span>
+                    <span className="st-ra-bar-v"><b>{f.pct}%</b> <span className="st-muted">{t('ranalytics.doneOf', { done: f.done, total: f.total })}</span></span>
                   </li>
                 ))}
-              </ol>
-              {restOrgs.length > 0 && (
-                <p className="st-ov-note">{t('overview.orgsRest', { n: restOrgs.length, overdue: restOrgs.reduce((a, o) => a + o.overdue, 0) })}</p>
-              )}
+              </ul>
+              {worstForm && <p className="st-ov-note">{t('ranalytics.formsWorst', { name: worstForm.category, pct: worstForm.pct, done: worstForm.done, total: worstForm.total })}</p>}
             </>
           )}
         </Card>
       </div>
 
-      {showRegions && (
-        mioQ.isLoading ? <Card><LoadingBlock /></Card> : mioQ.error ? <Card><ErrorBlock onRetry={() => mioQ.refetch()} /></Card> : mio.total > 0 && (
-          <Card as="div" className="st-ov-mio">
-            <button type="button" className="st-ov-mio-btn" onClick={() => onOpenRegions?.({})}>
-              <span className="st-ov-mio-head">
-                <span className="st-h2">{t('overview.mioTitle')}</span>
-                <span className="st-card-sub st-ov-wide">{t('overview.mioSub')}</span>
-              </span>
-              <span className="st-ov-mio-kpis">
-                <span><span className="st-label">{t('overview.mioDone')}</span><span className="st-ov-mio-v"><span className="st-ov-wide">{fmt(mio.done)} </span><span className="st-ov-mio-pct">{mio.pct}%</span></span></span>
-                <span className="st-ov-wide"><span className="st-label">{t('overview.mioTotal')}</span><span className="st-ov-mio-v">{fmt(mio.total)}</span></span>
-                <span><span className="st-label">{t('overview.mioOverdue')}</span><span className="st-ov-mio-v is-late">{fmt(mio.overdue)}</span></span>
-              </span>
-              <span className="st-ov-mio-bar">
-                <StackBar size="sm" label={t('overview.mioBar', { done: mio.done, work: mio.work, overdue: mio.overdue, other: mio.other })}
-                  parts={[{ n: mio.done, tone: 'done' }, { n: mio.work, tone: 'work' }, { n: mio.overdue, tone: 'late' }, { n: mio.other, tone: 'closed' }]} />
-              </span>
-              <b className="st-ov-mio-go"><span className="st-ov-wide">{t('overview.mioOpen')}</span><span className="st-ov-narrow">{t('overview.mioOpenShort')}</span> <ArrowRight size={14} aria-hidden="true" /></b>
-            </button>
-          </Card>
-        )
-      )}
+      <div className="st-ov-row">
+        <Card>
+          <CardHead title={t('ranalytics.tilesTitle')} subtitle={t('ranalytics.tilesSub')} />
+          {state(ownersQ) ?? <OrgsTiles orgs={ownersQ.data ?? []} onDrillDown={onDrillDown} />}
+        </Card>
+        <TypeByCycle rows={summaryQ.data?.byCycleTypeCompletion ?? []} onDrillDown={onDrillDown} />
+      </div>
     </div>
+  );
+}
+
+/** Анализ и мониторинг по циклам: доля исполнения по типу рекомендации. */
+function TypeByCycle({ rows, onDrillDown }: { rows: { cycle: string; analiz_total: number; analiz_done: number; monitoring_total: number; monitoring_done: number }[]; onDrillDown: (f: RegistryDrillDown) => void }) {
+  const { t } = useI18n();
+  return (
+    <Card>
+      <CardHead title={t('ranalytics.typeTitle')} subtitle={t('ranalytics.typeSub')} />
+      {!rows.length ? <EmptyBlock /> : (
+        <>
+          <div className="st-ra-cols">
+            {rows.map(r => {
+              const bars = [
+                { type: 'Анализ', label: t('ranalytics.typeAnalysis'), tone: 'a', done: r.analiz_done, total: r.analiz_total },
+                { type: 'Мониторинг', label: t('ranalytics.typeMonitoring'), tone: 'm', done: r.monitoring_done, total: r.monitoring_total },
+              ];
+              return (
+                <div key={r.cycle} className="st-ra-col-group" role="group" aria-label={t('ranalytics.cycleN', { c: r.cycle })}>
+                  <div className="st-ra-col-pair">
+                    {bars.map(b => {
+                      const pct = pctOf(b.done, b.total);
+                      return (
+                        <button key={b.type} type="button" className="st-ra-col" disabled={!b.total}
+                          aria-label={t('ranalytics.typeBar', { cycle: r.cycle, type: b.label, pct, done: b.done, total: b.total })}
+                          onClick={() => onDrillDown({ cycle: r.cycle, type: b.type })}>
+                          <span className="st-ra-col-v">{pct}%</span>
+                          <span className="st-ra-col-track"><span className={`st-ra-col-fill st-ra-col-fill--${b.tone}`} style={{ height: `${pct}%` }} /></span>
+                          <span className="st-ra-col-n">{t('ranalytics.doneOf', { done: b.done, total: b.total })}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <span className="st-ra-col-x" aria-hidden="true">{t('ranalytics.cycleN', { c: r.cycle })}</span>
+                </div>
+              );
+            })}
+          </div>
+          <ul className="st-ov-legend st-ra-col-legend" aria-label={t('ranalytics.legend')}>
+            <li><span className="st-ov-mk st-ra-col-fill--a" aria-hidden="true" />{t('ranalytics.typeAnalysis')} <span className="st-muted">{t('ranalytics.typeLeft')}</span></li>
+            <li><span className="st-ov-mk st-ra-col-fill--m" aria-hidden="true" />{t('ranalytics.typeMonitoring')} <span className="st-muted">{t('ranalytics.typeRight')}</span></li>
+          </ul>
+          <p className="st-ov-note">{t('ranalytics.typeNote')}</p>
+        </>
+      )}
+    </Card>
   );
 }
