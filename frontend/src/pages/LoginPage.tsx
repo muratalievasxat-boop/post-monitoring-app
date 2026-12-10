@@ -43,17 +43,17 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
   return (
     <div style={{
       minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: 'hsl(var(--background))', padding: '16px',
+      background: 'var(--bg)', padding: '16px',
     }}>
       <div className="card" style={{ width: '100%', maxWidth: 360, padding: '32px 28px' }}>
         <div style={{ marginBottom: 24, textAlign: 'center' }}>
-          <div style={{ fontSize: 28, fontWeight: 800, color: 'hsl(var(--foreground))', marginBottom: 4 }}>Вход</div>
-          <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))' }}>Система мониторинга дебюрократизации</div>
+          <div style={{ fontSize: 28, fontWeight: 800, color: 'var(--text)', marginBottom: 4 }}>Вход</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)' }}>Система мониторинга дебюрократизации</div>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 5 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 5 }}>
               Email
             </label>
             <input
@@ -66,13 +66,13 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               autoComplete="username"
               style={{
                 width: '100%', padding: '8px 12px', borderRadius: 8,
-                border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-                color: 'hsl(var(--foreground))', fontSize: 14, boxSizing: 'border-box',
+                border: '1px solid var(--border)', background: 'var(--bg)',
+                color: 'var(--text)', fontSize: 14, boxSizing: 'border-box',
               }}
             />
           </div>
           <div>
-            <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 5 }}>
+            <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 5 }}>
               Пароль
             </label>
             <input
@@ -84,8 +84,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               autoComplete="current-password"
               style={{
                 width: '100%', padding: '8px 12px', borderRadius: 8,
-                border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-                color: 'hsl(var(--foreground))', fontSize: 14, boxSizing: 'border-box',
+                border: '1px solid var(--border)', background: 'var(--bg)',
+                color: 'var(--text)', fontSize: 14, boxSizing: 'border-box',
               }}
             />
           </div>

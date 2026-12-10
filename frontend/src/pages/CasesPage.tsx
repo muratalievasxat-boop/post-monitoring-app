@@ -136,8 +136,8 @@ function Field({ label, value }: { label: string; value?: string | null }) {
   if (!value) return null;
   return (
     <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
-      <div style={{ fontSize: 13, color: 'hsl(var(--foreground))', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{value}</div>
+      <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
+      <div style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{value}</div>
     </div>
   );
 }
@@ -145,15 +145,15 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 function inputStyle(multiline = false): React.CSSProperties {
   return {
     width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
-    border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-    color: 'hsl(var(--foreground))', boxSizing: 'border-box',
+    border: '1px solid var(--border)', background: 'var(--bg)',
+    color: 'var(--text)', boxSizing: 'border-box',
     ...(multiline ? { resize: 'vertical' as const, minHeight: 72 } : {}),
   };
 }
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>
+    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
       {children}
     </label>
   );
@@ -161,7 +161,7 @@ function Label({ children }: { children: React.ReactNode }) {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'hsl(var(--muted-foreground))', margin: '20px 0 10px', borderBottom: '1px solid hsl(var(--border))', paddingBottom: 6 }}>
+    <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'var(--muted)', margin: '20px 0 10px', borderBottom: '1px solid var(--border)', paddingBottom: 6 }}>
       {children}
     </div>
   );
@@ -231,20 +231,20 @@ function CreateCaseModal({ onClose, onCreated }: { onClose: () => void; onCreate
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '32px 16px' }}
       onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 640, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
+      <div style={{ background: 'var(--bg)', borderRadius: 14, width: '100%', maxWidth: 640, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
           <div style={{ fontWeight: 700, fontSize: 16 }}>Новый кейс</div>
-          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4 }}><X size={18} /></button>
+          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 4 }}><X size={18} /></button>
         </div>
 
         {cycleLoading ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : !activeCycle ? (
           <div style={{ textAlign: 'center', padding: '32px 16px' }}>
             <div style={{ fontSize: 36, marginBottom: 12 }}>🔒</div>
             <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Приём кейсов закрыт</div>
-            <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))' }}>Обратитесь к администратору для открытия нового цикла.</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)' }}>Обратитесь к администратору для открытия нового цикла.</div>
           </div>
         ) : (
           <form onSubmit={e => handleSubmit(e, 'pending')}>
@@ -352,7 +352,7 @@ function CreateCaseModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
               <button type="button" onClick={e => handleSubmit(e as unknown as FormEvent, 'draft')} disabled={saving}
-                style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--foreground))', fontSize: 13, cursor: 'pointer' }}>
+                style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>
                 Сохранить черновик
               </button>
               <button type="submit" disabled={saving}
@@ -430,38 +430,38 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '32px 16px' }}
       onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 680, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
+      <div style={{ background: 'var(--bg)', borderRadius: 14, width: '100%', maxWidth: 680, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
         onClick={e => e.stopPropagation()}>
 
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20 }}>
           <div style={{ flex: 1 }}>
             {isLoading ? (
-              <div style={{ height: 20, background: 'hsl(var(--border))', borderRadius: 6, width: '60%' }} />
+              <div style={{ height: 20, background: 'var(--border)', borderRadius: 6, width: '60%' }} />
             ) : (
               <>
                 <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>{c?.title}</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                   {c && <StatusBadge status={c.status} />}
-                  {c?.td_name && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{c.td_name}</span>}
-                  {c?.author_name && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>· {c.author_name}</span>}
-                  {c?.created_at && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>· {fmtDateShort(c.created_at)}</span>}
+                  {c?.td_name && <span style={{ fontSize: 12, color: 'var(--muted)' }}>{c.td_name}</span>}
+                  {c?.author_name && <span style={{ fontSize: 12, color: 'var(--muted)' }}>· {c.author_name}</span>}
+                  {c?.created_at && <span style={{ fontSize: 12, color: 'var(--muted)' }}>· {fmtDateShort(c.created_at)}</span>}
                 </div>
               </>
             )}
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4, flexShrink: 0 }}><X size={18} /></button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 4, flexShrink: 0 }}><X size={18} /></button>
         </div>
 
         {isLoading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : c ? (
           <>
             {/* Case fields */}
             {/* Meta strip */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
               {c.cycle_name && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--muted))', borderRadius: 6, color: 'hsl(var(--muted-foreground))' }}>
+                <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--surface-2)', borderRadius: 6, color: 'var(--muted)' }}>
                   🔄 {c.cycle_name}
                 </span>
               )}
@@ -476,7 +476,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                 </span>
               )}
               {c.sphere && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--muted))', borderRadius: 6, color: 'hsl(var(--muted-foreground))' }}>
+                <span style={{ fontSize: 11, padding: '3px 8px', background: 'var(--surface-2)', borderRadius: 6, color: 'var(--muted)' }}>
                   {c.sphere}
                 </span>
               )}
@@ -490,7 +490,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
                   {c.attachments.map(a => (
                     <div key={a.id} className="file-item">
                       <Paperclip size={12} />
-                      <span style={{ flex: 1 }}>{a.filename} <span style={{ color: 'hsl(var(--muted-foreground))' }}>({(a.size_bytes / 1024 / 1024).toFixed(1)} МБ)</span></span>
+                      <span style={{ flex: 1 }}>{a.filename} <span style={{ color: 'var(--muted)' }}>({(a.size_bytes / 1024 / 1024).toFixed(1)} МБ)</span></span>
                       <a href={`/api/cases/attachments/${a.id}/download`}
                         onClick={e => {
                           e.preventDefault();
@@ -517,7 +517,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
             {c.measurable_effect && (
               <>
                 <SectionTitle>Измеримый эффект</SectionTitle>
-                <div style={{ background: 'hsl(var(--muted))', borderRadius: 10, padding: '12px 14px', marginBottom: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                   <Field label="Тип эффекта" value={c.measurable_effect.type} />
                   <Field label="Значение" value={c.measurable_effect.value ? `${c.measurable_effect.value} ${c.measurable_effect.unit}` : null} />
                   <div style={{ gridColumn: '1/-1' }}>
@@ -540,7 +540,7 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
             {isAnalyst && (
               <>
                 <SectionTitle>Смена статуса</SectionTitle>
-                <div style={{ background: 'hsl(var(--muted))', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
+                <div style={{ background: 'var(--surface-2)', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
                     <div>
                       <Label>Новый статус</Label>
@@ -583,16 +583,16 @@ function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
             </SectionTitle>
 
             {c.comments.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 12 }}>Комментариев пока нет</div>
+              <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12 }}>Комментариев пока нет</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
                 {c.comments.map(cm => (
-                  <div key={cm.id} style={{ background: 'hsl(var(--muted))', borderRadius: 8, padding: '10px 12px' }}>
+                  <div key={cm.id} style={{ background: 'var(--surface-2)', borderRadius: 8, padding: '10px 12px' }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--foreground))' }}>{cm.author_name ?? 'Пользователь'}</span>
-                      <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>{fmtDate(cm.created_at)}</span>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{cm.author_name ?? 'Пользователь'}</span>
+                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>{fmtDate(cm.created_at)}</span>
                     </div>
-                    <div style={{ fontSize: 13, color: 'hsl(var(--foreground))', whiteSpace: 'pre-wrap' }}>{cm.text}</div>
+                    <div style={{ fontSize: 13, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>{cm.text}</div>
                   </div>
                 ))}
               </div>
@@ -651,9 +651,9 @@ export default function CasesPage({ user }: { user: AuthUser }) {
     <div className="content" style={{ gap: 16 }}>
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <Briefcase size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
+          <Briefcase size={16} style={{ color: 'var(--muted)' }} />
           <span style={{ fontWeight: 700, fontSize: 15 }}>Кейсы ТД</span>
-          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>
             {isTd ? 'Мои кейсы' : `Всего: ${cases.length}`}
           </span>
           {isTd && (
@@ -666,13 +666,13 @@ export default function CasesPage({ user }: { user: AuthUser }) {
         </div>
 
         {isLoading ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : cases.length === 0 ? (
           <div style={{ padding: '56px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 12 }}>Кейсов пока нет</div>
+            <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 12 }}>Кейсов пока нет</div>
             {isTd && (
               <button onClick={() => setCreateOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: '1px dashed hsl(var(--border))', background: 'none', color: 'hsl(var(--muted-foreground))', fontSize: 13, cursor: 'pointer' }}>
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: '1px dashed var(--border)', background: 'none', color: 'var(--muted)', fontSize: 13, cursor: 'pointer' }}>
                 <Plus size={14} /> Создать первый кейс
               </button>
             )}
@@ -681,9 +681,9 @@ export default function CasesPage({ user }: { user: AuthUser }) {
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                <tr style={{ borderBottom: '1px solid var(--border)' }}>
                   {['#', 'Название', 'Сфера', 'ТД', 'Автор', 'Статус', 'Дата', ''].map((h, i) => (
-                    <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600, fontSize: 11, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
+                    <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600, fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -691,17 +691,17 @@ export default function CasesPage({ user }: { user: AuthUser }) {
                 {cases.map(c => (
                   <tr key={c.id}
                     onClick={() => setDetailId(c.id)}
-                    style={{ borderBottom: '1px solid hsl(var(--border))', cursor: 'pointer', transition: 'background 0.1s' }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
+                    style={{ borderBottom: '1px solid var(--border)', cursor: 'pointer', transition: 'background 0.1s' }}
+                    onMouseEnter={e => (e.currentTarget.style.background = 'var(--surface-2)')}
                     onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.id}</td>
-                    <td style={{ padding: '9px 10px', fontWeight: 500, color: 'hsl(var(--foreground))' }}>{c.title}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.sphere ?? '—'}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.td_name ?? '—'}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.author_name ?? '—'}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{c.id}</td>
+                    <td style={{ padding: '9px 10px', fontWeight: 500, color: 'var(--text)' }}>{c.title}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{c.sphere ?? '—'}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{c.td_name ?? '—'}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{c.author_name ?? '—'}</td>
                     <td style={{ padding: '9px 10px' }}><StatusBadge status={c.status} /></td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{fmtDateShort(c.created_at)}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}><ChevronRight size={14} /></td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)', whiteSpace: 'nowrap' }}>{fmtDateShort(c.created_at)}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}><ChevronRight size={14} /></td>
                   </tr>
                 ))}
               </tbody>

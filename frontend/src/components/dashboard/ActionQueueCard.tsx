@@ -52,7 +52,7 @@ export default function ActionQueueCard({
     <div className="card aq-card">
       <div className="skeleton" style={{ height: 16, width: 160, margin: "14px 16px 10px" }} />
       {[0, 1, 2, 3, 4].map(i => (
-        <div key={i} style={{ display: "flex", gap: 12, padding: "10px 16px", borderTop: "1px solid hsl(var(--border-hair))" }}>
+        <div key={i} style={{ display: "flex", gap: 12, padding: "10px 16px", borderTop: "1px solid var(--border-hair)" }}>
           <div className="skeleton" style={{ width: 42, height: 40, borderRadius: 6, flexShrink: 0 }} />
           <div style={{ flex: 1 }}>
             <div className="skeleton" style={{ height: 12, marginBottom: 6 }} />
@@ -74,15 +74,15 @@ export default function ActionQueueCard({
       {/* Header */}
       <div className="aq-header">
         <div className="card-title-row" style={{ marginBottom: 0 }}>
-          <div className="card-title" style={{ color: "hsl(var(--status-overdue))" }}>
+          <div className="card-title" style={{ color: "var(--status-overdue)" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               <AlertCircle size={14} />Очередь действий
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "hsl(var(--fg-meta))" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--fg-meta)" }}>
             просроченные активные
             {partialFilter && (
-              <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "hsl(var(--bg-elevated))", color: "hsl(var(--fg-meta))", borderRadius: 4, border: "1px solid hsl(var(--border-hair))", whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "var(--bg-elevated)", color: "var(--fg-meta)", borderRadius: 4, border: "1px solid var(--border-hair)", whiteSpace: "nowrap" }}>
                 фильтр не применён
               </span>
             )}
@@ -108,12 +108,12 @@ export default function ActionQueueCard({
 
       {/* Empty state */}
       {isEmpty ? (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "28px 16px", color: "hsl(var(--status-done))" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "28px 16px", color: "var(--status-done)" }}>
           <CheckCircle2 size={32} strokeWidth={1.5} />
           <div style={{ fontWeight: 600, fontSize: 14 }}>
             Нет просроченных рекомендаций
           </div>
-          <div style={{ fontSize: 12, color: "hsl(var(--fg-meta))", textAlign: "center" }}>
+          <div style={{ fontSize: 12, color: "var(--fg-meta)", textAlign: "center" }}>
             Все активные рекомендации выполняются в срок
           </div>
         </div>

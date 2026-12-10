@@ -170,8 +170,8 @@ export default function KazakhstanMap({ stats, onClickRegion }: Props) {
             position: 'absolute',
             left,
             top,
-            background: 'hsl(var(--background))',
-            border: '1px solid hsl(var(--border))',
+            background: 'var(--bg)',
+            border: '1px solid var(--border)',
             borderRadius: 8,
             padding: '8px 12px',
             fontSize: 12,
@@ -180,21 +180,21 @@ export default function KazakhstanMap({ stats, onClickRegion }: Props) {
             zIndex: 20,
             width: TW,
           }}>
-            <div style={{ fontWeight: 700, color: 'hsl(var(--foreground))', marginBottom: 4, whiteSpace: 'normal', lineHeight: 1.3 }}>
+            <div style={{ fontWeight: 700, color: 'var(--text)', marginBottom: 4, whiteSpace: 'normal', lineHeight: 1.3 }}>
               {tooltip.tdName}
             </div>
             {stat ? (
               <>
-                <div style={{ color: 'hsl(var(--muted-foreground))' }}>
-                  Подано: <strong style={{ color: 'hsl(var(--foreground))' }}>{stat.total}</strong>
+                <div style={{ color: 'var(--muted)' }}>
+                  Подано: <strong style={{ color: 'var(--text)' }}>{stat.total}</strong>
                   {' · '}Принято: <strong style={{ color: '#16a34a' }}>{stat.accepted}</strong>
                 </div>
-                <div style={{ marginTop: 3, color: 'hsl(var(--muted-foreground))' }}>
+                <div style={{ marginTop: 3, color: 'var(--muted)' }}>
                   Баллы: <strong style={{ color: scoreColor(stat.score) }}>{stat.score.toFixed(2)}</strong>
                 </div>
               </>
             ) : (
-              <div style={{ color: 'hsl(var(--muted-foreground))' }}>Нет данных</div>
+              <div style={{ color: 'var(--muted)' }}>Нет данных</div>
             )}
           </div>
         );
@@ -209,7 +209,7 @@ export default function KazakhstanMap({ stats, onClickRegion }: Props) {
         ].map(({ color, label }) => (
           <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11 }}>
             <div style={{ width: 12, height: 12, borderRadius: 3, background: color }} />
-            <span style={{ color: 'hsl(var(--muted-foreground))' }}>{label}</span>
+            <span style={{ color: 'var(--muted)' }}>{label}</span>
           </div>
         ))}
       </div>

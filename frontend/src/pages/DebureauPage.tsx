@@ -37,7 +37,7 @@ function Kpi({ label, value, foot, tone, icon: Icon, onOpen, openLabel }: {
 
 function Bar({ pct }: { pct: number }) {
   return (
-    <div style={{ height: 6, flex: 1, minWidth: 40, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
+    <div style={{ height: 6, flex: 1, minWidth: 40, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
       <div style={{ height: '100%', width: `${pct}%`, background: pctColor(pct), borderRadius: 4 }} />
     </div>
   );
@@ -64,13 +64,13 @@ const SORT_FN: Record<SortKey, (a: RegionSummary, b: RegionSummary) => number> =
 
 function Segmented<T extends string>({ value, onChange, options, small }: { value: T; onChange: (v: T) => void; options: [T, string][]; small?: boolean }) {
   return (
-    <div role="tablist" style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'hsl(var(--bg-elevated))', gap: 2, maxWidth: '100%' }}>
+    <div role="tablist" style={{ display: 'inline-flex', padding: 3, borderRadius: 10, background: 'var(--bg-elevated)', gap: 2, maxWidth: '100%' }}>
       {options.map(([k, label]) => (
         <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}
           style={{ border: 'none', cursor: 'pointer', borderRadius: 8, padding: small ? '6px 10px' : '8px 14px', minHeight: small ? 32 : 40,
             fontSize: small ? 12 : 13, fontWeight: value === k ? 600 : 500, whiteSpace: 'nowrap',
-            background: value === k ? 'hsl(var(--bg-card))' : 'transparent', boxShadow: value === k ? '0 1px 3px rgba(0,0,0,.12)' : 'none',
-            color: value === k ? 'hsl(var(--fg-headline))' : 'hsl(var(--fg-meta))' }}>
+            background: value === k ? 'var(--bg-card)' : 'transparent', boxShadow: value === k ? '0 1px 3px rgba(0,0,0,.12)' : 'none',
+            color: value === k ? 'var(--fg-headline)' : 'var(--fg-meta)' }}>
           {label}
         </button>
       ))}
@@ -109,7 +109,7 @@ function Rating({ rows, selected, onOpen, sort, onSort, maxHeight }: {
         </select>
       </label>
       {withData.length === 0 && (
-        <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', padding: '8px 0 12px' }}>Рекомендаций МИО пока нет.</div>
+        <div style={{ fontSize: 13, color: 'var(--fg-meta)', padding: '8px 0 12px' }}>Рекомендаций МИО пока нет.</div>
       )}
       <div ref={listRef} className="region-rating-list" style={{ position: 'relative', ...(maxHeight ? { maxHeight, overflowY: 'auto' } : {}) }}>
         {withData.map((r, i) => (
@@ -136,7 +136,7 @@ function Rating({ rows, selected, onOpen, sort, onSort, maxHeight }: {
             onClick={() => onOpen(selected === r.region ? '' : r.region)}>
             <span className="region-row-rank">·</span>
             <span className="region-row-name">{r.region}</span>
-            <span className="region-row-stats" style={{ textAlign: 'right', color: 'hsl(var(--fg-meta))' }}>нет рекомендаций</span>
+            <span className="region-row-stats" style={{ textAlign: 'right', color: 'var(--fg-meta)' }}>нет рекомендаций</span>
           </button>
         ))}
       </div>
@@ -165,7 +165,7 @@ function TileGrid({ rows, selected, onOpen }: { rows: RegionSummary[]; selected:
           const sel = selected === region;
           return (
             <button key={region} type="button" onClick={() => onOpen(sel ? '' : region)} title={region}
-              style={{ aspectRatio: '1 / 1', minHeight: 44, border: sel ? '2px solid hsl(var(--fg-headline))' : '2px solid transparent', borderRadius: 10, cursor: 'pointer',
+              style={{ aspectRatio: '1 / 1', minHeight: 44, border: sel ? '2px solid var(--fg-headline)' : '2px solid transparent', borderRadius: 10, cursor: 'pointer',
                 background: has ? pctColor(r!.pct) : '#cbd5e1', color: has ? '#fff' : '#475569', padding: 4,
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center', lineHeight: 1.15 }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{abbr}</span>
@@ -177,7 +177,7 @@ function TileGrid({ rows, selected, onOpen }: { rows: RegionSummary[]; selected:
           );
         })}
       </div>
-      <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', marginTop: 8 }}>Плитки одного размера, расположение приблизительно повторяет карту.</div>
+      <div style={{ fontSize: 11, color: 'var(--fg-meta)', marginTop: 8 }}>Плитки одного размера, расположение приблизительно повторяет карту.</div>
     </div>
   );
 }
@@ -194,12 +194,12 @@ function CityButtons({ rows, selected, onOpen }: { rows: RegionSummary[]; select
         return (
           <button key={c} type="button" onClick={() => onOpen(sel ? '' : c)}
             style={{ minHeight: 48, minWidth: 0, borderRadius: 10, cursor: 'pointer', padding: '4px 6px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1,
-              border: sel ? '2px solid hsl(var(--fg-headline))' : '1px solid hsl(var(--border))', boxShadow: `inset 5px 0 0 ${has ? pctColor(r!.pct) : '#cbd5e1'}`, background: 'hsl(var(--bg-card))', fontSize: 12.5 }}>
-            <span style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500 }}>{shortRegion(c).replace('г. ', '')}</span>
+              border: sel ? '2px solid var(--fg-headline)' : '1px solid var(--border)', boxShadow: `inset 5px 0 0 ${has ? pctColor(r!.pct) : '#cbd5e1'}`, background: 'var(--bg-card)', fontSize: 12.5 }}>
+            <span style={{ color: 'var(--fg-headline)', fontWeight: 500 }}>{shortRegion(c).replace('г. ', '')}</span>
             {has ? <>
               <b style={{ color: pctColor(r!.pct), fontSize: 13 }}>{r!.pct}%</b>
-              <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap' }}>{r!.done} из {r!.total}</span>
-            </> : <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>нет рекомендаций</span>}
+              <span style={{ fontSize: 11, color: 'var(--fg-meta)', whiteSpace: 'nowrap' }}>{r!.done} из {r!.total}</span>
+            </> : <span style={{ fontSize: 11, color: 'var(--fg-meta)' }}>нет рекомендаций</span>}
           </button>
         );
       })}
@@ -213,17 +213,17 @@ function RegionSheet({ rows, region, onClose, onGo, onOpenOverdue }: { rows: Reg
   const r = rows.find(x => x.region === region);
   if (!r) return null;
   return (
-    <div role="dialog" aria-label={region} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 900, background: 'hsl(var(--bg-card))',
+    <div role="dialog" aria-label={region} style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 900, background: 'var(--bg-card)',
       borderRadius: '16px 16px 0 0', boxShadow: '0 -6px 24px rgba(0,0,0,.18)', maxHeight: open ? '80vh' : 90 + 'px', height: open ? '80vh' : 'auto',
       display: 'flex', flexDirection: 'column', paddingBottom: 'env(safe-area-inset-bottom, 0px)', transition: 'max-height .2s' }}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-label={open ? 'Свернуть' : 'Развернуть'}
         style={{ border: 'none', background: 'none', padding: '8px 0 0', cursor: 'pointer', display: 'flex', justifyContent: 'center' }}>
-        <span style={{ width: 40, height: 4, borderRadius: 2, background: 'hsl(var(--border))' }} />
+        <span style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border)' }} />
       </button>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 12px 10px 16px', minHeight: 60 }}>
         <div style={{ flex: 1, minWidth: 0 }} onClick={() => setOpen(o => !o)}>
-          <div style={{ fontWeight: 700, fontSize: 15, color: 'hsl(var(--fg-headline))' }}>{region}</div>
-          <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-body))', marginTop: 2 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--fg-headline)' }}>{region}</div>
+          <div style={{ fontSize: 12.5, color: 'var(--fg-body)', marginTop: 2 }}>
             {r.total ? <>Исполнено <b style={{ color: pctColor(r.pct) }}>{r.done} из {r.total} · {r.pct}%</b>, просрочено {r.overdue}</> : 'Нет рекомендаций'}
           </div>
         </div>
@@ -283,36 +283,36 @@ function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { row
   const p = (n: number) => (total ? Math.round(n / total * 100) : 0);
   if (!total) return null;
   return (
-    <div style={{ marginTop: flat ? 0 : 14, paddingTop: flat ? 0 : 14, borderTop: flat ? 'none' : '1px solid hsl(var(--border-hair))', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ marginTop: flat ? 0 : 14, paddingTop: flat ? 0 : 14, borderTop: flat ? 'none' : '1px solid var(--border-hair)', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-        {!flat && <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--fg-headline))' }}>{region || 'Все регионы'}</div>}
-        {!flat && <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>{total} рекомендаций</div>}
+        {!flat && <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--fg-headline)' }}>{region || 'Все регионы'}</div>}
+        {!flat && <div style={{ fontSize: 12.5, color: 'var(--fg-meta)' }}>{total} рекомендаций</div>}
         {!flat && <span style={{ flex: 1 }} />}
         {region && <button className="btn-secondary" style={{ padding: flat ? '10px 14px' : '4px 10px', fontSize: flat ? 13 : 12, width: flat ? '100%' : undefined }} onClick={onGo}>{flat ? 'Показать рекомендации региона' : 'К рекомендациям региона'}</button>}
         {region && !flat && <button className="btn-secondary" style={{ padding: '4px 10px', fontSize: 12 }} onClick={onReset}>Все регионы</button>}
       </div>
-      <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+      <div style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', background: 'var(--border)' }}>
         {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
       </div>
       <div className="deb-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
         {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
-          <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'hsl(var(--bg-elevated))' }}>
-            <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', display: 'flex', alignItems: 'center', gap: 5 }}>
+          <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg-elevated)' }}>
+            <div style={{ fontSize: 11, color: 'var(--fg-meta)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: x.color, border: x.color === '#e2e8f0' ? '1px solid #cbd5e1' : 'none' }} />{x.label}
             </div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'hsl(var(--fg-headline))' }}>{x.n} <span style={{ fontSize: 12, fontWeight: 500, color: 'hsl(var(--fg-meta))' }}>{p(x.n)}%</span></div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg-headline)' }}>{x.n} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--fg-meta)' }}>{p(x.n)}%</span></div>
           </div>
         ))}
       </div>
       {data && data.items.length > 0 && (
         <div>
-          <div style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--fg-meta))', marginBottom: 4 }}>
+          <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-meta)', marginBottom: 4 }}>
             Просроченные, самые давние{data.total > data.items.length ? ` (${data.items.length} из ${data.total})` : ''}
           </div>
           {data.items.map(i => (
-            <div key={i.id} className="deb-od-row" style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid hsl(var(--border-hair))', fontSize: 12.5, alignItems: 'baseline' }}>
-              <span className="deb-od-meta" style={{ color: 'hsl(var(--fg-meta))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
-              <span className="deb-od-text" style={{ color: 'hsl(var(--fg-body))', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
+            <div key={i.id} className="deb-od-row" style={{ display: 'grid', gridTemplateColumns: region ? '44px minmax(0,1fr) 150px' : '130px minmax(0,1fr) 150px', gap: 10, padding: '5px 0', borderTop: '1px solid var(--border-hair)', fontSize: 12.5, alignItems: 'baseline' }}>
+              <span className="deb-od-meta" style={{ color: 'var(--fg-meta)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{region ? `№ ${i.mio_no ?? '—'}` : `${shortRegion(i.region ?? '')}, № ${i.mio_no ?? '—'}`}</span>
+              <span className="deb-od-text" style={{ color: 'var(--fg-body)', overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{i.proposal_text}</span>
               <span className="deb-od-due" style={{ color: '#dc2626', fontSize: 12, textAlign: 'right' }}>{i.due_raw}</span>
             </div>
           ))}
@@ -336,11 +336,11 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
   if (!data.length) return null;
   const cols = 'minmax(130px,1.1fr) minmax(160px,2fr) 52px 92px 72px 82px 92px 74px';
   const num = (n: number, t: number, color?: string, label?: string) => (
-    <span className="deb-sb-num" data-label={label} style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'hsl(var(--fg-body))') : 'hsl(var(--fg-meta))' }}>
-      {n ? <>{n} <span style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{Math.round(n / t * 100)}%</span></> : '—'}
+    <span className="deb-sb-num" data-label={label} style={{ textAlign: 'right', whiteSpace: 'nowrap', color: n ? (color ?? 'var(--fg-body)') : 'var(--fg-meta)' }}>
+      {n ? <>{n} <span style={{ fontSize: 11, color: 'var(--fg-meta)' }}>{Math.round(n / t * 100)}%</span></> : '—'}
     </span>
   );
-  const head = { fontSize: 11, fontWeight: 600, color: 'hsl(var(--fg-meta))', textAlign: 'right' as const };
+  const head = { fontSize: 11, fontWeight: 600, color: 'var(--fg-meta)', textAlign: 'right' as const };
   return (
     <div className="deb-sb" style={{ overflowX: 'auto' }}>
       <div className="deb-sb-inner" style={{ minWidth: 820 }}>
@@ -356,10 +356,10 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
           <button key={r.region} type="button" className="deb-sb-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
             title={`${r.region}: показать рекомендации`}
             style={{ display: 'grid', gridTemplateColumns: cols, gap: 10, alignItems: 'center', width: '100%', padding: '6px', fontSize: 12.5,
-              border: 'none', borderTop: '1px solid hsl(var(--border-hair))', cursor: 'pointer', textAlign: 'left',
-              background: selected === r.region ? 'hsl(var(--bg-elevated))' : 'none', color: 'hsl(var(--fg-body))' }}>
-            <span className="deb-sb-name" style={{ color: 'hsl(var(--fg-headline))', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
-            <span className="deb-sb-bar" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'hsl(var(--border))' }}>
+              border: 'none', borderTop: '1px solid var(--border-hair)', cursor: 'pointer', textAlign: 'left',
+              background: selected === r.region ? 'var(--bg-elevated)' : 'none', color: 'var(--fg-body)' }}>
+            <span className="deb-sb-name" style={{ color: 'var(--fg-headline)', fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortRegion(r.region)}</span>
+            <span className="deb-sb-bar" style={{ display: 'flex', height: 10, borderRadius: 5, overflow: 'hidden', background: 'var(--border)' }}>
               {SEG.map(s => { const v = r[s.key]; return v ? <span key={s.key} style={{ width: `${v / r.total * 100}%`, background: s.color }} /> : null; })}
             </span>
             <span className="deb-sb-total" style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
@@ -427,23 +427,23 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
           <button className="modal-close" onClick={onClose}><X size={16} /></button>
         </div>
         <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {done && <div style={{ background: 'hsl(var(--status-done-soft))', color: 'hsl(var(--status-done))', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{done}</div>}
+          {done && <div style={{ background: 'var(--status-done-soft)', color: 'var(--status-done)', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{done}</div>}
           {(apply.error || undo.error) && <div style={{ background: '#fee2e2', color: '#991b1b', borderRadius: 8, padding: '8px 12px', fontSize: 13 }}>{String((apply.error || undo.error) as Error)}</div>}
 
           <div>
             <div className="detail-block-title" style={{ marginBottom: 6 }}>1. Записи реестра, где ответственный похож на МИО</div>
-            {isLoading ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Поиск…</div>
-              : candidates.length === 0 ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>В реестре таких записей нет.</div>
+            {isLoading ? <div style={{ fontSize: 13, color: 'var(--fg-meta)' }}>Поиск…</div>
+              : candidates.length === 0 ? <div style={{ fontSize: 13, color: 'var(--fg-meta)' }}>В реестре таких записей нет.</div>
               : (
                 <table className="data-table" style={{ minWidth: 0 }}>
                   <thead><tr><th>Ответственный в реестре</th><th style={{ width: 70 }}>Записей</th><th style={{ width: 90 }}>Циклы</th><th style={{ width: 230 }}>Регион</th><th style={{ width: 90 }} /></tr></thead>
                   <tbody>
                     {candidates.map(c => (
-                      <tr key={c.responsible_org} style={{ background: org === c.responsible_org ? 'hsl(var(--bg-elevated))' : undefined }}>
+                      <tr key={c.responsible_org} style={{ background: org === c.responsible_org ? 'var(--bg-elevated)' : undefined }}>
                         <td>{c.responsible_org}</td>
                         <td>{c.count}</td>
                         <td style={{ fontSize: 12 }}>{c.cycles.filter(Boolean).join(', ')}</td>
-                        <td style={{ fontSize: 12, color: c.region ? undefined : 'hsl(var(--fg-meta))' }}>{c.region ?? 'не определен'}</td>
+                        <td style={{ fontSize: 12, color: c.region ? undefined : 'var(--fg-meta)' }}>{c.region ?? 'не определен'}</td>
                         <td><button className="btn-secondary" onClick={() => pick(c)}>Выбрать</button></td>
                       </tr>
                     ))}
@@ -467,8 +467,8 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
                   {apply.isPending ? 'Перенос…' : 'Перенести'}
                 </button>
               </div>
-              {previewLoading ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Подготовка списка…</div> : preview && (
-                <div style={{ maxHeight: 260, flexShrink: 0, overflowY: 'auto', border: '1px solid hsl(var(--border-hair))', borderRadius: 8 }}>
+              {previewLoading ? <div style={{ fontSize: 13, color: 'var(--fg-meta)' }}>Подготовка списка…</div> : preview && (
+                <div style={{ maxHeight: 260, flexShrink: 0, overflowY: 'auto', border: '1px solid var(--border-hair)', borderRadius: 8 }}>
                   <table className="data-table" style={{ minWidth: 0 }}>
                     <thead><tr><th style={{ width: 56 }}>№</th><th style={{ width: 50 }}>Цикл</th><th style={{ width: 120 }}>Сфера</th><th>Рекомендация</th><th style={{ width: 110 }}>Статус</th></tr></thead>
                     <tbody>
@@ -494,7 +494,7 @@ function TransferModal({ regions, onClose }: { regions: string[]; onClose: () =>
                       <td style={{ fontSize: 12.5 }}>{t.responsible_org} → {t.region}</td>
                       <td>{t.count}</td>
                       <td style={{ fontSize: 12 }}>{t.created_by ?? '—'}</td>
-                      <td>{t.undone_at ? <span style={{ fontSize: 12, color: 'hsl(var(--fg-meta))' }}>отменен</span>
+                      <td>{t.undone_at ? <span style={{ fontSize: 12, color: 'var(--fg-meta)' }}>отменен</span>
                         : <button className="btn-secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }} disabled={undo.isPending} onClick={() => undo.mutate(t.id)}><Undo2 size={13} />Отменить</button>}</td>
                     </tr>
                   ))}
@@ -552,14 +552,14 @@ function DedupeModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="modal-body" style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {done && <div style={{ padding: '8px 12px', borderRadius: 8, background: '#dcfce7', color: '#166534', fontSize: 13 }}>{done}</div>}
-          {isFetching && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Поиск дублей…</div>}
+          {isFetching && <div style={{ fontSize: 13, color: 'var(--fg-meta)' }}>Поиск дублей…</div>}
           {preview && !isFetching && (preview.pairs === 0
-            ? <div style={{ fontSize: 13, color: 'hsl(var(--fg-body))' }}>Дублей не найдено.</div>
+            ? <div style={{ fontSize: 13, color: 'var(--fg-body)' }}>Дублей не найдено.</div>
             : <>
-              <div style={{ fontSize: 13, color: 'hsl(var(--fg-body))' }}>
+              <div style={{ fontSize: 13, color: 'var(--fg-body)' }}>
                 Найдено пар: <b>{preview.pairs}</b> ({preview.by_region.map(r => `${r.region}: ${r.count}`).join('; ')}).
               </div>
-              <div style={{ maxHeight: 420, flexShrink: 0, overflowY: 'auto', border: '1px solid hsl(var(--border-hair))', borderRadius: 8 }}>
+              <div style={{ maxHeight: 420, flexShrink: 0, overflowY: 'auto', border: '1px solid var(--border-hair)', borderRadius: 8 }}>
                 <table className="data-table" style={{ minWidth: 0 }}>
                   <thead><tr><th style={{ width: 50 }}>Схожесть</th><th>Остается (из реестра)</th><th>Уходит в архив (из файла)</th></tr></thead>
                   <tbody>
@@ -592,7 +592,7 @@ function DedupeModal({ onClose }: { onClose: () => void }) {
                       <td style={{ fontSize: 12.5 }}>{m.region ?? 'все регионы'}</td>
                       <td>{m.count}</td>
                       <td style={{ fontSize: 12 }}>{m.created_by ?? '—'}</td>
-                      <td>{m.undone_at ? <span style={{ fontSize: 12, color: 'hsl(var(--fg-meta))' }}>отменено</span>
+                      <td>{m.undone_at ? <span style={{ fontSize: 12, color: 'var(--fg-meta)' }}>отменено</span>
                         : <button className="btn-secondary" style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }} disabled={undo.isPending} onClick={() => undo.mutate(m.id)}><Undo2 size={13} />Отменить</button>}</td>
                     </tr>
                   ))}
@@ -682,10 +682,10 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
             </button>
           </div>
 
-          {busy && <div style={{ fontSize: 13, color: 'hsl(var(--fg-meta))' }}>Обработка файла…</div>}
+          {busy && <div style={{ fontSize: 13, color: 'var(--fg-meta)' }}>Обработка файла…</div>}
           {err && <div style={box('#fee2e2', '#991b1b')}>{err}</div>}
           {result && (
-            <div style={box('hsl(var(--status-done-soft))', 'hsl(var(--status-done))')}>
+            <div style={box('var(--status-done-soft)', 'var(--status-done)')}>
               Загружено: добавлено {result.to_insert}, обновлено {result.to_update}, без изменений {result.unchanged}. Резервная копия сохранена.
             </div>
           )}
@@ -708,13 +708,13 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
                 {[['В файле', preview.in_file], ['Сейчас в регионе', preview.in_region], ['Будет добавлено', preview.to_insert], ['Будет обновлено', preview.to_update],
                   ['Без изменений', preview.unchanged], ['Смена статуса', preview.status_changes], ['Есть в базе, нет в файле', preview.not_in_file]].map(([k, v]) => (
                   <div key={k as string} className="card" style={{ padding: '10px 12px' }}>
-                    <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))' }}>{k}</div>
+                    <div style={{ fontSize: 11, color: 'var(--fg-meta)' }}>{k}</div>
                     <div style={{ fontSize: 20, fontWeight: 700 }}>{v as number}</div>
                   </div>
                 ))}
               </div>
               {preview.regions.length > 1 && (
-                <div style={{ maxHeight: 260, flexShrink: 0, overflowY: 'auto', border: '1px solid hsl(var(--border-hair))', borderRadius: 8 }}>
+                <div style={{ maxHeight: 260, flexShrink: 0, overflowY: 'auto', border: '1px solid var(--border-hair)', borderRadius: 8 }}>
                   <table className="data-table" style={{ minWidth: 0 }}>
                     <thead><tr><th>Регион</th><th>В файле</th><th>Сейчас</th><th>Добавится</th><th>Обновится</th><th>Без изменений</th><th>Смена статуса</th></tr></thead>
                     <tbody>{preview.regions.map(r => (
@@ -723,7 +723,7 @@ function ImportModal({ regions, initialRegion, onClose }: { regions: string[]; i
                   </table>
                 </div>
               )}
-              {missingCols.length > 0 && <div style={{ fontSize: 12.5, color: 'hsl(var(--fg-meta))' }}>Не найдены колонки: {missingCols.join(', ')}. Они останутся пустыми.</div>}
+              {missingCols.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--fg-meta)' }}>Не найдены колонки: {missingCols.join(', ')}. Они останутся пустыми.</div>}
               {preview.warnings_total > 0 && (
                 <details style={{ fontSize: 12.5 }}>
                   <summary>Пропущено строк: {preview.warnings_total}</summary>
@@ -815,14 +815,14 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
     catch (e) { setExportError((e as Error).message); }
   }
 
-  if (isLoading) return <div className="content"><div className="card" style={{ padding: 40, textAlign: 'center', color: 'hsl(var(--fg-meta))' }}>Загрузка…</div></div>;
+  if (isLoading) return <div className="content"><div className="card" style={{ padding: 40, textAlign: 'center', color: 'var(--fg-meta)' }}>Загрузка…</div></div>;
   if (error || !summary) return <div className="content"><div className="card" style={{ padding: 20, color: '#dc2626' }}>Не удалось загрузить раздел</div></div>;
 
   return (
     <div className="content debureau-page" style={{ gap: 16 }}>
 
       <div className="deb-toolbar" style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div className="deb-toolbar-desc" style={{ fontSize: 13, color: 'hsl(var(--fg-meta))', flex: '1 1 260px', minWidth: 0 }}>
+        <div className="deb-toolbar-desc" style={{ fontSize: 13, color: 'var(--fg-meta)', flex: '1 1 260px', minWidth: 0 }}>
           Рекомендации по дебюрократизации местных исполнительных органов: {withData.length} из 20 регионов
         </div>
         {exportError && <span style={{ fontSize: 12, color: '#dc2626' }}>{exportError}</span>}

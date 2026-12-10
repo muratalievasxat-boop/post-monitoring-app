@@ -55,10 +55,10 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
   });
 
   const deltaColor = !delta
-    ? "hsl(var(--muted-foreground))"
+    ? "var(--muted)"
     : delta >= 0
-    ? "hsl(var(--status-done))"
-    : "hsl(var(--status-overdue))";
+    ? "var(--status-done)"
+    : "var(--status-overdue)";
 
   return (
     <div className="card" style={{ padding: "14px 20px" }}>
@@ -71,7 +71,7 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
         <span
           className="data-num"
-          style={{ fontSize: 28, fontWeight: 600, lineHeight: 1, color: "hsl(var(--foreground))" }}
+          style={{ fontSize: 28, fontWeight: 600, lineHeight: 1, color: "var(--text)" }}
         >
           {currentPct}%
         </span>
@@ -89,7 +89,7 @@ export default function TrendCard({ weeks = 12, title = "% исполнения"
           alignItems: "center",
           justifyContent: "center",
           height: 80,
-          color: "hsl(var(--muted-foreground))",
+          color: "var(--muted)",
           fontSize: 13,
         }}>
           история ещё не накопилась

@@ -257,8 +257,8 @@ export default function ExportPage() {
         }
 
         .export-card {
-          background: hsl(var(--card));
-          border: 1px solid hsl(var(--border));
+          background: var(--surface);
+          border: 1px solid var(--border);
           border-radius: 14px;
           padding: 20px 22px;
           display: flex;
@@ -274,7 +274,7 @@ export default function ExportPage() {
         }
 
         .export-card-icon {
-          color: hsl(var(--primary));
+          color: var(--primary);
           flex-shrink: 0;
         }
 
@@ -282,13 +282,13 @@ export default function ExportPage() {
           margin: 0;
           font-size: 15px;
           font-weight: 700;
-          color: hsl(var(--foreground));
+          color: var(--text);
         }
 
         .export-card-desc {
           margin: 0;
           font-size: 13px;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
           line-height: 1.55;
         }
 
@@ -309,26 +309,26 @@ export default function ExportPage() {
           font-weight: 700;
           text-transform: uppercase;
           letter-spacing: 0.06em;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
         }
 
         .export-select {
           height: 36px;
           padding: 0 10px;
-          border: 1px solid hsl(var(--border));
+          border: 1px solid var(--border);
           border-radius: 8px;
           font-size: 13px;
           font-family: inherit;
-          background: hsl(var(--card));
-          color: hsl(var(--foreground));
+          background: var(--surface);
+          color: var(--text);
           outline: none;
           cursor: pointer;
           transition: border-color 0.15s, box-shadow 0.15s;
         }
 
         .export-select:focus {
-          border-color: hsl(var(--ring));
-          box-shadow: 0 0 0 3px hsl(var(--ring) / 0.12);
+          border-color: var(--focus-ring);
+          box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 12%, transparent);
         }
 
         .export-select:disabled {
@@ -355,8 +355,8 @@ export default function ExportPage() {
           font-family: inherit;
           border: none;
           cursor: pointer;
-          color: hsl(var(--primary-foreground));
-          background: hsl(var(--primary));
+          color: var(--on-primary);
+          background: var(--primary);
           transition: filter 0.15s;
           white-space: nowrap;
         }
@@ -371,16 +371,16 @@ export default function ExportPage() {
           font-size: 13px;
           font-weight: 500;
           font-family: inherit;
-          border: 1px solid hsl(var(--border));
+          border: 1px solid var(--border);
           cursor: pointer;
-          color: hsl(var(--muted-foreground));
-          background: hsl(var(--card));
+          color: var(--muted);
+          background: var(--surface);
           transition: background 0.15s, color 0.15s;
         }
 
         .export-reset-btn:hover:enabled {
-          background: hsl(var(--muted));
-          color: hsl(var(--foreground));
+          background: var(--surface-2);
+          color: var(--text);
         }
 
         .export-reset-btn:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -388,7 +388,7 @@ export default function ExportPage() {
         .export-note {
           margin: 0;
           font-size: 12px;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
           line-height: 1.5;
         }
 
@@ -399,7 +399,7 @@ export default function ExportPage() {
           align-items: center;
           gap: 5px;
           padding: 28px 20px;
-          border: 2px dashed hsl(var(--border));
+          border: 2px dashed var(--border);
           border-radius: 12px;
           cursor: pointer;
           text-align: center;
@@ -410,24 +410,24 @@ export default function ExportPage() {
 
         .import-dropzone:hover,
         .import-dropzone--drag {
-          border-color: hsl(var(--primary));
-          background: hsl(var(--primary) / 0.04);
+          border-color: var(--primary);
+          background: color-mix(in srgb, var(--primary) 4%, transparent);
         }
 
         .import-dropzone-icon {
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
           margin-bottom: 2px;
         }
 
         .import-dropzone-title {
           font-size: 14px;
           font-weight: 600;
-          color: hsl(var(--foreground));
+          color: var(--text);
         }
 
         .import-dropzone-sub {
           font-size: 12px;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
         }
 
         .import-file-input { display: none; }
@@ -438,9 +438,9 @@ export default function ExportPage() {
           flex-direction: column;
           gap: 8px;
           padding: 14px 16px;
-          border: 1px solid hsl(var(--border));
+          border: 1px solid var(--border);
           border-radius: 10px;
-          background: hsl(var(--muted));
+          background: var(--surface-2);
         }
 
         .import-progress-header {
@@ -450,26 +450,26 @@ export default function ExportPage() {
         }
 
         .import-progress-icon {
-          color: hsl(var(--primary));
+          color: var(--primary);
         }
 
         .import-progress-label {
           font-size: 13px;
           font-weight: 600;
-          color: hsl(var(--foreground));
+          color: var(--text);
         }
 
         .import-progress-bar-track {
           height: 4px;
           border-radius: 2px;
-          background: hsl(var(--border));
+          background: var(--border);
           overflow: hidden;
         }
 
         .import-progress-bar-fill {
           height: 100%;
           border-radius: 2px;
-          background: hsl(var(--primary));
+          background: var(--primary);
           animation: indeterminate 1.4s ease-in-out infinite;
           transform-origin: left;
         }
@@ -482,7 +482,7 @@ export default function ExportPage() {
 
         .import-progress-hint {
           font-size: 11px;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
         }
 
         /* ── File preview ── */
@@ -491,13 +491,13 @@ export default function ExportPage() {
           align-items: center;
           gap: 10px;
           padding: 10px 14px;
-          border: 1px solid hsl(var(--border));
+          border: 1px solid var(--border);
           border-radius: 10px;
-          background: hsl(var(--muted));
+          background: var(--surface-2);
         }
 
         .import-file-preview-icon {
-          color: hsl(var(--primary));
+          color: var(--primary);
           flex-shrink: 0;
         }
 
@@ -512,7 +512,7 @@ export default function ExportPage() {
         .import-file-preview-name {
           font-size: 13px;
           font-weight: 600;
-          color: hsl(var(--foreground));
+          color: var(--text);
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
@@ -520,16 +520,16 @@ export default function ExportPage() {
 
         .import-file-preview-size {
           font-size: 11px;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
         }
 
         .import-file-clear-btn {
           width: 26px;
           height: 26px;
           border-radius: 6px;
-          border: 1px solid hsl(var(--border));
+          border: 1px solid var(--border);
           background: transparent;
-          color: hsl(var(--muted-foreground));
+          color: var(--muted);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -539,8 +539,8 @@ export default function ExportPage() {
         }
 
         .import-file-clear-btn:hover {
-          background: hsl(var(--muted));
-          color: hsl(var(--foreground));
+          background: var(--surface-2);
+          color: var(--text);
         }
 
         /* ── Result message ── */

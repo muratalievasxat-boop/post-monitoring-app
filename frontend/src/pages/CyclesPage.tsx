@@ -26,8 +26,8 @@ function fmtDate(iso: string | null) {
 function inputStyle(): React.CSSProperties {
   return {
     width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
-    border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-    color: 'hsl(var(--foreground))', boxSizing: 'border-box',
+    border: '1px solid var(--border)', background: 'var(--bg)',
+    color: 'var(--text)', boxSizing: 'border-box',
   };
 }
 
@@ -71,26 +71,26 @@ export default function CyclesPage() {
     <div className="content" style={{ gap: 16, maxWidth: 800 }}>
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-          <RefreshCw size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
+          <RefreshCw size={16} style={{ color: 'var(--muted)' }} />
           <span style={{ fontWeight: 700, fontSize: 15 }}>Циклы сбора кейсов</span>
         </div>
 
         {isLoading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : cycles.length === 0 ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Циклов нет</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Циклов нет</div>
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+              <tr style={{ borderBottom: '1px solid var(--border)' }}>
                 {['Название', 'Статус', 'Начало', 'Конец', ''].map((h, i) => (
-                  <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
+                  <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {cycles.map(cy => (
-                <tr key={cy.id} style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                <tr key={cy.id} style={{ borderBottom: '1px solid var(--border)' }}>
                   <td style={{ padding: '10px 10px', fontWeight: 600 }}>{cy.name}</td>
                   <td style={{ padding: '10px 10px' }}>
                     <span style={{
@@ -103,8 +103,8 @@ export default function CyclesPage() {
                       {cy.is_open ? <><Unlock size={10} />Открыт</> : <><Lock size={10} />Закрыт</>}
                     </span>
                   </td>
-                  <td style={{ padding: '10px 10px', color: 'hsl(var(--muted-foreground))' }}>{fmtDate(cy.start_date)}</td>
-                  <td style={{ padding: '10px 10px', color: 'hsl(var(--muted-foreground))' }}>{fmtDate(cy.end_date)}</td>
+                  <td style={{ padding: '10px 10px', color: 'var(--muted)' }}>{fmtDate(cy.start_date)}</td>
+                  <td style={{ padding: '10px 10px', color: 'var(--muted)' }}>{fmtDate(cy.end_date)}</td>
                   <td style={{ padding: '10px 10px' }}>
                     {cy.is_open ? (
                       <button
@@ -132,22 +132,22 @@ export default function CyclesPage() {
       {/* Create new cycle */}
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <Plus size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
+          <Plus size={16} style={{ color: 'var(--muted)' }} />
           <span style={{ fontWeight: 700, fontSize: 14 }}>Создать цикл</span>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
           <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>Название *</label>
+            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Название *</label>
             <input style={inputStyle()} placeholder="Цикл X" value={form.name}
               onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
           <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>Начало</label>
+            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Начало</label>
             <input style={inputStyle()} type="date" value={form.start_date}
               onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} />
           </div>
           <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>Конец</label>
+            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Конец</label>
             <input style={inputStyle()} type="date" value={form.end_date}
               onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} />
           </div>

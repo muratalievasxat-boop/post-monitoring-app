@@ -26,7 +26,7 @@ export const Topbar: React.FC<TopbarProps> = ({ title, theme, onToggleTheme, onM
     <div className="topbar-title">{title}</div>
     <div className="topbar-spacer" />
     <div className="topbar-search">
-      <Search size={13} color="hsl(var(--fg-dim))" />
+      <Search size={13} color="var(--fg-dim)" />
       <input placeholder="Поиск..." />
     </div>
     <button className="topbar-btn" onClick={onToggleTheme} title="Переключить тему">

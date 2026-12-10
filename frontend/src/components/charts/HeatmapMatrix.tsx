@@ -20,7 +20,7 @@ function lerpHex(a: string, b: string, t: number): string {
 }
 
 function pctFill(pct: number | null): string {
-  if (pct === null) return "hsl(var(--bg-elevated))";
+  if (pct === null) return "var(--bg-elevated)";
   const p = Math.max(0, Math.min(100, pct));
   return p < 50
     ? lerpHex("#dc2626", "#d97706", p / 50)
@@ -82,7 +82,7 @@ export default function HeatmapMatrix({
 
   if (!spheres.length) {
     return (
-      <div style={{ padding: "24px 0", textAlign: "center", color: "hsl(var(--fg-meta))", fontSize: 13 }}>
+      <div style={{ padding: "24px 0", textAlign: "center", color: "var(--fg-meta)", fontSize: 13 }}>
         Недостаточно данных для отображения
       </div>
     );
@@ -118,7 +118,7 @@ export default function HeatmapMatrix({
             textAnchor="middle"
             fontSize={10}
             fontWeight={600}
-            fill="hsl(var(--fg-meta))"
+            fill="var(--fg-meta)"
           >
             {cycle}
           </text>
@@ -138,7 +138,7 @@ export default function HeatmapMatrix({
                 y={y + CELL_H / 2 + 4}
                 textAnchor="end"
                 fontSize={10}
-                fill="hsl(var(--fg-meta))"
+                fill="var(--fg-meta)"
               >
                 {label}
               </text>
@@ -147,7 +147,7 @@ export default function HeatmapMatrix({
               {cycles.map((cycle, ci) => {
                 const d      = lookup.get(`${sphere}|${cycle}`);
                 const fill   = pctFill(d?.pct ?? null);
-                const tColor = d && d.pct !== null ? textColor(fill) : "hsl(var(--fg-dim))";
+                const tColor = d && d.pct !== null ? textColor(fill) : "var(--fg-dim)";
                 const x      = LABEL_W + ci * CELL_W;
 
                 return (
@@ -172,7 +172,7 @@ export default function HeatmapMatrix({
                       width={CELL_W - 3}
                       height={CELL_H - 3}
                       rx={3}
-                      fill={d ? fill : "hsl(var(--bg-elevated))"}
+                      fill={d ? fill : "var(--bg-elevated)"}
                       opacity={d ? 1 : 0.6}
                     />
                     {d && d.pct !== null && (
@@ -201,8 +201,8 @@ export default function HeatmapMatrix({
             position: "fixed",
             left: Math.min(tooltip.x + 12, window.innerWidth - 220),
             top: tooltip.y - 48,
-            background: "hsl(var(--bg-card))",
-            border: "1px solid hsl(var(--border-hair))",
+            background: "var(--bg-card)",
+            border: "1px solid var(--border-hair)",
             borderRadius: 7,
             padding: "7px 11px",
             fontSize: 12,
@@ -212,13 +212,13 @@ export default function HeatmapMatrix({
             lineHeight: 1.5,
           }}
         >
-          <div style={{ fontWeight: 600, color: "hsl(var(--fg-headline))" }}>
+          <div style={{ fontWeight: 600, color: "var(--fg-headline)" }}>
             {tooltip.d.sphere}
           </div>
-          <div style={{ color: "hsl(var(--fg-meta))" }}>
+          <div style={{ color: "var(--fg-meta)" }}>
             Цикл {tooltip.d.cycle}
           </div>
-          <div style={{ fontWeight: 700, color: "hsl(var(--fg-body))" }}>
+          <div style={{ fontWeight: 700, color: "var(--fg-body)" }}>
             {tooltip.d.pct}% ({tooltip.d.done} из {tooltip.d.total})
           </div>
         </div>

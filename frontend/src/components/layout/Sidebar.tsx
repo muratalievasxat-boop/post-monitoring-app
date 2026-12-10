@@ -144,16 +144,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
             {userInitials(user.name)}
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--fg-headline))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fg-headline)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {user.name}
             </div>
-            <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', marginBottom: 6 }}>{user.role}</div>
+            <div style={{ fontSize: 11, color: 'var(--fg-meta)', marginBottom: 6 }}>{user.role}</div>
             <button
               type="button"
               onClick={onLogout}
               style={{
                 display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none',
-                cursor: 'pointer', fontSize: 12, color: 'hsl(var(--fg-meta))', padding: 0,
+                cursor: 'pointer', fontSize: 12, color: 'var(--fg-meta)', padding: 0,
               }}
             >
               <LogOut size={13} />

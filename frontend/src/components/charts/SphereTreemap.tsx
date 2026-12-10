@@ -64,14 +64,14 @@ function BarList({ data, onClickCell }: { data: SphereDatum[]; onClickCell?: (sp
             style={{ cursor: onClickCell ? "pointer" : "default" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 2 }}>
-              <span style={{ color: "hsl(var(--foreground))", fontWeight: 500 }}>
+              <span style={{ color: "var(--text)", fontWeight: 500 }}>
                 {d.sphere.length > 28 ? d.sphere.slice(0, 26) + "…" : d.sphere}
               </span>
-              <span style={{ fontWeight: 700, color: "hsl(var(--foreground))", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ fontWeight: 700, color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>
                 {d.pct ?? 0}%
               </span>
             </div>
-            <div style={{ height: 6, background: "hsl(var(--border))", borderRadius: 4, overflow: "hidden" }}>
+            <div style={{ height: 6, background: "var(--border)", borderRadius: 4, overflow: "hidden" }}>
               <div style={{ height: "100%", width: `${d.pct ?? 0}%`, background: fill, transition: "width 0.5s" }} />
             </div>
           </div>
@@ -100,7 +100,7 @@ export default function SphereTreemap({
 
   if (!data.length) {
     return (
-      <div style={{ padding: "24px 0", textAlign: "center", color: "hsl(var(--muted-foreground))", fontSize: 13 }}>
+      <div style={{ padding: "24px 0", textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
         Недостаточно данных для отображения
       </div>
     );

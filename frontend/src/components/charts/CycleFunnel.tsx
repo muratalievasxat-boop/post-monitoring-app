@@ -121,7 +121,7 @@ export default function CycleFunnel({ cycles }: { cycles: string[] }) {
           ))}
         </div>
       ) : !data || data.total === 0 ? (
-        <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 13, color: 'hsl(var(--fg-meta))' }}>
+        <div style={{ padding: '24px 0', textAlign: 'center', fontSize: 13, color: 'var(--fg-meta)' }}>
           {cycle ? `Нет данных для цикла ${cycle}` : 'Выберите цикл'}
         </div>
       ) : (

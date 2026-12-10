@@ -60,14 +60,14 @@ function RoleBadge({ role }: { role: string }) {
 function inputStyle(): React.CSSProperties {
   return {
     width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
-    border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-    color: 'hsl(var(--foreground))', boxSizing: 'border-box',
+    border: '1px solid var(--border)', background: 'var(--bg)',
+    color: 'var(--text)', boxSizing: 'border-box',
   };
 }
 
 function Label({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>
+    <label style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>
       {children}{required && <span style={{ color: '#dc2626', marginLeft: 2 }}>*</span>}
     </label>
   );
@@ -130,11 +130,11 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 440, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
+      <div style={{ background: 'var(--bg)', borderRadius: 14, width: '100%', maxWidth: 440, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
           <div style={{ fontWeight: 700, fontSize: 16 }}>{isNew ? 'Новый пользователь' : 'Редактировать'}</div>
-          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4 }}><X size={18} /></button>
+          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 4 }}><X size={18} /></button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -149,7 +149,7 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
           <div>
             <Label required={isNew}>Пароль{!isNew && ' (оставьте пустым — не менять)'}</Label>
             <input style={inputStyle()} type="password" value={form.password} onChange={set('password')} placeholder={isNew ? 'Не короче 10 символов, буквы и цифры' : '••••••••'} />
-            <div style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))', marginTop: 4 }}>Пароль временный: при первом входе пользователь задаст свой.</div>
+            <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 4 }}>Пароль временный: при первом входе пользователь задаст свой.</div>
           </div>
           <div>
             <Label required>Роль</Label>
@@ -172,7 +172,7 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
           )}
 
           {!isNew && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'hsl(var(--foreground))' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: 'var(--text)' }}>
               <input type="checkbox" checked={form.is_active} onChange={e => setForm(f => ({ ...f, is_active: e.target.checked }))} />
               Учетная запись активна
             </label>
@@ -212,15 +212,15 @@ function DeleteConfirm({ user, onClose, onDeleted }: { user: User; onClose: () =
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 360, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
+      <div style={{ background: 'var(--bg)', borderRadius: 14, width: '100%', maxWidth: 360, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
         onClick={e => e.stopPropagation()}>
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Удалить пользователя?</div>
-        <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 20 }}>
+        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 20 }}>
           <strong>{user.name}</strong> ({user.email}) будет удалён. Это действие нельзя отменить.
         </div>
         {error && <div style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--foreground))', fontSize: 13, cursor: 'pointer' }}>Отмена</button>
+          <button onClick={onClose} style={{ padding: '8px 16px', borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 13, cursor: 'pointer' }}>Отмена</button>
           <button onClick={handleDelete} disabled={loading}
             style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#dc2626', color: '#fff', fontWeight: 600, fontSize: 13, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
             {loading ? 'Удаление...' : 'Удалить'}
@@ -267,9 +267,9 @@ export default function UsersPage() {
     <div className="content" style={{ gap: 16 }}>
       <div className="card" style={{ padding: '18px 20px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <Users size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
+          <Users size={16} style={{ color: 'var(--muted)' }} />
           <span style={{ fontWeight: 700, fontSize: 15 }}>Пользователи</span>
-          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>Всего: {users.length}</span>
+          <span style={{ fontSize: 12, color: 'var(--muted)' }}>Всего: {users.length}</span>
           <button
             onClick={() => setModalUser('new' as unknown as User)}
             style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
@@ -278,40 +278,40 @@ export default function UsersPage() {
         </div>
 
         {isLoading ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '32px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : users.length === 0 ? (
-          <div style={{ padding: '40px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Пользователей нет</div>
+          <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Пользователей нет</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
-                <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                <tr style={{ borderBottom: '1px solid var(--border)' }}>
                   {['Имя', 'Email', 'Роль', 'Департамент', 'Создан', ''].map((h, i) => (
-                    <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600, fontSize: 11, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
+                    <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600, fontSize: 11, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {sorted.map(u => (
-                  <tr key={u.id} style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+                  <tr key={u.id} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '9px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
                         {u.role === 'admin' && <ShieldCheck size={13} style={{ color: '#7c3aed', flexShrink: 0 }} />}
-                        <span style={{ fontWeight: 500, color: 'hsl(var(--foreground))' }}>{u.name}</span>
+                        <span style={{ fontWeight: 500, color: 'var(--text)' }}>{u.name}</span>
                         {u.is_active === false && <span style={{ fontSize: 11, color: '#dc2626' }}>отключена</span>}
                         {u.is_active !== false && u.must_change_password && <span style={{ fontSize: 11, color: '#d97706' }}>временный пароль</span>}
                       </div>
                     </td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{u.email}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{u.email}</td>
                     <td style={{ padding: '9px 10px' }}><RoleBadge role={u.role} /></td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{u.td_name ?? '—'}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{fmtDate(u.created_at)}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{u.td_name ?? '—'}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)', whiteSpace: 'nowrap' }}>{fmtDate(u.created_at)}</td>
                     <td style={{ padding: '9px 10px' }}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                         <button
                           onClick={() => setModalUser(u)}
                           title="Редактировать"
-                          style={{ background: 'none', border: '1px solid hsl(var(--border))', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', display: 'flex', alignItems: 'center' }}>
+                          style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 6, padding: '4px 8px', cursor: 'pointer', color: 'var(--muted)', display: 'flex', alignItems: 'center' }}>
                           <Pencil size={13} />
                         </button>
                         <button

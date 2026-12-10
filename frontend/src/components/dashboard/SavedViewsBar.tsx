@@ -61,8 +61,8 @@ export default function SavedViewsBar() {
       style={{
         display: 'flex', alignItems: 'center', gap: 6,
         overflowX: 'auto', padding: '6px 10px',
-        borderRadius: 8, border: '1px solid hsl(var(--border))',
-        background: 'hsl(var(--background))',
+        borderRadius: 8, border: '1px solid var(--border)',
+        background: 'var(--bg)',
         scrollbarWidth: 'none',
       }}
     >
@@ -89,7 +89,7 @@ export default function SavedViewsBar() {
             </button>
             <button
               onClick={() => setConfirmId(null)}
-              style={{ background: 'none', border: '1px solid hsl(var(--border))', borderRadius: 4, padding: '1px 6px', fontSize: 11, cursor: 'pointer', color: 'hsl(var(--muted-foreground))' }}
+              style={{ background: 'none', border: '1px solid var(--border)', borderRadius: 4, padding: '1px 6px', fontSize: 11, cursor: 'pointer', color: 'var(--muted)' }}
             >
               Нет
             </button>
@@ -105,21 +105,21 @@ export default function SavedViewsBar() {
             style={{
               display: 'inline-flex', alignItems: 'center', gap: 5,
               padding: '3px 8px', borderRadius: 6, flexShrink: 0,
-              background: 'hsl(var(--muted))', border: '1px solid hsl(var(--border))',
+              background: 'var(--surface-2)', border: '1px solid var(--border)',
               cursor: 'pointer', userSelect: 'none',
               transition: 'background 0.12s',
             }}
-            onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--accent))')}
-            onMouseLeave={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
+            onMouseEnter={e => (e.currentTarget.style.background = 'var(--accent)')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'var(--surface-2)')}
           >
-            <span style={{ fontSize: 12, fontWeight: 500, color: 'hsl(var(--foreground))', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--text)', whiteSpace: 'nowrap' }}>
               {view.name.length > 24 ? view.name.slice(0, 22) + '…' : view.name}
             </span>
             <button
               onClick={e => handleDeleteClick(e, view.id)}
               style={{
                 background: 'none', border: 'none', cursor: 'pointer',
-                color: 'hsl(var(--muted-foreground))', padding: '0 2px',
+                color: 'var(--muted)', padding: '0 2px',
                 fontSize: 13, lineHeight: 1, borderRadius: 3,
                 display: 'flex', alignItems: 'center',
               }}
@@ -144,8 +144,8 @@ export default function SavedViewsBar() {
             placeholder="Название вида…"
             style={{
               padding: '3px 8px', borderRadius: 6, fontSize: 12,
-              border: '1px solid hsl(var(--border))',
-              background: 'hsl(var(--background))', color: 'hsl(var(--foreground))',
+              border: '1px solid var(--border)',
+              background: 'var(--bg)', color: 'var(--text)',
               width: 160, outline: 'none',
             }}
           />
@@ -164,8 +164,8 @@ export default function SavedViewsBar() {
             onClick={() => { setSaving(false); setSaveName(''); }}
             style={{
               padding: '3px 7px', borderRadius: 6, fontSize: 12,
-              background: 'none', border: '1px solid hsl(var(--border))',
-              color: 'hsl(var(--muted-foreground))', cursor: 'pointer',
+              background: 'none', border: '1px solid var(--border)',
+              color: 'var(--muted)', cursor: 'pointer',
             }}
           >
             ✕
@@ -176,13 +176,13 @@ export default function SavedViewsBar() {
           onClick={() => setSaving(true)}
           style={{
             flexShrink: 0, padding: '3px 10px', borderRadius: 6, fontSize: 12, fontWeight: 500,
-            background: 'none', border: '1px solid hsl(var(--border))',
-            color: 'hsl(var(--muted-foreground))', cursor: 'pointer',
+            background: 'none', border: '1px solid var(--border)',
+            color: 'var(--muted)', cursor: 'pointer',
             whiteSpace: 'nowrap', marginLeft: 'auto',
             transition: 'background 0.12s, color 0.12s',
           }}
-          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'hsl(var(--muted))'; (e.currentTarget as HTMLButtonElement).style.color = 'hsl(var(--foreground))'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.color = 'hsl(var(--muted-foreground))'; }}
+          onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = 'var(--surface-2)'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--text)'; }}
+          onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'none'; (e.currentTarget as HTMLButtonElement).style.color = 'var(--muted)'; }}
         >
           Сохранить вид
         </button>

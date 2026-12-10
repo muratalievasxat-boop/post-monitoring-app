@@ -1,35 +1,48 @@
 import { useState, useEffect } from 'react';
 
-export function withAlpha(hslColor: string, alpha: number): string {
-  // "hsl(213 94% 38%)" → "hsl(213 94% 38% / 0.13)"
-  return hslColor.replace(/\)$/, ` / ${alpha})`);
+// Цвета для canvas (chart.js) берутся из CSS-токенов (styles/tokens.css):
+// один источник для CSS и графиков, отдельной копии значений нет.
+
+/** Значение CSS-переменной с <html> (уже с учетом темы). */
+export function token(name: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+/** Цвет токена с прозрачностью. Понимает #rgb, #rrggbb и rgb()/rgba(). */
+export function withAlpha(color: string, alpha: number): string {
+  const c = color.trim();
+  const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    let h = hex[1];
+    if (h.length === 3) h = h.split('').map(x => x + x).join('');
+    const n = parseInt(h, 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  const rgb = c.match(/^rgba?\(([^)]+)\)$/i);
+  if (rgb) {
+    const [r, g, b] = rgb[1].split(/[\s,/]+/).filter(Boolean);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+  return c;
 }
 
 export function getChartTheme() {
-  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-
   return {
-    // Backgrounds
-    cardBg:   isDark ? 'hsl(222 47% 8%)'   : 'hsl(0 0% 100%)',
-    elevated: isDark ? 'hsl(222 47% 11%)'  : 'hsl(220 20% 96%)',
+    cardBg:   token('--surface'),
+    elevated: token('--surface-2'),
+    muted:    token('--muted'),
+    body:     token('--text'),
 
-    // Text
-    muted: isDark ? 'hsl(215 20% 62%)' : 'hsl(222 15% 52%)',
-    body:  isDark ? 'hsl(215 30% 84%)' : 'hsl(222 30% 18%)',
+    statusDone:     token('--st-done'),
+    statusActive:   token('--st-work'),
+    statusExcluded: token('--st-review'),
+    statusOverdue:  token('--late-text'),
 
-    // Status
-    statusDone:     isDark ? 'hsl(142 70% 45%)' : 'hsl(158 64% 38%)',
-    statusActive:   isDark ? 'hsl(35 91% 55%)'  : 'hsl(35 91% 48%)',
-    statusExcluded: isDark ? 'hsl(217 19% 65%)' : 'hsl(217 19% 55%)',
-    statusOverdue:  isDark ? 'hsl(0 72% 60%)'   : 'hsl(0 72% 51%)',
+    grid: token('--border-row'),
 
-    // Grid
-    grid: isDark ? 'rgba(148,163,184,0.08)' : 'rgba(100,116,139,0.10)',
-
-    // Accent
-    accent:     isDark ? 'hsl(199 89% 55%)' : 'hsl(199 89% 48%)',
-    analiz:     isDark ? 'hsl(217 91% 65%)' : 'hsl(217 91% 60%)',
-    monitoring: isDark ? 'hsl(252 80% 70%)' : 'hsl(252 80% 62%)',
+    accent:     token('--primary'),
+    analiz:     token('--primary'),
+    monitoring: token('--st-review'),
   };
 }
 

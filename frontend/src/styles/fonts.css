@@ -1,0 +1,9 @@
+/* Шрифты подключены локально (@fontsource), без CDN: система работает в локальной сети.
+   Файлы весов содержат подмножества с unicode-range (latin, cyrillic, cyrillic-ext ...);
+   браузер загружает только нужные. Казахские Ә Ғ Қ Ң Ө Ұ Ү Һ І есть в cyrillic и cyrillic-ext
+   обоих шрифтов (проверено fontTools). */
+@import '@fontsource/montserrat/600.css';
+@import '@fontsource/montserrat/700.css';
+@import '@fontsource/golos-text/400.css';
+@import '@fontsource/golos-text/500.css';
+@import '@fontsource/golos-text/600.css';

@@ -18,13 +18,13 @@ export default function EmptyState({ icon: Icon, title, description, cta }: Prop
       gap: 8,
     }}>
       {Icon && (
-        <div style={{ color: 'hsl(var(--muted-foreground))' }}>
+        <div style={{ color: 'var(--muted)' }}>
           <Icon size={24} strokeWidth={1.5} />
         </div>
       )}
-      <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--foreground))' }}>{title}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>{title}</div>
       {description && (
-        <div style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', maxWidth: 260, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 12, color: 'var(--muted)', maxWidth: 260, lineHeight: 1.5 }}>
           {description}
         </div>
       )}
@@ -35,12 +35,12 @@ export default function EmptyState({ icon: Icon, title, description, cta }: Prop
             marginTop: 4,
             padding: '6px 14px',
             borderRadius: 6,
-            border: '1px solid hsl(var(--border))',
+            border: '1px solid var(--border)',
             background: 'none',
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: 500,
-            color: 'hsl(var(--primary))',
+            color: 'var(--primary)',
           }}
         >
           {cta.label}

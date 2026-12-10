@@ -56,7 +56,7 @@ export default function SphereCycleCard({
             <BarChart2 size={14} />Сферы × циклы
           </span>
         </div>
-        <div style={{ display: "flex", gap: 0, borderRadius: 7, border: "1px solid hsl(var(--border))", overflow: "hidden", flexShrink: 0 }}>
+        <div style={{ display: "flex", gap: 0, borderRadius: 7, border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0 }}>
           {(["heatmap", "treemap"] as Mode[]).map((m) => (
             <button
               key={m}
@@ -67,8 +67,8 @@ export default function SphereCycleCard({
                 fontWeight: 600,
                 border: "none",
                 cursor: "pointer",
-                background: mode === m ? "hsl(var(--foreground))" : "transparent",
-                color: mode === m ? "hsl(var(--background))" : "hsl(var(--muted-foreground))",
+                background: mode === m ? "var(--text)" : "transparent",
+                color: mode === m ? "var(--bg)" : "var(--muted)",
                 transition: "background 0.15s, color 0.15s",
               }}
             >
@@ -85,7 +85,7 @@ export default function SphereCycleCard({
             : "размер = кол-во, цвет = % исполнения · нажмите блок для фильтрации"}
         </span>
         {partialFilter && (
-          <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))", borderRadius: 4, border: "1px solid hsl(var(--border))", whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "var(--surface-2)", color: "var(--muted)", borderRadius: 4, border: "1px solid var(--border)", whiteSpace: "nowrap" }}>
             фильтр не применён
           </span>
         )}

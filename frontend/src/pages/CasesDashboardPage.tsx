@@ -42,10 +42,10 @@ function pct(a: number, b: number) { return b ? Math.round(a / b * 100) : 0; }
 
 function KpiCard({ label, value, color, icon: Icon }: { label: string; value: number; color: string; icon: React.ElementType }) {
   return (
-    <div style={{ background: 'hsl(var(--background))', border: '1px solid hsl(var(--border))', borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+    <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 12, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <div>
         <div style={{ fontSize: 11, fontWeight: 600, color, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4 }}>{label}</div>
-        <div style={{ fontSize: 28, fontWeight: 700, color: 'hsl(var(--foreground))', lineHeight: 1 }}>{value ?? 0}</div>
+        <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--text)', lineHeight: 1 }}>{value ?? 0}</div>
       </div>
       <Icon size={22} color={color} strokeWidth={1.6} />
     </div>
@@ -98,11 +98,11 @@ function SummaryCell({ tdName, initial, onSaved }: { tdName: string; initial: st
   if (!editing) {
     return (
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
-        <span style={{ fontSize: 12, color: value ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))', fontStyle: value ? 'normal' : 'italic', flex: 1, lineHeight: 1.4 }}>
+        <span style={{ fontSize: 12, color: value ? 'var(--text)' : 'var(--muted)', fontStyle: value ? 'normal' : 'italic', flex: 1, lineHeight: 1.4 }}>
           {value || 'Добавить вывод…'}
         </span>
         <button onClick={() => { setEditing(true); setTimeout(() => inputRef.current?.focus(), 0); }}
-          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: '2px', flexShrink: 0 }}>
+          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: '2px', flexShrink: 0 }}>
           <Pencil size={12} />
         </button>
       </div>
@@ -113,14 +113,14 @@ function SummaryCell({ tdName, initial, onSaved }: { tdName: string; initial: st
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <textarea ref={inputRef} value={value} onChange={e => setValue(e.target.value)}
         rows={2}
-        style={{ width: '100%', padding: '5px 7px', borderRadius: 6, border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', fontSize: 12, resize: 'none', boxSizing: 'border-box' }} />
+        style={{ width: '100%', padding: '5px 7px', borderRadius: 6, border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: 12, resize: 'none', boxSizing: 'border-box' }} />
       <div style={{ display: 'flex', gap: 5 }}>
         <button onClick={save} disabled={saving}
           style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '3px 9px', borderRadius: 5, border: 'none', background: '#2563eb', color: '#fff', fontSize: 11, cursor: 'pointer' }}>
           <Check size={11} />{saving ? '…' : 'OK'}
         </button>
         <button onClick={() => { setEditing(false); setValue(initial ?? ''); }}
-          style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '3px 9px', borderRadius: 5, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--muted-foreground))', fontSize: 11, cursor: 'pointer' }}>
+          style={{ display: 'flex', alignItems: 'center', gap: 3, padding: '3px 9px', borderRadius: 5, border: '1px solid var(--border)', background: 'none', color: 'var(--muted)', fontSize: 11, cursor: 'pointer' }}>
           <X size={11} />
         </button>
       </div>
@@ -147,21 +147,21 @@ function TdDetailModal({ tdName, onClose }: { tdName: string; onClose: () => voi
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
       onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 560, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px', maxHeight: '80vh', overflowY: 'auto' }}
+      <div style={{ background: 'var(--bg)', borderRadius: 14, width: '100%', maxWidth: 560, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px', maxHeight: '80vh', overflowY: 'auto' }}
         onClick={e => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 16 }}>
           <div style={{ fontWeight: 700, fontSize: 15, flex: 1 }}>{tdName}</div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4 }}><X size={18} /></button>
+          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', padding: 4 }}><X size={18} /></button>
         </div>
         {isLoading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
         ) : cases.length === 0 ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Кейсов нет</div>
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Кейсов нет</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
             {cases.map(c => (
-              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid hsl(var(--border))' }}>
-                <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', minWidth: 22 }}>#{c.id}</span>
+              <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ fontSize: 12, color: 'var(--muted)', minWidth: 22 }}>#{c.id}</span>
                 <span style={{ fontSize: 13, flex: 1 }}>{c.title}</span>
                 <span style={{ background: (STATUS_COLORS[c.status] ?? '#94a3b8') + '18', color: STATUS_COLORS[c.status] ?? '#94a3b8', border: `1px solid ${(STATUS_COLORS[c.status] ?? '#94a3b8')}44`, borderRadius: 6, padding: '1px 7px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap' }}>
                   {STATUS_LABELS[c.status] ?? c.status}
@@ -190,7 +190,7 @@ function Leaderboard() {
   });
 
   if (isLoading) return (
-    <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>
+    <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>
       Загрузка…
     </div>
   );
@@ -202,9 +202,9 @@ function Leaderboard() {
       <div className="leaderboard-table-wrap" style={{ overflowX: 'auto' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+            <tr style={{ borderBottom: '1px solid var(--border)' }}>
               {['#', 'Регион / ТД', 'Подано', 'Принято', '%', 'Балл'].map((h, i) => (
-                <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
+                <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -213,19 +213,19 @@ function Leaderboard() {
               const medal = MEDALS[i] as string | undefined;
               const score = Number(row.score);
               return (
-                <tr key={row.region} style={{ borderBottom: '1px solid hsl(var(--border))', background: medal ? medal + '10' : undefined }}>
-                  <td style={{ padding: '9px 10px', fontWeight: 700, color: medal ?? 'hsl(var(--muted-foreground))', minWidth: 32 }}>
+                <tr key={row.region} style={{ borderBottom: '1px solid var(--border)', background: medal ? medal + '10' : undefined }}>
+                  <td style={{ padding: '9px 10px', fontWeight: 700, color: medal ?? 'var(--muted)', minWidth: 32 }}>
                     {medal ? <span style={{ fontSize: 16 }}>{['🥇', '🥈', '🥉'][i]}</span> : i + 1}
                   </td>
-                  <td style={{ padding: '9px 10px', fontWeight: medal ? 700 : 500, color: medal ?? 'hsl(var(--foreground))' }}>{row.region}</td>
-                  <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{row.total}</td>
+                  <td style={{ padding: '9px 10px', fontWeight: medal ? 700 : 500, color: medal ?? 'var(--text)' }}>{row.region}</td>
+                  <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{row.total}</td>
                   <td style={{ padding: '9px 10px', color: '#16a34a', fontWeight: 600 }}>{row.accepted}</td>
                   <td style={{ padding: '9px 10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{ height: 5, width: 52, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
+                      <div style={{ height: 5, width: 52, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
                         <div style={{ height: '100%', width: `${row.pct}%`, background: row.pct >= 50 ? '#16a34a' : '#dc2626', borderRadius: 4 }} />
                       </div>
-                      <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{row.pct}%</span>
+                      <span style={{ fontSize: 12, color: 'var(--muted)' }}>{row.pct}%</span>
                     </div>
                   </td>
                   <td style={{ padding: '9px 10px' }}>
@@ -246,16 +246,16 @@ function Leaderboard() {
           const medal = MEDALS[i] as string | undefined;
           const score = Number(row.score);
           return (
-            <div key={row.region} style={{ border: `1px solid ${medal ? medal + '55' : 'hsl(var(--border))'}`, borderRadius: 10, padding: '12px 14px', background: medal ? medal + '10' : 'hsl(var(--background))' }}>
+            <div key={row.region} style={{ border: `1px solid ${medal ? medal + '55' : 'var(--border)'}`, borderRadius: 10, padding: '12px 14px', background: medal ? medal + '10' : 'var(--bg)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                 <span style={{ fontSize: 18 }}>{medal ? ['🥇', '🥈', '🥉'][i] : `#${i + 1}`}</span>
-                <span style={{ fontWeight: 700, fontSize: 14, color: medal ?? 'hsl(var(--foreground))' }}>{row.region}</span>
+                <span style={{ fontWeight: 700, fontSize: 14, color: medal ?? 'var(--text)' }}>{row.region}</span>
                 <span style={{ marginLeft: 'auto', fontWeight: 700, fontSize: 15, color: medal ?? (score >= 2.0 ? '#16a34a' : '#d97706') }}>{score.toFixed(2)} б.</span>
               </div>
-              <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>
-                <span>Подано: <strong style={{ color: 'hsl(var(--foreground))' }}>{row.total}</strong></span>
+              <div style={{ display: 'flex', gap: 14, fontSize: 12, color: 'var(--muted)' }}>
+                <span>Подано: <strong style={{ color: 'var(--text)' }}>{row.total}</strong></span>
                 <span>Принято: <strong style={{ color: '#16a34a' }}>{row.accepted}</strong></span>
-                <span>%: <strong style={{ color: 'hsl(var(--foreground))' }}>{row.pct}</strong></span>
+                <span>%: <strong style={{ color: 'var(--text)' }}>{row.pct}</strong></span>
               </div>
             </div>
           );
@@ -268,8 +268,8 @@ function Leaderboard() {
 // ─── CasesDashboardPage ───────────────────────────────────────────────────────
 
 const selectStyle: React.CSSProperties = {
-  padding: '6px 10px', borderRadius: 8, fontSize: 12, border: '1px solid hsl(var(--border))',
-  background: 'hsl(var(--background))', color: 'hsl(var(--foreground))', minWidth: 160,
+  padding: '6px 10px', borderRadius: 8, fontSize: 12, border: '1px solid var(--border)',
+  background: 'var(--bg)', color: 'var(--text)', minWidth: 160,
 };
 
 export default function CasesDashboardPage() {
@@ -329,7 +329,7 @@ export default function CasesDashboardPage() {
         </select>
         {(cycleId || categoryId) && (
           <button onClick={() => { setCycleId(''); setCategoryId(''); }}
-            style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--muted-foreground))', fontSize: 12, cursor: 'pointer' }}>
+            style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--muted)', fontSize: 12, cursor: 'pointer' }}>
             Сбросить
           </button>
         )}
@@ -348,17 +348,17 @@ export default function CasesDashboardPage() {
       <div className="cases-charts-row">
         <div className="card chart-card">
           <div className="card-title-row"><div className="card-title">🏆 Топ ТД</div></div>
-          {topTd.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Нет данных</div>
+          {topTd.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 13 }}>Нет данных</div>
             : <HBarChart labels={topTd.map(r => r.td_name)} values={topTd.map(r => r.accepted)} color={ct.analiz} />}
         </div>
         <div className="card chart-card">
           <div className="card-title-row"><div className="card-title">🔴 Аутсайдеры (&lt;50%)</div></div>
-          {outsiders.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Все ТД выше 50%</div>
+          {outsiders.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 13 }}>Все ТД выше 50%</div>
             : <HBarChart labels={outsiders.map(r => r.td_name)} values={outsiders.map(r => pct(r.accepted, r.total))} color={ct.statusOverdue} />}
         </div>
         <div className="card chart-card">
           <div className="card-title-row"><div className="card-title">📂 Принятые по сферам</div></div>
-          {bySphere.length === 0 ? <div style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Нет данных</div>
+          {bySphere.length === 0 ? <div style={{ color: 'var(--muted)', fontSize: 13 }}>Нет данных</div>
             : <HBarChart labels={bySphere.map(r => r.sphere)} values={bySphere.map(r => r.count)} color={ct.monitoring} />}
         </div>
       </div>
@@ -381,9 +381,9 @@ export default function CasesDashboardPage() {
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
-              <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
+              <tr style={{ borderBottom: '1px solid var(--border)' }}>
                 {['#', 'ТД', 'Подано', 'Принято', 'Отклонено', '% принятия', 'Баллы', 'Вывод аналитика'].map((h, i) => (
-                  <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
+                  <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -393,23 +393,23 @@ export default function CasesDashboardPage() {
                 const scoreColor = score >= 2.0 ? '#16a34a' : score >= 1.0 ? '#d97706' : '#dc2626';
                 const acceptance = pct(row.accepted, row.total);
                 return (
-                  <tr key={row.td_name} style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{i + 1}</td>
+                  <tr key={row.td_name} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{i + 1}</td>
                     <td style={{ padding: '9px 10px', fontWeight: 500 }}>
                       <button onClick={() => setDetailTd(row.td_name)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#2563eb', fontSize: 13, padding: 0, textAlign: 'left', fontWeight: 500 }}>
                         {row.td_name}
                       </button>
                     </td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{row.total}</td>
+                    <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{row.total}</td>
                     <td style={{ padding: '9px 10px', color: '#16a34a', fontWeight: 600 }}>{row.accepted}</td>
                     <td style={{ padding: '9px 10px', color: '#dc2626' }}>{row.rejected}</td>
                     <td style={{ padding: '9px 10px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <div style={{ height: 5, width: 60, background: 'hsl(var(--border))', borderRadius: 4, overflow: 'hidden' }}>
+                        <div style={{ height: 5, width: 60, background: 'var(--border)', borderRadius: 4, overflow: 'hidden' }}>
                           <div style={{ height: '100%', width: `${acceptance}%`, background: acceptance >= 50 ? '#16a34a' : '#dc2626', borderRadius: 4 }} />
                         </div>
-                        <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{acceptance}%</span>
+                        <span style={{ fontSize: 12, color: 'var(--muted)' }}>{acceptance}%</span>
                       </div>
                     </td>
                     <td style={{ padding: '9px 10px' }}>

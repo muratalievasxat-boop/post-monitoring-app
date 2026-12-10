@@ -138,8 +138,8 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
   const labelSize = (short ? 30 : 13) / view.k;
   const btn: React.CSSProperties = {
     width: 44, height: 44, display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-    borderRadius: 10, border: '1px solid hsl(var(--border))', background: 'hsl(var(--bg-card))',
-    color: 'hsl(var(--fg-headline))', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,.08)',
+    borderRadius: 10, border: '1px solid var(--border)', background: 'var(--bg-card)',
+    color: 'var(--fg-headline)', cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,.08)',
   };
 
   const map = (
@@ -183,7 +183,7 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
             const region = KZ_REGION_EN_TO_RU[f.properties.name] ?? f.properties.name;
             return (
               <path key={`outline-${f.properties.name}`} d={path(f.geometry) ?? ''} fill="none" pointerEvents="none"
-                stroke={region === selected ? 'hsl(var(--fg-headline))' : '#fff'} strokeWidth={(region === selected ? 2.5 : 2) / view.k} />
+                stroke={region === selected ? 'var(--fg-headline)' : '#fff'} strokeWidth={(region === selected ? 2.5 : 2) / view.k} />
             );
           })}
           {features.map(f => {
@@ -209,23 +209,23 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
       {hover && !(compact && !full) && (
         <div style={{
           position: 'absolute', left: Math.max(0, Math.min(hover.x + 12, hover.w - 240)), top: hover.y + 12,
-          width: 228, background: 'hsl(var(--bg-card))', border: '1px solid hsl(var(--border))', borderRadius: 8,
+          width: 228, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 8,
           padding: '8px 12px', fontSize: 12, pointerEvents: 'none', boxShadow: '0 4px 16px rgba(0,0,0,.15)', zIndex: 20,
         }}>
-          <div style={{ fontWeight: 700, marginBottom: 4, color: 'hsl(var(--fg-headline))' }}>{hover.region}</div>
+          <div style={{ fontWeight: 700, marginBottom: 4, color: 'var(--fg-headline)' }}>{hover.region}</div>
           {hs && hs.total ? (
-            <div style={{ color: 'hsl(var(--muted-foreground))', lineHeight: 1.55 }}>
+            <div style={{ color: 'var(--muted)', lineHeight: 1.55 }}>
               Исполнено <b style={{ color: pctColor(hs.pct) }}>{hs.done} из {hs.total} ({hs.pct}%)</b><br />
               В работе {hs.inWork} · Без статуса {hs.noStatus}<br />
               Просрочено <b style={{ color: hs.overdue ? '#dc2626' : 'inherit' }}>{hs.overdue}</b>
             </div>
-          ) : <div style={{ color: 'hsl(var(--muted-foreground))' }}>Нет рекомендаций</div>}
-          <div style={{ marginTop: 4, fontSize: 11, color: 'hsl(var(--fg-meta))' }}>Нажмите, чтобы показать рекомендации региона</div>
+          ) : <div style={{ color: 'var(--muted)' }}>Нет рекомендаций</div>}
+          <div style={{ marginTop: 4, fontSize: 11, color: 'var(--fg-meta)' }}>Нажмите, чтобы показать рекомендации региона</div>
         </div>
       )}
     </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 8, fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', justifyContent: 'center', marginTop: 8, fontSize: 11, color: 'var(--muted)' }}>
         <span>0%</span>
         <div style={{ width: 'min(180px, 40%)', height: 8, borderRadius: 4, background: `linear-gradient(90deg, ${pctColor(0)}, ${pctColor(50)}, ${pctColor(100)})` }} />
         <span style={{ whiteSpace: 'nowrap' }}>100% исполнено</span>
@@ -238,9 +238,9 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
 
   if (!full) return map;
   return (
-    <div role="dialog" aria-label="Карта на весь экран" style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'hsl(var(--bg-card))', padding: '12px 12px calc(12px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column' }}>
+    <div role="dialog" aria-label="Карта на весь экран" style={{ position: 'fixed', inset: 0, zIndex: 1100, background: 'var(--bg-card)', padding: '12px 12px calc(12px + env(safe-area-inset-bottom, 0px))', display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, height: 40 }}>
-        <div style={{ fontWeight: 600, color: 'hsl(var(--fg-headline))', flex: 1 }}>Исполнение по регионам</div>
+        <div style={{ fontWeight: 600, color: 'var(--fg-headline)', flex: 1 }}>Исполнение по регионам</div>
         <button type="button" aria-label="Закрыть" style={btn} onClick={() => { setFull(false); setView(IDENTITY); }}><X size={18} /></button>
       </div>
       {map}

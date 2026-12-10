@@ -52,24 +52,24 @@ export default function UpdatePage() {
     <div className="content" style={{ gap: 16 }}>
       <div className="card" style={{ padding: "18px 20px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
-          <History size={16} style={{ color: "hsl(var(--muted-foreground))" }} />
-          <span style={{ fontWeight: 700, fontSize: 15, color: "hsl(var(--foreground))" }}>
+          <History size={16} style={{ color: "var(--muted)" }} />
+          <span style={{ fontWeight: 700, fontSize: 15, color: "var(--text)" }}>
             История изменений статусов
           </span>
-          <span style={{ marginLeft: "auto", fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+          <span style={{ marginLeft: "auto", fontSize: 12, color: "var(--muted)" }}>
             Последние {items.length} записей
           </span>
         </div>
-        <p style={{ fontSize: 13, color: "hsl(var(--muted-foreground))", margin: "0 0 14px" }}>
+        <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 0 14px" }}>
           Все изменения статусов фиксируются автоматически при редактировании в Реестре.
         </p>
 
         {isLoading ? (
-          <div style={{ padding: "24px 0", textAlign: "center", color: "hsl(var(--muted-foreground))", fontSize: 13 }}>
+          <div style={{ padding: "24px 0", textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
             Загрузка...
           </div>
         ) : items.length === 0 ? (
-          <div style={{ padding: "32px 0", textAlign: "center", color: "hsl(var(--muted-foreground))", fontSize: 13 }}>
+          <div style={{ padding: "32px 0", textAlign: "center", color: "var(--muted)", fontSize: 13 }}>
             Изменений пока нет. Они появятся после обновления статусов в Реестре.
           </div>
         ) : (
@@ -78,20 +78,20 @@ export default function UpdatePage() {
               <div key={h.id} style={{
                 display: "flex", gap: 14, alignItems: "flex-start",
                 padding: "10px 0",
-                borderBottom: "1px solid hsl(var(--border))",
+                borderBottom: "1px solid var(--border)",
               }}>
-                <div style={{ flexShrink: 0, minWidth: 130, fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+                <div style={{ flexShrink: 0, minWidth: 130, fontSize: 12, color: "var(--muted)" }}>
                   {fmtDate(h.changed_at)}
                 </div>
-                <div style={{ flexShrink: 0, fontSize: 12, color: "hsl(var(--muted-foreground))" }}>
+                <div style={{ flexShrink: 0, fontSize: 12, color: "var(--muted)" }}>
                   Запись #{h.record_id}
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                   <StatusPill status={h.old_status} />
-                  <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>→</span>
+                  <span style={{ fontSize: 12, color: "var(--muted)" }}>→</span>
                   <StatusPill status={h.new_status} />
                   {h.comment && (
-                    <span style={{ fontSize: 12, color: "hsl(var(--muted-foreground))", fontStyle: "italic" }}>
+                    <span style={{ fontSize: 12, color: "var(--muted)", fontStyle: "italic" }}>
                       · {h.comment}
                     </span>
                   )}

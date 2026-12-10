@@ -225,8 +225,8 @@ function PartialFilterBadge() {
   return (
     <span style={{
       fontSize: 10, fontWeight: 500, padding: "2px 6px",
-      background: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))",
-      borderRadius: 4, border: "1px solid hsl(var(--border))",
+      background: "var(--surface-2)", color: "var(--muted)",
+      borderRadius: 4, border: "1px solid var(--border)",
       whiteSpace: "nowrap",
     }}>
       фильтр не применён
@@ -297,9 +297,9 @@ function AttentionBlock({ overdue, overdueOrgs, onDrillDown, onOpenRegions }: {
     <section className={`attention-grid${onOpenRegions ? "" : " attention-grid--single"}`} aria-label="Требуют внимания">
       <div className="card attention-card">
         <div className="attention-head">
-          <AlertTriangle size={16} color="hsl(var(--status-overdue))" style={{ alignSelf: "center" }} />
+          <AlertTriangle size={16} color="var(--status-overdue)" style={{ alignSelf: "center" }} />
           <span className="attention-title">Просрочки</span>
-          <span className="attention-num" style={{ color: overdue ? "hsl(var(--status-overdue))" : "hsl(var(--fg-meta))" }}>{overdue.toLocaleString("ru")}</span>
+          <span className="attention-num" style={{ color: overdue ? "var(--status-overdue)" : "var(--fg-meta)" }}>{overdue.toLocaleString("ru")}</span>
           <span className="attention-sub">в работе, срок истек</span>
         </div>
         {topOrgs.length > 0 && (
@@ -310,7 +310,7 @@ function AttentionBlock({ overdue, overdueOrgs, onDrillDown, onOpenRegions }: {
                 onClick={() => onDrillDown?.({ search: o.responsible_org, overdue: true })}
                 title={`${o.responsible_org}: открыть просроченные`}>
                 <span className="attention-row-name">{o.responsible_org}</span>
-                <span className="attention-row-meta" style={{ color: "hsl(var(--status-overdue))", fontWeight: 600 }}>{o.overdue_count} просрочено</span>
+                <span className="attention-row-meta" style={{ color: "var(--status-overdue)", fontWeight: 600 }}>{o.overdue_count} просрочено</span>
               </button>
             ))}
           </div>
@@ -327,11 +327,11 @@ function AttentionBlock({ overdue, overdueOrgs, onDrillDown, onOpenRegions }: {
       {onOpenRegions && (
         <div className="card attention-card">
           <div className="attention-head">
-            <MapPinned size={16} color="hsl(var(--accent))" style={{ alignSelf: "center" }} />
+            <MapPinned size={16} color="var(--accent)" style={{ alignSelf: "center" }} />
             <span className="attention-title">Регионы с низким исполнением</span>
             {mioLoading ? <span className="attention-sub">Загрузка…</span> : (
               <>
-                <span className="attention-num" style={{ color: "hsl(var(--fg-headline))" }}>{lowCount}</span>
+                <span className="attention-num" style={{ color: "var(--fg-headline)" }}>{lowCount}</span>
                 <span className="attention-sub">из {regions.length} регионов исполнили меньше половины</span>
               </>
             )}
@@ -345,7 +345,7 @@ function AttentionBlock({ overdue, overdueOrgs, onDrillDown, onOpenRegions }: {
                   <span className="attention-row-name">{r.region}</span>
                   <span className="attention-row-meta">
                     {r.done} из {r.total} · <b style={{ color: pctColor(r.pct) }}>{r.pct}%</b>
-                    {r.overdue > 0 && <> · <span style={{ color: "hsl(var(--status-overdue))", fontWeight: 600 }}>{r.overdue} просрочено</span></>}
+                    {r.overdue > 0 && <> · <span style={{ color: "var(--status-overdue)", fontWeight: 600 }}>{r.overdue} просрочено</span></>}
                   </span>
                 </button>
               ))}
@@ -464,9 +464,9 @@ function DashboardInner({
   );
 
   const progressItems = [
-    { label: "Исполнено",        val: stats.totals.done,                                  color: "hsl(var(--status-done))" },
-    { label: "В работе",         val: stats.totals.active + (stats.totals.rejected ?? 0), color: "hsl(var(--status-active))" },
-    { label: "Снято с контроля", val: stats.totals.excluded,                              color: "hsl(var(--status-excluded))" },
+    { label: "Исполнено",        val: stats.totals.done,                                  color: "var(--status-done)" },
+    { label: "В работе",         val: stats.totals.active + (stats.totals.rejected ?? 0), color: "var(--status-active)" },
+    { label: "Снято с контроля", val: stats.totals.excluded,                              color: "var(--status-excluded)" },
   ];
 
   const cycles = (stats.byCycleStatus ?? [])
@@ -501,7 +501,7 @@ function DashboardInner({
         <div className="progress-header">
           <span className="progress-header-title">Центр: общий прогресс исполнения</span>
           <span className="progress-header-stat">
-            {stats.totals.done} из {stats.totals.all} · <strong style={{ color: "hsl(var(--status-done))" }}>{overallPct}%</strong>
+            {stats.totals.done} из {stats.totals.all} · <strong style={{ color: "var(--status-done)" }}>{overallPct}%</strong>
           </span>
         </div>
         <div className="progress-bar-track">
@@ -517,7 +517,7 @@ function DashboardInner({
           {progressItems.map(({ label, val, color }) => (
             <div key={label} className="legend-item">
               <div className="legend-dot" style={{ background: color }} />
-              {label}: <strong style={{ color: "hsl(var(--fg-body))" }}>{val}</strong>
+              {label}: <strong style={{ color: "var(--fg-body)" }}>{val}</strong>
             </div>
           ))}
         </div>

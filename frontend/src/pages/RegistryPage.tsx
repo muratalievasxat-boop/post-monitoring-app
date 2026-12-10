@@ -86,17 +86,17 @@ function statusBadgeStyle(status?: string | null, clickable = false): React.CSSP
   const isOverdue = s.includes("не поддерживается") && !s.includes("исключ");
   const isExcluded = s.includes("исключ") || s.includes("снятия с контроля") || s.includes("для снятия");
 
-  const bg = isDone ? "hsl(var(--status-done-soft))"
-    : isWork ? "hsl(var(--status-active-soft))"
-    : isOverdue ? "hsl(var(--status-overdue-soft))"
-    : isExcluded ? "hsl(var(--status-excluded-soft))"
-    : "hsl(var(--bg-elevated))";
+  const bg = isDone ? "var(--status-done-soft)"
+    : isWork ? "var(--status-active-soft)"
+    : isOverdue ? "var(--status-overdue-soft)"
+    : isExcluded ? "var(--status-excluded-soft)"
+    : "var(--bg-elevated)";
 
-  const color = isDone ? "hsl(var(--status-done))"
-    : isWork ? "hsl(var(--status-active))"
-    : isOverdue ? "hsl(var(--status-overdue))"
-    : isExcluded ? "hsl(var(--status-excluded))"
-    : "hsl(var(--fg-meta))";
+  const color = isDone ? "var(--status-done)"
+    : isWork ? "var(--status-active)"
+    : isOverdue ? "var(--status-overdue)"
+    : isExcluded ? "var(--status-excluded)"
+    : "var(--fg-meta)";
 
   return {
     background: bg,
@@ -526,9 +526,9 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             style={{
               height: 28, padding: "0 12px",
               borderRadius: 14, fontSize: 12, fontWeight: 600, fontFamily: "inherit",
-              border: `1.5px solid ${includeCo ? "#2563eb" : "hsl(var(--border))"}`,
+              border: `1.5px solid ${includeCo ? "#2563eb" : "var(--border)"}`,
               background: includeCo ? "#eff6ff" : "transparent",
-              color: includeCo ? "#1d4ed8" : "hsl(var(--muted-foreground))",
+              color: includeCo ? "#1d4ed8" : "var(--muted)",
               cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5,
               transition: "all 0.15s",
             }}
@@ -590,7 +590,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
           {isMobile ? (
             <div className={`registry-cards${isRefetching ? " is-refetching" : ""}`}>
               {rows.length === 0 ? (
-                <div style={{ padding: "24px", textAlign: "center", fontSize: 13, color: "hsl(var(--fg-meta))" }}>
+                <div style={{ padding: "24px", textAlign: "center", fontSize: 13, color: "var(--fg-meta)" }}>
                   Нет данных для отображения
                 </div>
               ) : rows.map(item => (
@@ -665,8 +665,8 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                           <div style={{
                             position: "absolute", top: "calc(100% + 4px)", left: 0,
                             zIndex: 100,
-                            background: "hsl(var(--card))",
-                            border: "1px solid hsl(var(--border))",
+                            background: "var(--surface)",
+                            border: "1px solid var(--border)",
                             borderRadius: 8, padding: 4, minWidth: 210,
                             boxShadow: "0 4px 20px rgba(0,0,0,0.14)",
                           }}>
@@ -678,7 +678,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                                   padding: "5px 8px", cursor: "pointer", borderRadius: 6,
                                   display: "flex", alignItems: "center",
                                 }}
-                                onMouseEnter={e => (e.currentTarget.style.background = "hsl(var(--muted))")}
+                                onMouseEnter={e => (e.currentTarget.style.background = "var(--surface-2)")}
                                 onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                               >
                                 <span style={statusBadgeStyle(s)}>{s}</span>
@@ -806,16 +806,16 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                 <div className="record-value">
                   {di.responsible?.primary ? (
                     <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14, color: "hsl(var(--foreground))" }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, color: "var(--text)" }}>
                         {di.responsible.primary}
                       </span>
                       {di.responsible.co.length > 0 && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
-                          <span style={{ fontSize: 11, fontWeight: 600, color: "hsl(var(--muted-foreground))", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
                             Соисполнители:
                           </span>
                           {di.responsible.co.map((org, i) => (
-                            <span key={i} style={{ fontSize: 12, color: "hsl(var(--foreground))", background: "hsl(var(--muted))", borderRadius: 5, padding: "1px 7px" }}>
+                            <span key={i} style={{ fontSize: 12, color: "var(--text)", background: "var(--surface-2)", borderRadius: 5, padding: "1px 7px" }}>
                               {org}
                             </span>
                           ))}
@@ -868,28 +868,28 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             {/* ── История изменений ── */}
             <div style={{
               marginTop: 18, paddingTop: 14,
-              borderTop: "1px solid hsl(var(--border))",
+              borderTop: "1px solid var(--border)",
             }}>
-              <div style={{ fontWeight: 700, fontSize: 13, color: "hsl(var(--foreground))", marginBottom: 10 }}>
+              <div style={{ fontWeight: 700, fontSize: 13, color: "var(--text)", marginBottom: 10 }}>
                 История изменений статуса
               </div>
               {!historyData ? (
-                <div style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>Загрузка...</div>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>Загрузка...</div>
               ) : historyData.length === 0 ? (
-                <div style={{ fontSize: 12, color: "hsl(var(--muted-foreground))" }}>Изменений не зафиксировано</div>
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>Изменений не зафиксировано</div>
               ) : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
                   {historyData.map(h => (
                     <div key={h.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12 }}>
-                      <span style={{ color: "hsl(var(--muted-foreground))", flexShrink: 0, minWidth: 100 }}>
+                      <span style={{ color: "var(--muted)", flexShrink: 0, minWidth: 100 }}>
                         {fmtDate(h.changed_at)}
                       </span>
                       <span style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
                         <span style={miniStatusBadge(h.old_status)}>{h.old_status || "—"}</span>
-                        <span style={{ color: "hsl(var(--muted-foreground))" }}>→</span>
+                        <span style={{ color: "var(--muted)" }}>→</span>
                         <span style={miniStatusBadge(h.new_status)}>{h.new_status || "—"}</span>
                         {h.comment && (
-                          <span style={{ color: "hsl(var(--muted-foreground))", fontStyle: "italic" }}>
+                          <span style={{ color: "var(--muted)", fontStyle: "italic" }}>
                             · {h.comment}
                           </span>
                         )}

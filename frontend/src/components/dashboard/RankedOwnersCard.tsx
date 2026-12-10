@@ -125,7 +125,7 @@ export default function RankedOwnersCard({
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
             <span className="ro-title"><Users size={13} />Топ ведомств</span>
             {partialFilter && (
-              <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "hsl(var(--bg-elevated))", color: "hsl(var(--fg-meta))", borderRadius: 4, border: "1px solid hsl(var(--border-hair))", whiteSpace: "nowrap" }}>
+              <span style={{ fontSize: 10, fontWeight: 500, padding: "2px 6px", background: "var(--bg-elevated)", color: "var(--fg-meta)", borderRadius: 4, border: "1px solid var(--border-hair)", whiteSpace: "nowrap" }}>
                 фильтр не применён
               </span>
             )}
@@ -161,7 +161,7 @@ export default function RankedOwnersCard({
         {isLoading ? (
           <div>
             {Array.from({ length: PREVIEW }).map((_, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", borderBottom: "1px solid hsl(var(--border-hair))" }}>
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 16px", borderBottom: "1px solid var(--border-hair)" }}>
                 <div className="skeleton" style={{ width: 18, height: 12, borderRadius: 3, flexShrink: 0 }} />
                 <div className="skeleton" style={{ flex: 1, height: 14, borderRadius: 4 }} />
                 <div className="skeleton" style={{ width: 80, height: 6, borderRadius: 3 }} />
@@ -170,7 +170,7 @@ export default function RankedOwnersCard({
             ))}
           </div>
         ) : data.length === 0 ? (
-          <div style={{ padding: "24px 16px", textAlign: "center", fontSize: 13, color: "hsl(var(--fg-meta))" }}>
+          <div style={{ padding: "24px 16px", textAlign: "center", fontSize: 13, color: "var(--fg-meta)" }}>
             Недостаточно данных
           </div>
         ) : (
@@ -211,9 +211,9 @@ export default function RankedOwnersCard({
                 onClick={() => setExpanded((e) => !e)}
                 style={{
                   width: "100%", padding: "10px", textAlign: "center",
-                  fontSize: 12, fontWeight: 600, color: "hsl(var(--accent))",
+                  fontSize: 12, fontWeight: 600, color: "var(--accent)",
                   background: "transparent", border: "none",
-                  borderTop: "1px solid hsl(var(--border-hair))",
+                  borderTop: "1px solid var(--border-hair)",
                   cursor: "pointer",
                 }}
               >
@@ -231,26 +231,26 @@ export default function RankedOwnersCard({
           onClick={() => setPopover(null)}
         >
           <div
-            style={{ background: "hsl(var(--bg-card))", padding: "24px 20px 32px", borderRadius: "16px 16px 0 0", width: "100%", boxShadow: "0 -4px 24px rgba(0,0,0,0.2)" }}
+            style={{ background: "var(--bg-card)", padding: "24px 20px 32px", borderRadius: "16px 16px 0 0", width: "100%", boxShadow: "0 -4px 24px rgba(0,0,0,0.2)" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ fontWeight: 700, fontSize: 15, color: "hsl(var(--fg-headline))", marginBottom: 6 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, color: "var(--fg-headline)", marginBottom: 6 }}>
               {popover.org}
             </div>
-            <div style={{ fontSize: 13, color: "hsl(var(--fg-meta))", marginBottom: 20 }}>
+            <div style={{ fontSize: 13, color: "var(--fg-meta)", marginBottom: 20 }}>
               {popover.total} рек. · {popover.pct_done}% исп. · {popover.overdue} просрочены
             </div>
             {onItemClick && (
               <button
                 onClick={() => { onItemClick(popover.org); setPopover(null); }}
-                style={{ width: "100%", padding: "13px", background: "hsl(var(--accent))", color: "hsl(var(--bg-page))", border: "none", borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: "pointer" }}
+                style={{ width: "100%", padding: "13px", background: "var(--accent)", color: "var(--bg-page)", border: "none", borderRadius: 10, fontSize: 15, fontWeight: 600, cursor: "pointer" }}
               >
                 Открыть в реестре
               </button>
             )}
             <button
               onClick={() => setPopover(null)}
-              style={{ width: "100%", marginTop: 10, padding: "10px", background: "none", border: "1px solid hsl(var(--border-hair))", borderRadius: 10, fontSize: 14, cursor: "pointer", color: "hsl(var(--fg-meta))" }}
+              style={{ width: "100%", marginTop: 10, padding: "10px", background: "none", border: "1px solid var(--border-hair)", borderRadius: 10, fontSize: 14, cursor: "pointer", color: "var(--fg-meta)" }}
             >
               Закрыть
             </button>

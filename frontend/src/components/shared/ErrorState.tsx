@@ -18,19 +18,19 @@ export default function ErrorState({
       gap: 12,
       padding: '14px 16px',
       borderRadius: 10,
-      background: 'hsl(var(--card))',
-      border: '1px solid hsl(var(--border))',
-      borderLeft: '3px solid hsl(var(--status-overdue))',
+      background: 'var(--surface)',
+      border: '1px solid var(--border)',
+      borderLeft: '3px solid var(--status-overdue)',
     }}>
-      <div style={{ flexShrink: 0, marginTop: 1, color: 'hsl(var(--status-overdue))' }}>
+      <div style={{ flexShrink: 0, marginTop: 1, color: 'var(--status-overdue)' }}>
         <AlertOctagon size={18} strokeWidth={1.8} />
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 600, color: 'hsl(var(--foreground))', marginBottom: description ? 2 : 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)', marginBottom: description ? 2 : 0 }}>
           {title}
         </div>
         {description && (
-          <div style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{description}</div>
+          <div style={{ fontSize: 12, color: 'var(--muted)' }}>{description}</div>
         )}
       </div>
       {onRetry && (
@@ -43,12 +43,12 @@ export default function ErrorState({
             padding: '5px 12px',
             borderRadius: 6,
             flexShrink: 0,
-            border: '1px solid hsl(var(--border))',
+            border: '1px solid var(--border)',
             background: 'none',
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: 500,
-            color: 'hsl(var(--foreground))',
+            color: 'var(--text)',
           }}
         >
           <RefreshCw size={12} />
