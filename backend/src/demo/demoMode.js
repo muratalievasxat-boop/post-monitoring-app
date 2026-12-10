@@ -15,6 +15,7 @@ import {
   CASE_COMMENT_TEXTS, TD_SUMMARY_TEXTS,
 } from './demoData.js';
 import { TD_LIST } from '../lib/tdList.js';
+import { ensureEffectsTable, replaceEffects, classifyEffect } from '../lib/effects.js';
 
 export const DEMO_MODE = ['1', 'true', 'yes'].includes(String(process.env.DEMO_MODE || '').toLowerCase());
 export const DEMO_READONLY = DEMO_MODE && !['1', 'true', 'yes'].includes(String(process.env.DEMO_ALLOW_WRITES || '').toLowerCase());
@@ -263,5 +264,48 @@ export async function demoBeforeMigrations(pool) {
 
 export async function demoAfterMigrations(pool, state) {
   if (state === 'empty') await seedDemoData(pool);
+  await seedDemoEffects(pool);
   await syncDemoAccounts(pool);
+}
+
+// Условные эффекты рекомендаций для демо (раздел «Эффект» на Обзоре).
+// Создаются один раз: если таблица эффектов пуста. Значения вымышленные.
+export async function seedDemoEffects(pool, { log = console.log } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureEffectsTable(client);
+    const { rows: [{ n }] } = await client.query('SELECT count(*)::int AS n FROM recommendation_effects');
+    if (n > 0) { await client.query('COMMIT'); return; }
+    const r = makeRng(20261210);
+    const { rows: reg } = await client.query(
+      "SELECT seq_no, cycle FROM recommendations WHERE section = 'registry' AND seq_no IS NOT NULL ORDER BY seq_no");
+    const { rows: mio } = await client.query(
+      "SELECT region, mio_no FROM recommendations WHERE section = 'mio' AND mio_no IS NOT NULL ORDER BY region, mio_no");
+    const rows = [];
+    const make = (section, base) => {
+      const kind = r.weighted([['Срок', 35], ['Бюджет', 25], ['Штат', 20], ['Трудозатраты', 20]]);
+      let unit, before = null, after = null, magnitude = null, period = null;
+      if (kind === 'Срок') { unit = 'рабочих дней'; before = r.pick([10, 15, 20, 30, 45]); after = Math.max(1, Math.round(before * r.pick([0.3, 0.5, 0.6, 0.7]))); magnitude = before - after; }
+      else if (kind === 'Бюджет') { unit = 'млн тенге'; magnitude = r.int(5, 900); period = 'в год'; }
+      else if (kind === 'Штат') { unit = 'штатных единиц'; magnitude = r.int(1, 40); }
+      else { unit = 'человеко-часов'; magnitude = r.int(200, 6000); period = 'в год'; }
+      const cls = classifyEffect({ kind, unit, period, isSummary: false, magnitude, before, after });
+      rows.push({ section, ...base, kind_raw: kind, unit_raw: unit, value_before: before, value_after: after, magnitude, period,
+        is_summary: false, ...cls, quote: 'Условный пример: формулировка эффекта из анализа.', source_file: 'Условный анализ', confidence: 'высокая' });
+    };
+    for (const x of r.sample(reg, Math.round(reg.length * 0.3))) {
+      make('registry', { seq_no: x.seq_no, cycle: x.cycle });
+      if (r.chance(0.25)) make('registry', { seq_no: x.seq_no, cycle: x.cycle });
+    }
+    for (const x of r.sample(mio, Math.min(mio.length, 140))) make('mio', { cycle: 'МИО', org_or_region: x.region, doc_no: String(x.mio_no) });
+    await replaceEffects(client, rows);
+    await client.query('COMMIT');
+    log(`[demo] условные эффекты созданы: ${rows.length}`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
 }

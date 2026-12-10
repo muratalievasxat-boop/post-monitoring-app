@@ -1,5 +1,6 @@
 import express from 'express';
 import { getDashboardSummary, getStatusTrends, getActionQueue, getSphereCycleMatrix, getSphereTotals, getOwnersRanking, getCycleFunnel } from '../db/queries/recommendations.js';
+import { getEffectsSummary } from '../db/queries/effects.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -54,6 +55,16 @@ router.get('/owners-ranking', authMiddleware, nonTd, async (req, res) => {
   } catch (error) {
     console.error('owners-ranking error:', error);
     res.status(500).json({ error: 'Failed to load owners ranking' });
+  }
+});
+
+// Эффекты рекомендаций для Обзора. Роль monitor не видит раздел МИО.
+router.get('/effects', authMiddleware, nonTd, async (req, res) => {
+  try {
+    res.json(await getEffectsSummary({ includeMio: req.user?.role !== 'monitor' }));
+  } catch (error) {
+    console.error('effects error:', error);
+    res.status(500).json({ error: 'Failed to load effects' });
   }
 });
 

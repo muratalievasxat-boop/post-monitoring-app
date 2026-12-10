@@ -40,6 +40,8 @@ export interface RegistryDrillDown {
   type?: string
   /** Только просроченные: в работе и срок истек. */
   overdue?: boolean
+  /** Есть эффект по анализу: any или вид (budget, staff, labor, term). */
+  effect?: string
   /** Ответственное ведомство, без соисполнителей (как в рейтинге ведомств). */
   org?: string
   /** Сразу открыть карточку рекомендации. */

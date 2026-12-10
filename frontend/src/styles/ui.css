@@ -739,3 +739,50 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
 }
 .st-kpi-extra.st-ov-kpi-split { color: var(--muted); font-weight: 500; font-size: 12px; }
 .st-kpi-value.st-late-value { color: var(--late-text); }
+
+/* ── Обзор: эффекты, ведомства, циклы (10.12) ── */
+.st-eff-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.st-eff-table thead th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; text-align: left; padding: 6px 12px 8px 0; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.st-eff-table thead th .st-ov-mk { margin-right: 6px; }
+.st-eff-table tbody th, .st-eff-table td { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--border-row); vertical-align: top; text-align: left; }
+.st-eff-kind, .st-eff-cell { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; min-height: 40px; justify-content: center; cursor: pointer; color: var(--ink); }
+.st-eff-cell:disabled { cursor: default; }
+.st-eff-kind span, .st-eff-cell span { font-size: 12px; }
+.st-eff-kind:hover b, .st-eff-cell:not(:disabled):hover .st-eff-v { text-decoration: underline; color: var(--link); }
+.st-eff-kind:focus-visible, .st-eff-cell:focus-visible, .st-cbar-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.st-eff-v { font-family: var(--font-head); font-size: 17px; line-height: 22px; font-weight: 700; }
+.st-eff-top { color: var(--text); }
+.st-late-text { color: var(--late-text); }
+.st-eff-mio { margin: 0; font-size: 13px; line-height: 19px; color: var(--text); padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-ctl); }
+.st-eff-mio b { color: var(--ink); }
+.st-otable2 td.num, .st-otable2 th.num { text-align: right; padding-right: 16px; color: var(--muted); }
+.st-otable2 tbody th, .st-otable2 td { padding-top: 4px; padding-bottom: 4px; }
+.st-cbars { list-style: none; margin: 0; padding: 0; }
+.st-cbars li + li { border-top: 1px solid var(--border-row); }
+.st-cbar-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: 96px 40px minmax(0, 1fr) 92px; gap: 12px; align-items: center; min-height: 48px; font-size: 14px; color: var(--ink); }
+.st-cbar-row:hover .st-cbar-name { text-decoration: underline; color: var(--link); }
+.st-cbar-total { text-align: right; font-variant-numeric: tabular-nums; }
+.st-cbar { display: flex; gap: 2px; height: 26px; border-radius: 6px; overflow: hidden; background: var(--track); }
+.st-cbar-seg { display: flex; align-items: center; justify-content: center; flex-basis: 0; min-width: 3px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--on-map-0); }
+.st-cbar-seg.st-stack-seg--work, .st-cbar-seg.st-stack-seg--removed { color: var(--ink); }
+.st-cbar-seg.st-stack-seg--nosup { color: var(--surface); }
+.st-cbar-pct { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 767px) {
+  .st-eff-table thead { display: none; }
+  .st-eff-table, .st-eff-table tbody, .st-eff-table tr { display: block; width: 100%; }
+  .st-eff-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .st-eff-table tbody th, .st-eff-table td { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; border: 0; padding: 2px 0; }
+  .st-eff-table tbody th { display: block; }
+  .st-eff-table td::before { content: attr(data-label); font-size: 12px; color: var(--muted); align-self: center; }
+  .st-eff-cell, .st-eff-kind { min-height: 36px; }
+  .st-otable2 thead { display: none; }
+  .st-otable2, .st-otable2 tbody, .st-otable2 tr { display: block; width: 100%; }
+  .st-otable2 tr { padding: 8px 0; border-bottom: 1px solid var(--border-row); }
+  .st-otable2 tbody th, .st-otable2 td { display: inline-block; border: 0; padding: 0 12px 0 0; }
+  .st-otable2 tbody th { display: block; }
+  .st-otable2 td.num { display: none; }
+  .st-otable2 .st-otable-bar { width: 60px; }
+  .st-cbar-row { grid-template-columns: 70px minmax(0, 1fr) 44px; gap: 8px; }
+  .st-cbar-total { display: none; }
+  .st-cbar-pct .st-muted { display: none; }
+}

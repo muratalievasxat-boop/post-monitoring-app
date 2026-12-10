@@ -81,3 +81,10 @@ export function useInWorkRecs() {
 /** Срез Обзора: по какому статусу смотреть циклы, ведомства и сферы. */
 export type StatusMode = 'done' | 'work' | 'late';
 export const STATUS_MODES: StatusMode[] = ['done', 'work', 'late'];
+
+export function useNotSupportedRecs() {
+  return useQuery<RecLite[]>({
+    queryKey: ['/api/recommendations', 'all', 'not-supported'],
+    queryFn: () => fetchAllRecs(`status=${encodeURIComponent(NOT_SUPPORTED)}`),
+  });
+}

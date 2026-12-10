@@ -248,6 +248,8 @@ export async function listRecommendations(params) {
   const exec = params.exec || '';
   const includeCo = params.include_co === '1';
   const overdue = params.overdue === '1';
+  // Фильтр «есть эффект» (только реестр): any или вид эффекта; done/work сужают по статусу на стороне клиента.
+  const effect = src === REGISTRY && /^(any|budget|staff|labor|term)$/.test(String(params.effect || '')) ? String(params.effect) : '';
   const page = Math.max(Number(params.page || 1), 1);
   const limit = Math.min(Number(params.limit || params.pageSize || 100), 500);
   const offset = (page - 1) * limit;
@@ -304,6 +306,16 @@ export async function listRecommendations(params) {
   }
 
   if (overdue) where.push(src === MIO ? MIO_OVERDUE_SQL : REGISTRY_OVERDUE_SQL);
+
+  if (effect) {
+    const { rows: [t] } = await pool.query(`SELECT to_regclass('public.recommendation_effects') IS NOT NULL AS ok`);
+    if (!t.ok) where.push('false');
+    else {
+      let kindSql = '';
+      if (effect !== 'any') { values.push(effect); kindSql = ` and e.kind_key = $${values.length} and e.countable`; }
+      where.push(`exists (select 1 from recommendation_effects e where e.section = 'registry' and e.seq_no = ${src}.seq_no${kindSql})`);
+    }
+  }
 
   const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 
@@ -502,6 +514,7 @@ export async function getOwnersRanking(metric = 'volume', limit = 15) {
         count(*) filter (where r.status_normalized ilike 'исполнено%')::int as done,
         -- Просрочка считается по одному правилу во всей системе: «В работе» и срок истек.
         count(*) filter (where ${REGISTRY_OVERDUE_SQL.replace(/status_normalized/g, 'r.status_normalized').replace(/due_sort_key/g, 'r.due_sort_key').replace(/due_parse_failed/g, 'r.due_parse_failed')})::int as overdue,
+        coalesce(max(current_date - r.due_sort_key) filter (where ${REGISTRY_OVERDUE_SQL.replace(/status_normalized/g, 'r.status_normalized').replace(/due_sort_key/g, 'r.due_sort_key').replace(/due_parse_failed/g, 'r.due_parse_failed')}), 0)::int as oldest_overdue_days,
         coalesce(
           round(count(*) filter (where r.status_normalized ilike 'исполнено%')::numeric * 100
                 / nullif(count(*), 0))::int,
