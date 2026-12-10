@@ -1,5 +1,8 @@
 /* Debureau · «Степь» · дизайн-токены (светлая и тёмная темы) */
 :root{
+  /* Мобильная раскладка: высота нижней панели и нижний отступ безопасной зоны (iPhone, Safari). */
+  --bottom-nav-h:56px;
+  --safe-b:env(safe-area-inset-bottom, 0px);
   --font-head:'Montserrat',system-ui,sans-serif;   /* 600/700, заголовки, крупные цифры */
   --font-body:'Golos Text',system-ui,sans-serif;   /* 400/500/600, текст, таблицы; tabular-nums */
   --bg:#F7F5F0; --surface:#FFFFFF; --surface-2:#F1F6F5; --map-bg:#F1EFE7;
