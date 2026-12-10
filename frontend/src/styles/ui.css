@@ -931,3 +931,17 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
 }
 .st-fx-tr .st-fx-chip { white-space: normal; text-align: center; }
 .st-fx-time--done .st-fx-chip--done { background: var(--surface); }
+
+/* Загрузка эффектов (Импорт и экспорт) */
+.st-fx-import { max-width: 760px; }
+.st-fx-imp-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.st-fx-imp-tbl caption { text-align: left; font-size: 12px; font-weight: 600; color: var(--muted); padding-bottom: 6px; }
+.st-fx-imp-tbl th, .st-fx-imp-tbl td { padding: 7px 0; border-top: 1px solid var(--border-row); text-align: right; font-variant-numeric: tabular-nums; }
+.st-fx-imp-tbl th:first-child { text-align: left; font-weight: 500; color: var(--ink); }
+.st-fx-imp-tbl thead th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; border-top: 0; }
+.st-fx-imp-tbl td:nth-child(2) { color: var(--fx-strong); font-weight: 600; }
+.st-fx-journal ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.st-fx-journal li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-row); font-size: 13px; }
+.st-fx-journal li.is-undone b { text-decoration: line-through; color: var(--muted); }
+.st-fx-journal-t { display: flex; flex-direction: column; min-width: 0; }
+.st-fx-journal-t .st-muted { font-size: 12px; }

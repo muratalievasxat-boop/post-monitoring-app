@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { downloadWithAuth } from '@/lib/download';
 import { useI18n, type TKey } from '@/i18n';
 import { PageHeader, Card, CardHead, Button, Field } from '@/components/ui';
+import EffectsImportCard from '@/components/data/EffectsImportCard';
 
 interface Meta { spheres: string[]; cycles: string[]; statuses: string[]; execs: string[] }
 interface Summary {
@@ -35,6 +36,7 @@ export default function ExportPage({ user }: { user?: AuthUser }) {
         {isAdmin && <ImportCard />}
         <ExportCard />
       </div>
+      {isAdmin && <EffectsImportCard />}
     </div>
   );
 }

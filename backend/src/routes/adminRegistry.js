@@ -3,6 +3,8 @@ import multer from 'multer';
 import ExcelJS from 'exceljs';
 import { parseWorkbook, planImport, applyImport, summarize, ImportError } from '../lib/registryImport.js';
 import { pool } from '../db/pool.js';
+import { readEffectsWorkbook } from '../lib/effects.js';
+import { summarizeEffects, applyEffects, listEffectImports, undoEffectImport } from '../lib/effectsImport.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 
 
@@ -37,6 +39,54 @@ router.post('/import', requireRole('admin'), upload.single('file'), async (req, 
   } catch (e) {
     console.error('IMPORT ERROR:', e.message);
     return res.status(500).json({ error: 'Ошибка при импорте, изменения не применены' });
+  }
+});
+
+
+// ---------- ЭФФЕКТЫ ----------
+// POST /effects?dry_run=1 — итоги файла эффектов, база не меняется.
+// POST /effects           — загрузка: копия прежней таблицы в схеме backup, журнал effects_imports.
+// GET  /effects/imports   — журнал загрузок.  POST /effects/imports/:id/undo — отмена последней.
+router.post('/effects', requireRole('admin'), upload.single('file'), async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Файл не передан' });
+  const dryRun = req.query.dry_run === '1' || req.query.dry_run === 'true';
+  const fileName = Buffer.from(req.file.originalname || 'file.xlsx', 'latin1').toString('utf8');
+  let rows;
+  try {
+    rows = await readEffectsWorkbook(req.file.buffer);
+  } catch (e) {
+    console.error('EFFECTS PARSE ERROR:', e.message);
+    const known = /листа|колонок/.test(e.message);
+    return res.status(400).json({ error: known ? e.message : 'Не удалось прочитать файл. Сохраните его в Excel как .xlsx и загрузите снова.' });
+  }
+  if (!rows.length) return res.status(400).json({ error: 'На листе «Расчет по кейсам» нет строк с эффектами' });
+  try {
+    if (dryRun) return res.json({ dry_run: true, file_name: fileName, ...(await summarizeEffects(pool, rows)) });
+    const r = await applyEffects(pool, rows, { fileName, userEmail: req.user?.email });
+    console.log(`[effects] ${fileName}: ${rows.length} строк by ${req.user?.email}; backup ${r.backup || 'нет'}`);
+    return res.json({ ok: true, file_name: fileName, import_id: r.id, ...(await summarizeEffects(pool, rows)) });
+  } catch (e) {
+    console.error('EFFECTS IMPORT ERROR:', e.message);
+    return res.status(500).json({ error: 'Ошибка при загрузке эффектов, изменения не применены' });
+  }
+});
+
+router.get('/effects/imports', requireRole('admin'), async (_req, res) => {
+  try {
+    res.json(await listEffectImports(pool));
+  } catch (e) {
+    console.error('EFFECTS IMPORTS ERROR:', e.message);
+    res.status(500).json({ error: 'Не удалось загрузить журнал' });
+  }
+});
+
+router.post('/effects/imports/:id/undo', requireRole('admin'), async (req, res) => {
+  try {
+    res.json({ ok: true, ...(await undoEffectImport(pool, Number(req.params.id), { userEmail: req.user?.email })) });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    console.error('EFFECTS UNDO ERROR:', e.message);
+    res.status(500).json({ error: 'Ошибка при отмене, изменения не применены' });
   }
 });
 
