@@ -32,6 +32,7 @@ router.get('/summary', nonTd, async (_req, res) => {
         count(*) filter (where status_normalized = 'Исполнено частично')::int as partial,
         count(*) filter (where status_normalized ilike 'не поддерживается%' or status_normalized in ('Снято с контроля', 'Для снятия с контроля'))::int as excluded,
         count(*) filter (where ${OVERDUE})::int as overdue,
+        count(*) filter (where ${OVERDUE} and (${WORK} or status_normalized in ('Исполнено частично', 'Не исполнено')))::int as overdue_in_work,
         count(*) filter (where coalesce(btrim(status_normalized), '') in ('', 'Не указано'))::int as no_status,
         max(updated_at) as updated_at
       from mio_recommendations
