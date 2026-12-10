@@ -1,8 +1,8 @@
 import React from 'react';
-import { LayoutDashboard, Table2, History, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange, Landmark } from 'lucide-react';
+import { LayoutDashboard, Table2, History, Settings, Briefcase, LogOut, Users, BarChart2, CalendarRange, Landmark, ScrollText, ShieldCheck } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 
-export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau';
+export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
 
 interface SidebarProps {
   current: TabId;
@@ -22,6 +22,7 @@ const systemItems = [
   { id: 'update' as TabId, label: 'История изменений', icon: History,   adminOnly: false },
   { id: 'export' as TabId, label: 'Импорт и экспорт', icon: Settings,  adminOnly: false },
   { id: 'users'  as TabId, label: 'Пользователи',     icon: Users,     adminOnly: true },
+  { id: 'audit'  as TabId, label: 'Журнал действий',  icon: ScrollText, adminOnly: true },
 ];
 
 function userInitials(name: string): string {
@@ -148,6 +149,19 @@ export const Sidebar: React.FC<SidebarProps> = ({ current, onChange, user, onLog
               {user.name}
             </div>
             <div style={{ fontSize: 11, color: 'hsl(var(--fg-meta))', marginBottom: 6 }}>{user.role}</div>
+            <button
+              type="button"
+              onClick={() => onChange('security')}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none',
+                cursor: 'pointer', fontSize: 12, padding: 0, marginBottom: 6,
+                color: current === 'security' ? 'hsl(var(--fg-headline))' : 'hsl(var(--fg-meta))',
+              }}
+            >
+              <ShieldCheck size={13} />
+              Безопасность входа
+              {!user.mfa_enabled && <span title="Двухфакторный вход не подключен" style={{ width: 6, height: 6, borderRadius: 3, background: '#d97706', display: 'inline-block' }} />}
+            </button>
             <button
               type="button"
               onClick={onLogout}

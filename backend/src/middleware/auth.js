@@ -1,6 +1,8 @@
 import jwt from 'jsonwebtoken';
+import { createHash } from 'crypto';
 import { pool } from '../db/pool.js';
 import { demoWriteBlocked, DEMO_WRITE_ERROR } from '../demo/demoMode.js';
+import { mfaRequiredFor } from '../lib/accountSecurity.js';
 
 // Секрет подписи токенов обязателен. Значения по умолчанию нет намеренно:
 // известный секрет позволяет выпустить токен с любой ролью без пароля.
@@ -10,9 +12,13 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
   process.exit(1);
 }
 
+// Промежуточный токен между вводом пароля и кода подписывается отдельным
+// ключом: его нельзя предъявить вместо токена сессии.
+const MFA_TOKEN_SECRET = createHash('sha256').update(`${JWT_SECRET}:mfa-login-v1`).digest('hex');
+
 // Проверяет подпись токена и актуальное состояние учетной записи в базе:
-// отключенная запись или смененный пароль сразу аннулируют выданные токены,
-// роль и ТД берутся из базы, а не из токена.
+// отключенная запись, смененный пароль или выход из системы сразу аннулируют
+// выданные токены; роль и ТД берутся из базы, а не из токена.
 export async function authMiddleware(req, res, next) {
   const header = req.headers['authorization'] || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -23,24 +29,33 @@ export async function authMiddleware(req, res, next) {
   } catch {
     return res.status(401).json({ error: 'Недействительный токен' });
   }
+  if (payload.typ && payload.typ !== 'access') return res.status(401).json({ error: 'Недействительный токен' });
   try {
     const { rows } = await pool.query(
-      `SELECT id, email, name, role, td_name, is_active, must_change_password,
-              extract(epoch from password_changed_at)::bigint AS pwd_changed
+      `SELECT id, email, name, role, td_name, is_active, must_change_password, totp_enabled,
+              extract(epoch from password_changed_at)::bigint AS pwd_changed,
+              extract(epoch from tokens_valid_after)::bigint AS valid_after
          FROM users WHERE id = $1`,
       [payload.id]
     );
     const u = rows[0];
     if (!u || !u.is_active) return res.status(401).json({ error: 'Учетная запись отключена' });
-    if (u.pwd_changed && payload.iat && Number(payload.iat) < Number(u.pwd_changed)) {
-      return res.status(401).json({ error: 'Сессия устарела, войдите снова' });
+    const iat = Number(payload.iat || 0);
+    if ((u.pwd_changed && iat < Number(u.pwd_changed)) || (u.valid_after && iat < Number(u.valid_after))) {
+      return res.status(401).json({ error: 'Сессия завершена, войдите снова' });
     }
     req.user = { id: u.id, email: u.email, name: u.name, role: u.role, td_name: u.td_name };
     // Демо-копия: только просмотр, включая смену пароля.
     if (demoWriteBlocked(req)) return res.status(403).json({ error: DEMO_WRITE_ERROR, demo_readonly: true });
-    // До смены временного пароля доступны только /auth/me и /auth/change-password.
-    if (u.must_change_password && !req.originalUrl.startsWith('/api/auth/')) {
-      return res.status(403).json({ error: 'Необходимо сменить временный пароль', must_change_password: true });
+    // До смены временного пароля и подключения обязательного второго фактора
+    // доступны только маршруты /api/auth/*.
+    if (!req.originalUrl.startsWith('/api/auth/')) {
+      if (u.must_change_password) {
+        return res.status(403).json({ error: 'Необходимо сменить временный пароль', must_change_password: true });
+      }
+      if (!u.totp_enabled && mfaRequiredFor(u.role)) {
+        return res.status(403).json({ error: 'Подключите двухфакторный вход', mfa_setup_required: true });
+      }
     }
     next();
   } catch (e) {
@@ -57,4 +72,4 @@ export function requireRole(...roles) {
   };
 }
 
-export { JWT_SECRET };
+export { JWT_SECRET, MFA_TOKEN_SECRET };

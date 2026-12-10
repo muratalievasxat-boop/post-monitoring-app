@@ -11,6 +11,9 @@ import UsersPage from './pages/UsersPage'
 import DebureauPage from './pages/DebureauPage'
 import LoginPage, { type AuthUser } from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import MfaRequiredPage from './pages/MfaRequiredPage'
+import SecurityPage from './pages/SecurityPage'
+import AuditPage from './pages/AuditPage'
 import { Sidebar, type TabId } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { BottomNav } from './components/layout/BottomNav'
@@ -47,8 +50,8 @@ function loadAuth(): { token: string; user: AuthUser } | null {
   try { return { token, user: JSON.parse(raw) } } catch { return null }
 }
 
-const TD_ALLOWED_TABS: TabId[] = ['cases'];
-const MONITOR_ALLOWED_TABS: TabId[] = ['dashboard', 'registry'];
+const TD_ALLOWED_TABS: TabId[] = ['cases', 'security'];
+const MONITOR_ALLOWED_TABS: TabId[] = ['dashboard', 'registry', 'security'];
 
 export function App() {
   const [auth, setAuth] = useState<{ token: string; user: AuthUser } | null>(loadAuth)
@@ -82,7 +85,19 @@ export function App() {
     if (user.role === 'td') setTab('cases')
   }
 
+  function handleUserChange(patch: Partial<AuthUser>) {
+    setAuth(a => {
+      if (!a) return a
+      const user = { ...a.user, ...patch }
+      localStorage.setItem('user', JSON.stringify(user))
+      return { ...a, user }
+    })
+  }
+
   function handleLogout() {
+    // Сервер аннулирует все токены пользователя; ошибка сети не мешает выйти локально.
+    const token = localStorage.getItem('jwt')
+    if (token) fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
     localStorage.removeItem('jwt')
     localStorage.removeItem('user')
     setAuth(null)
@@ -120,6 +135,10 @@ export function App() {
     return <ChangePasswordPage user={auth.user} onChanged={handleLogin} onLogout={handleLogout} />
   }
 
+  if (auth.user.mfa_setup_required) {
+    return <MfaRequiredPage user={auth.user} onEnabled={u => handleUserChange({ ...u, mfa_setup_required: false })} onLogout={handleLogout} />
+  }
+
   const title =
     tab === 'dashboard' ? 'Дашборд'
     : tab === 'registry' ? 'Реестр'
@@ -129,6 +148,8 @@ export function App() {
     : tab === 'cycles' ? 'Циклы кейсов'
     : tab === 'users' ? 'Пользователи'
     : tab === 'debureau' ? 'Дебюрократизация МИО'
+    : tab === 'security' ? 'Безопасность входа'
+    : tab === 'audit' ? 'Журнал действий'
     : 'Импорт и экспорт'
 
   return (
@@ -170,6 +191,8 @@ export function App() {
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
+          {tab === 'security' && <SecurityPage onUserChange={handleUserChange} />}
+          {tab === 'audit' && auth.user.role === 'admin' && <AuditPage />}
           {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} intent={regionsIntent} onIntentApplied={() => setRegionsIntent(null)} />}
         </main>
       </section>

@@ -12,6 +12,11 @@ import authRouter from './routes/auth.js';
 import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
 import mioRouter from './routes/mio.js';
+import auditRouter from './routes/audit.js';
+import { ensureAuditSchema, auditMiddleware } from './lib/audit.js';
+import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
+import { securityHeaders } from './lib/securityHeaders.js';
+import { rateLimit } from './lib/rateLimit.js';
 import { ensureMioSchema } from './lib/mioSchema.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
@@ -35,12 +40,14 @@ if (corsOrigins.length) app.use(cors({ origin: corsOrigins }));
 app.use((_req, res, next) => {
   // Демо-копия закрыта от поисковых систем.
   if (DEMO_MODE) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+app.use(securityHeaders);
+// Общее ограничение частоты запросов к API с одного адреса (защита от перебора
+// и перегрузки). Вход и второй фактор ограничены отдельно и строже.
+app.use('/api/', rateLimit({ windowMs: 5 * 60 * 1000, max: parseInt(process.env.API_RATE_LIMIT || '1500', 10) || 1500 }));
 app.use(express.json({ limit: '1mb' }));
+app.use(auditMiddleware);
 
 app.get('/api/health', (_req, res) => {
   res.json(DEMO_MODE ? { ok: true, demo: true, readonly: DEMO_READONLY } : { ok: true });
@@ -70,6 +77,9 @@ app.use('/api/auth', authRouter);
 app.use('/api/cases', casesRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/mio', mioRouter);
+app.use('/api/audit', auditRouter);
+// Неизвестные адреса API: 404 в JSON, а не страница интерфейса.
+app.use('/api/', (_req, res) => res.status(404).json({ error: 'Не найдено' }));
 
 // Serve frontend in production
 const frontendDist = join(__dirname, '../../frontend/dist');
@@ -418,6 +428,13 @@ app.listen(port, async () => {
   await createTdSummariesTable();
   await createCasesExtended();
   await migrateUsersSecurity();
+  try {
+    await ensureAccountSecuritySchema(pool);
+    await ensureAuditSchema(pool);
+    console.log('[migration] account security and audit_log ready');
+  } catch (e) {
+    console.error('[migration] account security / audit_log failed:', e.message);
+  }
   await disableLeakedPasswordAccounts();
   await createInitialAdmin();
   await renameStatus();
