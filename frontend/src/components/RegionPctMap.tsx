@@ -165,11 +165,10 @@ export default function RegionPctMap({ rows, selected, onClickRegion, compact = 
             return (
               <path key={f.properties.name}
                 d={path(f.geometry) ?? ''}
-                fill={pctColor(s && s.total ? s.pct : null)}
+                style={{ fill: pctColor(s && s.total ? s.pct : null), cursor: "pointer", transition: "fill-opacity .12s" }}
                 fillOpacity={active ? 1 : 0.82}
                 stroke="white"
                 strokeWidth={0.8 / view.k}
-                style={{ cursor: 'pointer', transition: 'fill-opacity .12s' }}
                 onMouseMove={e => move(e, region)}
                 onClick={() => click(region)}
               />

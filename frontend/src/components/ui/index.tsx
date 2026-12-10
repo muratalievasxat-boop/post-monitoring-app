@@ -114,3 +114,54 @@ export function EmptyBlock({ children }: { children?: React.ReactNode }) {
   const { t } = useI18n();
   return <div className="st-state">{children ?? t('common.empty')}</div>;
 }
+
+/** Диалог: role="dialog", Escape закрывает, фокус переходит внутрь и возвращается обратно. */
+export function Dialog({ title, onClose, children, footer, size = 'md' }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; size?: 'md' | 'lg' }) {
+  const { t } = useI18n();
+  const ref = React.useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  React.useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null;
+    const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.st-dialog-x)');
+    (first ?? ref.current)?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      if (e.key === 'Tab' && ref.current) {
+        const els = [...ref.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')];
+        if (!els.length) return;
+        const a = els[0], z = els[els.length - 1];
+        if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+        else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div className="st-dialog-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className={`st-dialog st-dialog--${size}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
+        <div className="st-dialog-head">
+          <h2 className="st-h2" id={titleId}>{title}</h2>
+          <button type="button" className="st-icon-btn st-dialog-x" onClick={onClose} aria-label={t('common.close')}>×</button>
+        </div>
+        <div className="st-dialog-body">{children}</div>
+        {footer && <div className="st-dialog-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Пагинация «Страница N из M · Назад / Далее». */
+export function Pager({ page, pages, onPage, info }: { page: number; pages: number; onPage: (p: number) => void; info?: React.ReactNode }) {
+  const { t } = useI18n();
+  return (
+    <nav className="st-pager" aria-label={t('common.pagination')}>
+      <span className="st-pager-info">{info ?? t('common.pageOf', { page, pages })}</span>
+      <span className="st-pager-btns">
+        <Button size="sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>{t('common.prev')}</Button>
+        <Button size="sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>{t('common.next')}</Button>
+      </span>
+    </nav>
+  );
+}

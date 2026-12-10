@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import './styles.css'
-import DashboardPage from './pages/DashboardPage'
+import OverviewPage from './pages/OverviewPage'
 import RegistryPage from './pages/RegistryPage'
 import UpdatePage from './pages/UpdatePage'
 import ExportPage from './pages/ExportPage'
@@ -23,7 +23,7 @@ import { useDemo } from './lib/useDemo'
 import { PageHeader } from './components/ui'
 
 // Разделы, которые уже рисуют свой заголовок по макету.
-const OWN_HEADER = new Set<TabId>([])
+const OWN_HEADER = new Set<TabId>(['registry', 'dashboard'])
 
 export interface RegistryDrillDown {
   cycle?: string
@@ -208,10 +208,10 @@ export function App() {
           {/* Пока раздел не переведен на новый макет, заголовок страницы ставит каркас. */}
           {!OWN_HEADER.has(tab) && <div className="st-page st-page--legacy-head"><PageHeader title={t(pageKey)} /></div>}
           {tab === 'dashboard' && auth.user.role !== 'td' && (
-            <DashboardPage
+            <OverviewPage
               onDrillDown={handleDrillDown}
               onOpenRegions={auth.user.role === 'monitor' ? undefined : handleOpenRegions}
-              role={(auth.user.role === 'monitor' ? 'viewer' : auth.user.role) as 'admin' | 'analyst' | 'viewer'}
+              showRegions={auth.user.role !== 'monitor'}
             />
           )}
           {tab === 'registry' && auth.user.role !== 'td' && (

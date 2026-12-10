@@ -313,7 +313,8 @@ export async function listRecommendations(params) {
       seq_no,
       mio_no,
       ${src === MIO ? 'region,' : ''}
-      ${src === MIO ? 'due_sort_key,' : ''}
+      due_sort_key,
+      due_parse_failed,
       btrim(coalesce(record_type_normalized, '')) as record_type_normalized,
       btrim(coalesce(cycle, '')) as cycle,
       btrim(coalesce(sphere_normalized, '')) as sphere_normalized,
@@ -499,9 +500,8 @@ export async function getOwnersRanking(metric = 'volume', limit = 15) {
         rr.org_name as org,
         count(*)::int as total,
         count(*) filter (where r.status_normalized ilike 'исполнено%')::int as done,
-        count(*) filter (where (r.status_normalized ilike 'в работе%' or r.status_normalized = 'Не поддерживается')
-                             and r.due_sort_key < current_date
-                             and r.due_parse_failed is not true)::int as overdue,
+        -- Просрочка считается по одному правилу во всей системе: «В работе» и срок истек.
+        count(*) filter (where ${REGISTRY_OVERDUE_SQL.replace(/status_normalized/g, 'r.status_normalized').replace(/due_sort_key/g, 'r.due_sort_key').replace(/due_parse_failed/g, 'r.due_parse_failed')})::int as overdue,
         coalesce(
           round(count(*) filter (where r.status_normalized ilike 'исполнено%')::numeric * 100
                 / nullif(count(*), 0))::int,
@@ -559,7 +559,8 @@ export async function getSphereTotals() {
 }
 
 export async function getActionQueue(limit = 20) {
-  const activeWhere = `(r.status_normalized ilike 'в работе%' or r.status_normalized = 'Не поддерживается')`;
+  // Очередь просрочек: только «В работе», как KPI и фильтр «Только просроченные».
+  const activeWhere = `(r.status_normalized ilike 'в работе%')`;
 
   const [summaryRes, itemsRes] = await Promise.all([
     pool.query(`
