@@ -6,7 +6,7 @@ import { api } from '@/lib/api';
 import { downloadWithAuth } from '@/lib/download';
 import { useI18n, type TKey } from '@/i18n';
 import { PageHeader, Card, CardHead, Button, Field } from '@/components/ui';
-import EffectsImportCard from '@/components/data/EffectsImportCard';
+import EffectsImportCard from '@/components/effects/EffectsImportCard';
 
 interface Meta { spheres: string[]; cycles: string[]; statuses: string[]; execs: string[] }
 interface Summary {
