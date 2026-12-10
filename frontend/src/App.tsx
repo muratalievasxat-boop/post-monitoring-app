@@ -23,7 +23,7 @@ import { useDemo } from './lib/useDemo'
 import { PageHeader } from './components/ui'
 
 // Разделы, которые уже рисуют свой заголовок по макету.
-const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users'])
+const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard'])
 
 export interface RegistryDrillDown {
   cycle?: string
@@ -224,7 +224,7 @@ export function App() {
           {tab === 'update' && auth.user.role !== 'td' && <UpdatePage />}
           {tab === 'export' && auth.user.role !== 'td' && <ExportPage />}
           {tab === 'cases' && <CasesPage user={auth.user} />}
-          {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
+          {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage user={auth.user} />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
           {tab === 'security' && <SecurityPage onUserChange={handleUserChange} />}

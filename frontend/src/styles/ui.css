@@ -326,3 +326,59 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .st-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--late-border); background: var(--late-bg); border-radius: var(--r-ctl); color: var(--ink); font-size: 13px; }
 .st-confirm-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── Кейсы ТД ────────────────────────────────────────────── */
+.st-table tr.is-clickable { cursor: pointer; }
+.st-row-link { all: unset; cursor: pointer; font-weight: 600; color: var(--ink); line-height: 19px; }
+.st-row-link:hover { color: var(--link); text-decoration: underline; }
+.st-row-link:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 2px; }
+.st-cases-table .col-title { min-width: 260px; max-width: 420px; }
+.st-form-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-textarea { min-height: 0; height: auto; padding-top: 9px; padding-bottom: 9px; resize: vertical; line-height: 1.45; }
+.st-file { font: inherit; font-size: 13px; color: var(--text); min-height: 40px; }
+.st-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-files li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border: 1px solid var(--border-row); border-radius: var(--r-ctl); font-size: 13px; color: var(--ink); }
+.st-files li > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.st-info { display: flex; flex-direction: column; gap: 4px; }
+.st-info-value { font-size: 14px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
+.st-note { padding: 12px 14px; border-left: 4px solid var(--st-review); background: var(--st-review-soft); border-radius: var(--r-ctl); font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; }
+.st-comments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.st-comments li { padding: 10px 12px; background: var(--surface-2); border-radius: var(--r-ctl); }
+.st-comment-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 4px; font-size: 13px; color: var(--ink); }
+.st-case { display: flex; flex-direction: column; gap: 14px; }
+.st-case-meta { display: flex; gap: 6px 16px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
+.st-state b { color: var(--ink); }
+.st-state:has(> svg) { flex-direction: column; gap: 6px; }
+@media (max-width: 767px) { .st-form-grid--3 { grid-template-columns: minmax(0, 1fr); } }
+.st-cases-table td { vertical-align: middle; }
+.st-cases-table .st-row-link { font-weight: 500; }
+
+/* ── Аналитика кейсов ────────────────────────────────────── */
+.st-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.st-grid-2 > .st-card { padding-bottom: 20px; }
+.st-bars { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.st-bar-row { display: grid; grid-template-columns: 130px minmax(0, 1fr) 40px; align-items: center; gap: 12px; font-size: 13px; color: var(--ink); min-height: 18px; }
+.st-bar-track { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.st-bar-fill { display: block; height: 100%; border-radius: 4px; }
+.st-bar-fill--done { background: var(--st-done); }
+.st-bar-fill--work { background: var(--st-work); }
+.st-bar-fill--review { background: var(--st-review); }
+.st-bar-fill--late { background: var(--map-0); }
+.st-bar-fill--draft { background: color-mix(in srgb, var(--st-work) 55%, var(--track)); }
+.st-bar-value { text-align: right; font-variant-numeric: tabular-nums; }
+.st-decide { display: flex; flex-direction: column; }
+.st-callout { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 4px 14px; border-radius: var(--r-ctl); background: var(--active-bg); color: var(--ink); font-size: 14px; }
+.st-decide .st-bars { margin-bottom: 20px; }
+.st-share { display: inline-flex; align-items: center; gap: 12px; min-width: 150px; }
+.st-share .st-progress { width: 110px; height: 6px; }
+.st-rating td, .st-rating th { vertical-align: middle; }
+.st-rating tbody th { background: none; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--ink); white-space: normal; text-align: left; font-weight: 600; padding: 12px 14px 12px 20px; border-top: 1px solid var(--border-row); }
+.st-rating .col-summary { min-width: 220px; }
+.st-summary { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.st-table--compact td { padding: 10px 8px; }
+.st-table--compact td:first-child { padding-left: 0; }
+.st-table--compact td:last-child { padding-right: 0; }
+.st-page-actions .st-field { min-width: 0; flex: 0 1 auto; }
+.st-page-actions .st-select { width: auto; max-width: 200px; }
+@media (max-width: 1023px) { .st-grid-2 { grid-template-columns: minmax(0, 1fr); } }
+.st-rating tbody th { min-width: 200px; }
