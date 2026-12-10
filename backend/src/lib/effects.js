@@ -197,10 +197,11 @@ export function shorten(text, max = 110) {
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), 60)).replace(/[,;:.\s]+$/, '') + '…';
 }
 
-/** Читает лист «Расчет по кейсам» и возвращает строки для recommendation_effects. */
-export async function readEffectsWorkbook(filePath) {
+/** Читает лист «Расчет по кейсам» (путь к файлу или Buffer) и возвращает строки для recommendation_effects. */
+export async function readEffectsWorkbook(source) {
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.readFile(filePath);
+  if (Buffer.isBuffer(source)) await wb.xlsx.load(source);
+  else await wb.xlsx.readFile(source);
   const ws = wb.getWorksheet('Расчет по кейсам');
   if (!ws) throw new Error('В файле нет листа «Расчет по кейсам»');
   const head = {};
