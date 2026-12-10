@@ -130,6 +130,7 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, onOpenEffects
         </>
       )}
 
+      <div className="st-calm">
       <div className="st-fx-sec">
         <h2 className="st-fx-sec-t">{t('effects.execTitle')}</h2>
       </div>
@@ -148,6 +149,7 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, onOpenEffects
       {overdueQ.isLoading || inWorkQ.isLoading || nsQ.isLoading ? <LoadingBlock />
         : overdueQ.error || inWorkQ.error || nsQ.error ? <ErrorBlock onRetry={() => { overdueQ.refetch(); inWorkQ.refetch(); nsQ.refetch(); }} />
         : <CyclesCard summary={summaryQ.data!} overdue={overdueQ.data ?? []} inWork={inWorkQ.data ?? []} notSupported={nsQ.data ?? []} onDrillDown={onDrillDown} />}
+      </div>
     </div>
   );
 }

@@ -63,3 +63,13 @@
   --hero-a:#123B31; --hero-b:#11394A; --on-hero:#F2FAF5; --on-hero-2:rgba(242,250,245,.76); --hero-line:rgba(255,255,255,.14);
   --hero-good:#9FE8B4; --hero-bar:#8FE0A8;
 }
+
+/* Спокойная палитра нижней части Обзора (макет v7, 10.12): исполнение, ведомства, циклы. */
+:root{
+  --calm-done:#6FA585; --calm-work:#DCCB9C; --calm-late:#C8775D; --calm-late-text:#A4553D;
+  --calm-removed:#D9DDE1; --calm-nosup:#AEB6BF; --calm-track:#EFECE4;
+}
+[data-theme="dark"]{
+  --calm-done:#6DB287; --calm-work:#8F7F52; --calm-late:#D28A70; --calm-late-text:#E9A58C;
+  --calm-removed:#46525C; --calm-nosup:#6C7782; --calm-track:#22303A;
+}

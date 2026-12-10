@@ -61,7 +61,13 @@ export async function getEffectsOverview() {
   const kinds = {};
   for (const key of EFFECT_KINDS) {
     const k = { done: { value: 0, n: 0 }, work: { value: 0, n: 0 } };
-    for (const r of rows.filter(x => x.kind_key === key && x.grp !== 'other')) { k[r.grp].value += r.v; k[r.grp].n += 1; }
+    let top = null;
+    for (const r of rows.filter(x => x.kind_key === key && x.grp !== 'other')) {
+      k[r.grp].value += r.v; k[r.grp].n += 1;
+      if (!top || r.v > top.v) top = r;
+    }
+    // Крупнейшая рекомендация вида: подпись, когда реализованная часть пока мала.
+    k.top = top ? { ...recLink(top), value: top.v } : null;
     kinds[key] = k;
   }
   // Сроки не суммируются: средний выигрыш в днях на рекомендацию.
