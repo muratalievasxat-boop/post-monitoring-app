@@ -102,6 +102,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const [status, setStatus] = useState("");
   const [sphere, setSphere] = useState("");
   const [type, setType] = useState("");
+  const [effect, setEffect] = useState("");
   const [exec, setExec] = useState("");
   const [includeCo, setIncludeCo] = useState(true);
   const [page, setPage] = useState(1);
@@ -122,6 +123,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (drillDown.status !== undefined) setStatus(drillDown.status);
     if (drillDown.sphere !== undefined) setSphere(drillDown.sphere);
     if (drillDown.type !== undefined) setType(drillDown.type);
+    if (drillDown.effect !== undefined) setEffect(drillDown.effect);
     if (drillDown.overdue !== undefined) setOverdueFilter(drillDown.overdue);
     if (drillDown.org !== undefined) { setExec(drillDown.org); setIncludeCo(false); }
     if (drillDown.open) setDetailItem({ id: String(drillDown.open.id), seq_no: drillDown.open.seq_no != null ? String(drillDown.open.seq_no) : undefined });
@@ -137,11 +139,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (status) p.set("status", status);
     if (sphere) p.set("sphere", sphere);
     if (type) p.set("type", type);
+    if (effect && !isMio) p.set("effect", effect);
     if (exec) { p.set("exec", exec); if (includeCo) p.set("include_co", "1"); }
     if (overdueFilter) p.set("overdue", "1");
     if (isMio) { p.set("section", "mio"); if (region) p.set("region", region); }
     return p.toString();
-  }, [page, search, cycle, status, sphere, type, exec, includeCo, overdueFilter, isMio, region]);
+  }, [page, search, cycle, status, sphere, type, effect, exec, includeCo, overdueFilter, isMio, region]);
 
   useEffect(() => { setPage(1); setSelectedIds(new Set()); }, [region]);
 
@@ -188,7 +191,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const spheres = uniq(filters?.spheres);
   const cycles = uniq(filters?.cycles);
   const overdueCount = filters?.overdueCount;
-  const hasFilters = !!(search || cycle || status || sphere || type || exec || overdueFilter || (isMio && region));
+  const hasFilters = !!(search || cycle || status || sphere || type || effect || exec || overdueFilter || (isMio && region));
 
   const allSelected = rows.length > 0 && rows.every(r => selectedIds.has(r.id));
   const someSelected = !allSelected && rows.some(r => selectedIds.has(r.id));
@@ -223,7 +226,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   });
 
   function reset() {
-    setSearch(""); setCycle(""); setStatus(""); setSphere(""); setType("");
+    setSearch(""); setCycle(""); setStatus(""); setSphere(""); setType(""); setEffect("");
     setExec(""); setIncludeCo(true); setOverdueFilter(false); setPage(1); setSelectedIds(new Set());
     if (isMio) onRegionChange?.("");
   }
@@ -339,6 +342,16 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                 <select id={id} className="st-select" value={type} onChange={e => setF(setType)(e.target.value)}>
                   <option value="">{t('registry.allTypes')}</option>
                   {(filters?.types ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              )}
+            </Field>
+          )}
+          {!isMio && (
+            <Field label={t('registry.effect')} hideLabel>
+              {id => (
+                <select id={id} className="st-select" value={effect} onChange={e => setF(setEffect)(e.target.value)}>
+                  <option value="">{t('registry.effectAll')}</option>
+                  {(['any', 'budget', 'staff', 'term', 'docs', 'visits', 'time', 'reports', 'scale'] as const).map(k => <option key={k} value={k}>{t(`registry.effect_${k}`)}</option>)}
                 </select>
               )}
             </Field>

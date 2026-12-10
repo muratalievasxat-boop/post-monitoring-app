@@ -7,7 +7,7 @@ import { apiRequest } from '@/lib/queryClient';
 import { downloadWithAuth } from '@/lib/download';
 import { pctBucket, toRegionSummaries, type MioSummary, type RegionSummary } from '@/lib/debureau';
 import { useI18n, type TKey } from '@/i18n';
-import { PageHeader, Card, CardHead, Kpi, Progress, Button, Field, LoadingBlock, ErrorBlock } from '@/components/ui';
+import { PageHeader, Card, CardHead, Kpi, Progress, Button, Field, LoadingBlock, ErrorBlock, InfoHint } from '@/components/ui';
 import { TransferDialog, DedupeDialog, ImportPlansDialog } from '@/components/regions/MioTools';
 import type { AuthUser } from '@/pages/LoginPage';
 import type { RegistryDrillDown, RegionsIntent } from '@/App';
@@ -294,7 +294,7 @@ function StatusCard({ rows, region }: { rows: RegionSummary[]; region: string })
   ];
   return (
     <Card className="st-card-pad st-card-pad--b">
-      <CardHead title={region ? t('regions.statusTitleRegion', { region }) : t('regions.statusTitle')} subtitle={t('regions.statusSub')} />
+      <CardHead title={<>{region ? t('regions.statusTitleRegion', { region }) : t('regions.statusTitle')}<InfoHint text={t('regions.statusSub')} /></>} />
       <div className="st-bars">
         {items.map(x => (
           <div key={x.label} className="st-bar-row st-bar-row--pct">

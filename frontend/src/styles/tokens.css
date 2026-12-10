@@ -48,3 +48,15 @@
   --on-map-0:#0F171D; --on-map-25:#000000; --on-map-50:#FFFFFF; --on-map-75:#FFFFFF;
   color-scheme:dark;
 }
+
+/* Эффект рекомендаций (макет v5, 10.12): зеленый для достигнутого, градиент баннера. */
+:root{
+  --fx:#1F7A4D; --fx-strong:#155C39; --fx-soft:#E6F3EA; --fx-border:#BFDDC9;
+  --hero-a:#0E4F3C; --hero-b:#0B5F73; --on-hero:#FFFFFF; --on-hero-2:rgba(255,255,255,.80); --hero-line:rgba(255,255,255,.18);
+  --hero-good:#B9F2C9; --hero-bar:#8FE0A8;
+}
+[data-theme="dark"]{
+  --fx:#5CC27A; --fx-strong:#8FDCA5; --fx-soft:#16302A; --fx-border:#28513F;
+  --hero-a:#123B31; --hero-b:#11394A; --on-hero:#F2FAF5; --on-hero-2:rgba(242,250,245,.76); --hero-line:rgba(255,255,255,.14);
+  --hero-good:#9FE8B4; --hero-bar:#8FE0A8;
+}
