@@ -1,167 +1,149 @@
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { RefreshCw, Plus, Lock, Unlock } from 'lucide-react';
+import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { apiRequest } from '@/lib/queryClient';
+import { useI18n, formatDate } from '@/i18n';
+import { PageHeader, Card, CardHead, Button, Field, Dialog, LoadingBlock, ErrorBlock, EmptyBlock } from '@/components/ui';
 
-interface CycleRow {
-  id: number;
-  name: string;
-  is_open: boolean;
-  start_date: string | null;
-  end_date: string | null;
-}
+interface CycleRow { id: number; name: string; is_open: boolean; start_date: string | null; end_date: string | null }
+interface Stats { totals: { total: number; accepted: number } }
 
-function authFetch(url: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('jwt');
-  return fetch(url, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(options.headers as Record<string, string> ?? {}) },
-  });
-}
-
-function fmtDate(iso: string | null) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-function inputStyle(): React.CSSProperties {
-  return {
-    width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
-    border: '1px solid var(--border)', background: 'var(--bg)',
-    color: 'var(--text)', boxSizing: 'border-box',
-  };
-}
-
+/** Циклы кейсов: текущий цикл, список циклов, открытие и закрытие приема, создание цикла. */
 export default function CyclesPage() {
+  const { t } = useI18n();
   const qc = useQueryClient();
+  const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState({ name: '', start_date: '', end_date: '' });
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ cycle: CycleRow; action: 'open' | 'close' } | null>(null);
 
-  const { data: cycles = [], isLoading } = useQuery<CycleRow[]>({
+  const { data: cycles = [], isLoading, error, refetch } = useQuery<CycleRow[]>({
     queryKey: ['/api/cases/cycles'],
-    queryFn: () => authFetch('/api/cases/cycles').then(r => r.json()),
+    queryFn: () => apiRequest('GET', '/api/cases/cycles').then(r => r.json()),
   });
-
-  const openMutation = useMutation({
-    mutationFn: (id: number) =>
-      authFetch(`/api/cases/cycles/${id}/open`, { method: 'PATCH' }).then(r => r.json()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['/api/cases/cycles'] }),
+  const stats = useQueries({
+    queries: cycles.map(c => ({
+      queryKey: ['/api/cases/stats', c.id],
+      queryFn: () => apiRequest('GET', `/api/cases/stats?cycle_id=${c.id}`).then(r => r.json()) as Promise<Stats>,
+    })),
   });
+  const statOf = (i: number) => stats[i]?.data?.totals;
 
-  const closeMutation = useMutation({
-    mutationFn: (id: number) =>
-      authFetch(`/api/cases/cycles/${id}/close`, { method: 'PATCH' }).then(r => r.json()),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['/api/cases/cycles'] }),
+  const toggle = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'open' | 'close' }) => apiRequest('PATCH', `/api/cases/cycles/${id}/${action}`).then(r => r.json()),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/cases/cycles'] }); setConfirm(null); },
   });
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      authFetch('/api/cases/cycles', { method: 'POST', body: JSON.stringify(form) }).then(async r => {
-        if (!r.ok) { const d = await r.json(); throw new Error(d.error ?? 'Ошибка'); }
-        return r.json();
-      }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['/api/cases/cycles'] });
-      setForm({ name: '', start_date: '', end_date: '' });
-      setFormError(null);
+  const create = useMutation({
+    mutationFn: async () => {
+      const r = await apiRequest('POST', '/api/cases/cycles', form);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? t('common.error'));
+      return r.json();
     },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/cases/cycles'] }); setForm({ name: '', start_date: '', end_date: '' }); setFormError(null); setCreateOpen(false); },
     onError: (e: Error) => setFormError(e.message),
   });
 
+  const currentIdx = cycles.findIndex(c => c.is_open);
+  const current = currentIdx >= 0 ? cycles[currentIdx] : null;
+  const cs = currentIdx >= 0 ? statOf(currentIdx) : undefined;
+  const daysLeft = current?.end_date ? Math.ceil((new Date(current.end_date).getTime() - Date.now()) / 86_400_000) : null;
+
   return (
-    <div className="content" style={{ gap: 16, maxWidth: 800 }}>
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 18 }}>
-          <RefreshCw size={16} style={{ color: 'var(--muted)' }} />
-          <span style={{ fontWeight: 700, fontSize: 15 }}>Циклы сбора кейсов</span>
-        </div>
+    <div className="st-page">
+      <PageHeader title={t('cycles.title')} subtitle={t('cycles.subtitle')}
+        actions={<Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} aria-hidden="true" />{t('cycles.newCycle')}</Button>} />
 
-        {isLoading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Загрузка...</div>
-        ) : cycles.length === 0 ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--muted)', fontSize: 13 }}>Циклов нет</div>
-        ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                {['Название', 'Статус', 'Начало', 'Конец', ''].map((h, i) => (
-                  <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontSize: 11, fontWeight: 600, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {cycles.map(cy => (
-                <tr key={cy.id} style={{ borderBottom: '1px solid var(--border)' }}>
-                  <td style={{ padding: '10px 10px', fontWeight: 600 }}>{cy.name}</td>
-                  <td style={{ padding: '10px 10px' }}>
-                    <span style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 4,
-                      fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 6,
-                      background: cy.is_open ? '#dcfce7' : '#f1f5f9',
-                      color: cy.is_open ? '#15803d' : '#64748b',
-                      border: `1px solid ${cy.is_open ? '#86efac' : '#cbd5e1'}`,
-                    }}>
-                      {cy.is_open ? <><Unlock size={10} />Открыт</> : <><Lock size={10} />Закрыт</>}
-                    </span>
-                  </td>
-                  <td style={{ padding: '10px 10px', color: 'var(--muted)' }}>{fmtDate(cy.start_date)}</td>
-                  <td style={{ padding: '10px 10px', color: 'var(--muted)' }}>{fmtDate(cy.end_date)}</td>
-                  <td style={{ padding: '10px 10px' }}>
-                    {cy.is_open ? (
-                      <button
-                        onClick={() => closeMutation.mutate(cy.id)}
-                        disabled={closeMutation.isPending}
-                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #fca5a5', background: '#fef2f2', color: '#dc2626', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
-                        Закрыть
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => openMutation.mutate(cy.id)}
-                        disabled={openMutation.isPending}
-                        style={{ padding: '5px 12px', borderRadius: 6, border: '1px solid #86efac', background: '#f0fdf4', color: '#15803d', fontSize: 12, cursor: 'pointer', fontWeight: 500 }}>
-                        Открыть
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {isLoading ? <LoadingBlock /> : error ? <ErrorBlock onRetry={() => refetch()} /> : (
+        <>
+          <Card className="st-cycle-current">
+            <div className="st-label">{t('cycles.current')}</div>
+            {current ? (
+              <>
+                <div className="st-cycle-name">
+                  <span className="st-num">{current.name}</span>
+                  <span className="st-muted">{t('cycles.period', { from: formatDate(current.start_date) || '…', to: formatDate(current.end_date) || '…' })}</span>
+                </div>
+                <p className="st-cycle-text">
+                  {daysLeft != null && (daysLeft >= 0
+                    ? <b>{t('cycles.daysLeft', { n: daysLeft })} </b>
+                    : <b className="st-late">{t('cycles.ended', { date: formatDate(current.end_date) })} </b>)}
+                  {cs && t('cycles.submitted', { n: cs.total, a: cs.accepted })}
+                </p>
+              </>
+            ) : <p className="st-cycle-text">{t('cycles.noCurrent')}</p>}
+          </Card>
 
-      {/* Create new cycle */}
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <Plus size={16} style={{ color: 'var(--muted)' }} />
-          <span style={{ fontWeight: 700, fontSize: 14 }}>Создать цикл</span>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 10, marginBottom: 12 }}>
-          <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Название *</label>
-            <input style={inputStyle()} placeholder="Цикл X" value={form.name}
-              onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+          <Card className="st-card--flush">
+            <div className="st-card-pad"><CardHead title={t('cycles.all')} subtitle={t('cycles.allNote')} /></div>
+            {cycles.length === 0 ? <EmptyBlock>{t('cycles.empty')}</EmptyBlock> : (
+              <div className="st-table-wrap">
+                <table className="st-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{t('cycles.colCycle')}</th>
+                      <th scope="col">{t('cycles.colPeriod')}</th>
+                      <th scope="col">{t('cycles.colStatus')}</th>
+                      <th scope="col" className="num">{t('cycles.colShare')}</th>
+                      <th scope="col" className="num">{t('cycles.colSubmitted')}</th>
+                      <th scope="col" className="num">{t('cycles.colAccepted')}</th>
+                      <th scope="col"><span className="st-sr-only">{t('cycles.colActions')}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cycles.map((c, i) => {
+                      const s = statOf(i);
+                      return (
+                        <tr key={c.id}>
+                          <td><b>{c.name}</b></td>
+                          <td>{t('cycles.period', { from: formatDate(c.start_date) || '…', to: formatDate(c.end_date) || '…' })}</td>
+                          <td><span className="st-status-line"><span className={`st-mk st-mk--${c.is_open ? 'done' : 'work'}`} aria-hidden="true" />{c.is_open ? t('cycles.open') : t('cycles.closed')}</span></td>
+                          <td className="num">{s && s.total ? `${Math.round(s.accepted / s.total * 100)}%` : t('common.dash')}</td>
+                          <td className="num">{s?.total ?? t('common.dash')}</td>
+                          <td className="num">{s?.accepted ?? t('common.dash')}</td>
+                          <td className="num">
+                            <Button size="sm" variant={c.is_open ? 'danger' : 'secondary'} onClick={() => setConfirm({ cycle: c, action: c.is_open ? 'close' : 'open' })}>
+                              {c.is_open ? t('cycles.doClose') : t('cycles.doOpen')}
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
+
+      {confirm && (
+        <Dialog title={confirm.action === 'close' ? t('cycles.doClose') : t('cycles.doOpen')} onClose={() => setConfirm(null)}
+          footer={<>
+            <Button onClick={() => setConfirm(null)}>{t('common.cancel')}</Button>
+            <Button variant={confirm.action === 'close' ? 'danger' : 'primary'} disabled={toggle.isPending}
+              onClick={() => toggle.mutate({ id: confirm.cycle.id, action: confirm.action })}>{t('common.confirm')}</Button>
+          </>}>
+          <p className="st-dialog-text">{t(confirm.action === 'close' ? 'cycles.confirmClose' : 'cycles.confirmOpen', { name: confirm.cycle.name })}</p>
+        </Dialog>
+      )}
+
+      {createOpen && (
+        <Dialog title={t('cycles.createTitle')} onClose={() => setCreateOpen(false)}
+          footer={<>
+            <Button onClick={() => setCreateOpen(false)}>{t('common.cancel')}</Button>
+            <Button variant="primary" disabled={!form.name.trim() || create.isPending} onClick={() => create.mutate()}>
+              {create.isPending ? t('cycles.creating') : t('cycles.create')}
+            </Button>
+          </>}>
+          <Field label={t('cycles.fName')} error={formError}>
+            {(id, d) => <input id={id} aria-describedby={d} className="st-input" required value={form.name} placeholder={t('cycles.fNamePh')} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />}
+          </Field>
+          <div className="st-form-grid">
+            <Field label={t('cycles.fStart')}>{id => <input id={id} type="date" className="st-input" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} />}</Field>
+            <Field label={t('cycles.fEnd')}>{id => <input id={id} type="date" className="st-input" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} />}</Field>
           </div>
-          <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Начало</label>
-            <input style={inputStyle()} type="date" value={form.start_date}
-              onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} />
-          </div>
-          <div>
-            <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', display: 'block', marginBottom: 4 }}>Конец</label>
-            <input style={inputStyle()} type="date" value={form.end_date}
-              onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} />
-          </div>
-        </div>
-        {formError && (
-          <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 10 }}>{formError}</div>
-        )}
-        <button
-          onClick={() => createMutation.mutate()}
-          disabled={!form.name.trim() || createMutation.isPending}
-          style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: !form.name.trim() ? 0.5 : 1 }}>
-          {createMutation.isPending ? 'Создание...' : 'Создать цикл'}
-        </button>
-      </div>
+        </Dialog>
+      )}
     </div>
   );
 }

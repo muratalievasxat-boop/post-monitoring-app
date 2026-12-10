@@ -185,6 +185,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-filter-row .st-select { width: auto; max-width: 140px; }
 .st-filter-row > .st-field:not(:first-child) { flex: 0 0 auto; }
 .st-filter-row .st-select--wide { max-width: 160px; }
+.st-filter-row .st-select--auto { max-width: none; }
 .st-filter-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .st-filter-meta b { color: var(--ink); }
 .st-inline-check { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; min-height: 40px; cursor: pointer; }
@@ -292,3 +293,36 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-low-all { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; min-height: 40px; }
 @media (max-width: 1279px) { .st-ov-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) { .st-ov-kpis, .st-ov-kpis--2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── История ─────────────────────────────────────────────── */
+.st-hist-table .col-time { width: 80px; color: var(--muted); }
+.st-hist-table .col-rec { width: 110px; }
+.st-day-row th { background: var(--bg); text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--ink); padding-top: 12px; padding-bottom: 8px; border-top: 1px solid var(--border-row); }
+.st-change { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--muted); }
+.st-change .st-status { color: var(--ink); }
+
+/* ── Циклы ───────────────────────────────────────────────── */
+.st-card-pad { padding: 16px 20px 4px; }
+.st-cycle-current { display: flex; flex-direction: column; gap: 6px; border-left: 4px solid var(--primary); }
+.st-cycle-name { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.st-cycle-name .st-num { font-size: 26px; line-height: 32px; }
+.st-cycle-text { margin: 0; font-size: 14px; color: var(--text); }
+.st-dialog-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text); }
+.st-table td.num, .st-table th.num { text-align: right; }
+
+/* ── Пользователи ────────────────────────────────────────── */
+.st-flags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.st-flag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 18px; font-weight: 600; border: 1px solid var(--border); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+.st-flag--late { color: var(--late-text); background: var(--late-bg); border-color: var(--late-border); }
+.st-flag--warn { color: var(--ink); background: var(--st-review-soft); border-color: var(--st-review); }
+.st-icon-btn--late { color: var(--late-text); border-color: transparent; background: transparent; }
+.st-icon-btn--late:hover { background: var(--late-bg); }
+.st-nowrap { white-space: nowrap; }
+.st-pager-info { color: var(--muted); }
+.st-table tr.is-muted td { color: var(--muted); }
+.st-form { display: flex; flex-direction: column; gap: 14px; }
+.st-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-row); }
+.st-sec h3, .st-h { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); font-family: var(--font-head); }
+.st-btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.st-confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--late-border); background: var(--late-bg); border-radius: var(--r-ctl); color: var(--ink); font-size: 13px; }
+.st-confirm-btns { display: flex; gap: 8px; flex-wrap: wrap; }
