@@ -11,9 +11,16 @@ import UsersPage from './pages/UsersPage'
 import DebureauPage from './pages/DebureauPage'
 import LoginPage, { type AuthUser } from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
-import { Sidebar, type TabId } from './components/layout/Sidebar'
+import { Sidebar } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { BottomNav } from './components/layout/BottomNav'
+import { useI18n } from './i18n'
+import { canOpen, defaultTab, hashFor, routeById, tabFromHash, type TabId } from './lib/routes'
+import { useDemo } from './lib/useDemo'
+import { PageHeader } from './components/ui'
+
+// Разделы, которые уже рисуют свой заголовок по макету.
+const OWN_HEADER = new Set<TabId>([])
 
 export interface RegistryDrillDown {
   cycle?: string
@@ -36,7 +43,7 @@ export interface RegionsIntent {
 // Прокрутка страницы в начало. На компьютере прокручивается контейнер раздела
 // (main.page-content), на телефоне окно; сбрасываем все три.
 function scrollToTop() {
-  for (const el of document.querySelectorAll<HTMLElement>('.page-content, .main')) el.scrollTop = 0
+  for (const el of document.querySelectorAll<HTMLElement>('.st-content')) el.scrollTop = 0
   window.scrollTo({ top: 0 })
 }
 
@@ -47,15 +54,21 @@ function loadAuth(): { token: string; user: AuthUser } | null {
   try { return { token, user: JSON.parse(raw) } } catch { return null }
 }
 
-const TD_ALLOWED_TABS: TabId[] = ['cases'];
-const MONITOR_ALLOWED_TABS: TabId[] = ['dashboard', 'registry'];
 
 export function App() {
   const [auth, setAuth] = useState<{ token: string; user: AuthUser } | null>(loadAuth)
-  const [tab, setTab] = useState<TabId>(() => {
-    const a = loadAuth();
-    return a?.user.role === 'td' ? 'cases' : 'dashboard';
+  const { t } = useI18n()
+  const demo = useDemo()
+  // Раздел берется из адреса (#overview, #registry ...); недоступный роли раздел не открывается.
+  const [tab, setTabState] = useState<TabId>(() => {
+    const role = loadAuth()?.user.role
+    const fromHash = tabFromHash(window.location.hash)
+    return fromHash && canOpen(role, fromHash) ? fromHash : defaultTab(role)
   })
+  const setTab = useCallback((next: TabId) => {
+    setTabState(next)
+    if (window.location.hash !== hashFor(next)) window.history.pushState(null, '', hashFor(next))
+  }, [])
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     return (localStorage.getItem('theme') as 'light' | 'dark') || 'light'
   })
@@ -75,23 +88,44 @@ export function App() {
 
   const closeSidebar = useCallback(() => setSidebarOpen(false), [])
 
+  // Назад/вперед в браузере и ручной ввод адреса.
+  useEffect(() => {
+    const onHash = () => {
+      const next = tabFromHash(window.location.hash)
+      const role = auth?.user.role
+      if (next && canOpen(role, next)) { setTabState(next); requestAnimationFrame(scrollToTop) }
+    }
+    window.addEventListener('popstate', onHash)
+    window.addEventListener('hashchange', onHash)
+    return () => { window.removeEventListener('popstate', onHash); window.removeEventListener('hashchange', onHash) }
+  }, [auth?.user.role])
+
+  // Закрыть выдвижное меню клавишей Escape.
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSidebarOpen(false) }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [sidebarOpen])
+
   function handleLogin(token: string, user: AuthUser) {
     localStorage.setItem('jwt', token)
     localStorage.setItem('user', JSON.stringify(user))
     setAuth({ token, user })
-    if (user.role === 'td') setTab('cases')
+    const fromHash = tabFromHash(window.location.hash)
+    setTab(fromHash && canOpen(user.role, fromHash) ? fromHash : defaultTab(user.role))
   }
 
   function handleLogout() {
     localStorage.removeItem('jwt')
     localStorage.removeItem('user')
     setAuth(null)
-    setTab('dashboard')
+    setTabState('dashboard')
+    window.history.replaceState(null, '', window.location.pathname)
   }
 
   function handleTabChange(newTab: TabId) {
-    if (auth?.user.role === 'td' && !TD_ALLOWED_TABS.includes(newTab)) return;
-    if (auth?.user.role === 'monitor' && !MONITOR_ALLOWED_TABS.includes(newTab)) return;
+    if (!canOpen(auth?.user.role, newTab)) return;
     setTab(newTab);
     setSidebarOpen(false);
     // Переход через меню открывает раздел с начала, а не с места прокрутки прошлого раздела.
@@ -120,24 +154,15 @@ export function App() {
     return <ChangePasswordPage user={auth.user} onChanged={handleLogin} onLogout={handleLogout} />
   }
 
-  const title =
-    tab === 'dashboard' ? 'Дашборд'
-    : tab === 'registry' ? 'Реестр'
-    : tab === 'update' ? 'История изменений'
-    : tab === 'cases' ? 'Кейсы ТД'
-    : tab === 'cases-dashboard' ? 'Аналитика кейсов'
-    : tab === 'cycles' ? 'Циклы кейсов'
-    : tab === 'users' ? 'Пользователи'
-    : tab === 'debureau' ? 'Дебюрократизация МИО'
-    : 'Импорт и экспорт'
+  const route = routeById(tab)
+  const groupKey = route ? (`nav.groups.${route.group}` as const) : undefined
+  const pageKey = route?.label ?? 'nav.overview'
 
   return (
-    <div className="app-shell">
-      <div
-        className={`sidebar-backdrop${sidebarOpen ? ' sidebar-backdrop--visible' : ''}`}
-        onClick={closeSidebar}
-      />
-      <Sidebar current={tab} onChange={handleTabChange} user={auth.user} onLogout={handleLogout} isOpen={sidebarOpen} />
+    <div className="st-shell">
+      <a className="st-skip" href="#st-content" onClick={e => { e.preventDefault(); document.getElementById('st-content')?.focus() }}>{t('app.skipToContent')}</a>
+      <div className={`st-backdrop${sidebarOpen ? ' is-visible' : ''}`} onClick={closeSidebar} aria-hidden="true" />
+      <Sidebar current={tab} onChange={handleTabChange} user={auth.user} isOpen={sidebarOpen} onClose={closeSidebar} demo={demo} />
       {auth.user.role !== 'td' && (
         <BottomNav
           current={tab}
@@ -147,9 +172,21 @@ export function App() {
           isDrawerOpen={sidebarOpen}
         />
       )}
-      <section className="main">
-        <Topbar title={title} theme={theme} onToggleTheme={() => setTheme(t => t === 'light' ? 'dark' : 'light')} onMenuToggle={() => setSidebarOpen(o => !o)} user={auth.user} />
-        <main className="page-content">
+      <section className="st-main">
+        <Topbar
+          group={groupKey}
+          page={pageKey}
+          theme={theme}
+          onToggleTheme={() => setTheme(th => th === 'light' ? 'dark' : 'light')}
+          onMenuToggle={() => setSidebarOpen(o => !o)}
+          menuOpen={sidebarOpen}
+          user={auth.user}
+          onLogout={handleLogout}
+          demo={demo}
+        />
+        <main className="st-content" id="st-content" tabIndex={-1}>
+          {/* Пока раздел не переведен на новый макет, заголовок страницы ставит каркас. */}
+          {!OWN_HEADER.has(tab) && <div className="st-page st-page--legacy-head"><PageHeader title={t(pageKey)} /></div>}
           {tab === 'dashboard' && auth.user.role !== 'td' && (
             <DashboardPage
               onDrillDown={handleDrillDown}

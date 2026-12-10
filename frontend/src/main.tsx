@@ -5,8 +5,9 @@ import './styles/fonts.css'
 import './styles/tokens.css'
 import './styles.css'
 import './styles/base.css'
+import './styles/ui.css'
 import { App } from './App'
-import { DemoBanner } from './components/demo/DemoBanner'
+import { I18nProvider } from './i18n'
 import { queryClient } from './lib/queryClient'
 
 // Все запросы к /api получают токен автоматически (часть страниц вызывает fetch
@@ -34,8 +35,9 @@ window.fetch = async (input, init) => {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
-      <DemoBanner />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 )
