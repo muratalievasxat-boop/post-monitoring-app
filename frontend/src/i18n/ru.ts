@@ -15,6 +15,7 @@ export const ru = {
       monitoring: 'Мониторинг',
       td: 'Территориальные департаменты',
       admin: 'Управление',
+      profile: 'Профиль',
     },
     overview: 'Обзор',
     regions: 'Регионы',
@@ -37,6 +38,7 @@ export const ru = {
     themeDark: 'Темная тема',
     theme: 'Тема',
     logout: 'Выйти',
+    mfaOff: '2FA выкл.',
   },
   lang: {
     label: 'Язык интерфейса',

@@ -6,6 +6,7 @@ export interface MioRegionRow {
   done: number;
   in_work: number;
   overdue: number;
+  overdue_in_work?: number;
   no_status: number;
   partial?: number;
   excluded?: number;
@@ -26,6 +27,7 @@ export interface RegionSummary {
   done: number;
   inWork: number;
   overdue: number;
+  overdueInWork: number; // просроченные из «В работе»; остальные просроченные без статуса
   noStatus: number;
   excluded: number;
   pct: number; // доля исполненных, %
@@ -42,6 +44,7 @@ export function toRegionSummaries(s: MioSummary | undefined): RegionSummary[] {
       region, total, done,
       inWork: r?.in_work ?? 0,
       overdue: r?.overdue ?? 0,
+      overdueInWork: r?.overdue_in_work ?? 0,
       noStatus: r?.no_status ?? 0,
       excluded: r?.excluded ?? 0,
       pct: total ? Math.round(done / total * 100) : 0,
@@ -59,4 +62,16 @@ export function pctColor(pct: number | null | undefined): string {
   };
   const x = Math.max(0, Math.min(100, pct));
   return x < 50 ? lerp('#dc2626', '#d97706', x / 50) : lerp('#d97706', '#16a34a', (x - 50) / 50);
+}
+
+/**
+ * Разбивка региона (или суммы регионов) на непересекающиеся части для полосы статусов.
+ * Просроченные вынесены из «В работе» и «Без статуса», поэтому сумма частей равна total.
+ */
+export interface StatusParts { done: number; inWork: number; overdue: number; excluded: number; rest: number }
+export function statusParts(r: Pick<RegionSummary, 'total' | 'done' | 'inWork' | 'overdue' | 'overdueInWork' | 'excluded'>): StatusParts {
+  const restAll = Math.max(0, r.total - r.done - r.inWork - r.excluded);
+  const odWork = Math.min(r.overdueInWork, r.inWork);
+  const odRest = Math.min(Math.max(0, r.overdue - odWork), restAll);
+  return { done: r.done, inWork: r.inWork - odWork, overdue: odWork + odRest, excluded: r.excluded, rest: restAll - odRest };
 }

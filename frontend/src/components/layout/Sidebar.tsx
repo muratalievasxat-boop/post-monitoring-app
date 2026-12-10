@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { LayoutGrid, Map, FileText, Briefcase, BarChart3, History, CalendarRange, Database, Users, X, type LucideIcon } from 'lucide-react';
+import { LayoutGrid, Map, FileText, Briefcase, BarChart3, History, CalendarRange, Database, Users, ScrollText, ShieldCheck, X, type LucideIcon } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 import { useI18n, KK_READY } from '@/i18n';
 import { GROUP_ORDER, routesFor, hashFor, type TabId } from '@/lib/routes';
@@ -9,7 +9,7 @@ export type { TabId };
 const ICONS: Record<TabId, LucideIcon> = {
   dashboard: LayoutGrid, debureau: Map, registry: FileText,
   cases: Briefcase, 'cases-dashboard': BarChart3,
-  update: History, cycles: CalendarRange, export: Database, users: Users,
+  update: History, cycles: CalendarRange, export: Database, users: Users, audit: ScrollText, security: ShieldCheck,
 };
 
 interface SidebarProps {

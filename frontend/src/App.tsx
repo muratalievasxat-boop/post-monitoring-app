@@ -11,6 +11,9 @@ import UsersPage from './pages/UsersPage'
 import DebureauPage from './pages/DebureauPage'
 import LoginPage, { type AuthUser } from './pages/LoginPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
+import MfaRequiredPage from './pages/MfaRequiredPage'
+import SecurityPage from './pages/SecurityPage'
+import AuditPage from './pages/AuditPage'
 import { Sidebar } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { BottomNav } from './components/layout/BottomNav'
@@ -116,7 +119,19 @@ export function App() {
     setTab(fromHash && canOpen(user.role, fromHash) ? fromHash : defaultTab(user.role))
   }
 
+  function handleUserChange(patch: Partial<AuthUser>) {
+    setAuth(a => {
+      if (!a) return a
+      const user = { ...a.user, ...patch }
+      localStorage.setItem('user', JSON.stringify(user))
+      return { ...a, user }
+    })
+  }
+
   function handleLogout() {
+    // Сервер аннулирует все токены пользователя; ошибка сети не мешает выйти локально.
+    const token = localStorage.getItem('jwt')
+    if (token) fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
     localStorage.removeItem('jwt')
     localStorage.removeItem('user')
     setAuth(null)
@@ -154,6 +169,10 @@ export function App() {
     return <ChangePasswordPage user={auth.user} onChanged={handleLogin} onLogout={handleLogout} />
   }
 
+  if (auth.user.mfa_setup_required) {
+    return <MfaRequiredPage user={auth.user} onEnabled={u => handleUserChange({ ...u, mfa_setup_required: false })} onLogout={handleLogout} />
+  }
+
   const route = routeById(tab)
   const groupKey = route ? (`nav.groups.${route.group}` as const) : undefined
   const pageKey = route?.label ?? 'nav.overview'
@@ -182,6 +201,7 @@ export function App() {
           menuOpen={sidebarOpen}
           user={auth.user}
           onLogout={handleLogout}
+          onOpenSecurity={() => handleTabChange('security')}
           demo={demo}
         />
         <main className="st-content" id="st-content" tabIndex={-1}>
@@ -207,6 +227,8 @@ export function App() {
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage />}
           {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
           {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
+          {tab === 'security' && <SecurityPage onUserChange={handleUserChange} />}
+          {tab === 'audit' && auth.user.role === 'admin' && <AuditPage />}
           {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} intent={regionsIntent} onIntentApplied={() => setRegionsIntent(null)} />}
         </main>
       </section>

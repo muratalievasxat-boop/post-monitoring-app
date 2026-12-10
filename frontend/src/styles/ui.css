@@ -49,6 +49,7 @@
 .st-menu-name { color: var(--ink); font-weight: 600; font-size: 14px; }
 .st-menu-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .st-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--r-chip); background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+.st-menu-flag { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--focus-text); background: var(--focus-bg); border: 1px solid var(--focus-border); border-radius: var(--r-chip); padding: 1px 6px; }
 .st-menu-item:hover { background: var(--hover-bg); color: var(--ink); }
 
 /* ── Типографика страницы ───────────────────────────────── */

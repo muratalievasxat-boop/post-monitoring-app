@@ -1,9 +1,9 @@
 import type { TKey } from '@/i18n';
 
 // Разделы и их адреса (хэш-маршруты, как в макете). Внутренние id разделов прежние.
-export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau';
+export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
 export type Role = 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
-export type NavGroup = 'monitoring' | 'td' | 'admin';
+export type NavGroup = 'monitoring' | 'td' | 'admin' | 'profile';
 
 export interface RouteDef { id: TabId; hash: string; label: TKey; group: NavGroup; roles: Role[] }
 
@@ -18,6 +18,9 @@ export const ROUTES: RouteDef[] = [
   { id: 'cycles',          hash: 'cycles',    label: 'nav.cycles',    group: 'admin',      roles: ['admin', 'analyst'] },
   { id: 'export',          hash: 'data',      label: 'nav.data',      group: 'admin',      roles: ['admin', 'analyst'] },
   { id: 'users',           hash: 'users',     label: 'nav.users',     group: 'admin',      roles: ['admin'] },
+  { id: 'audit',           hash: 'audit',     label: 'nav.audit',     group: 'admin',      roles: ['admin'] },
+  // Открывается из меню профиля, в сайдбаре не показывается.
+  { id: 'security',        hash: 'security',  label: 'nav.security',  group: 'profile',    roles: ['admin', 'analyst', 'viewer', 'monitor', 'td'] },
 ];
 
 export const GROUP_ORDER: NavGroup[] = ['monitoring', 'td', 'admin'];

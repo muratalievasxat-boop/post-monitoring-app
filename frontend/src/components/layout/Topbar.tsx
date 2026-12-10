@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, Moon, Sun, LogOut } from 'lucide-react';
+import { Menu, Moon, Sun, LogOut, ShieldCheck } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 import { useI18n, formatLongDate } from '@/i18n';
 import type { TKey } from '@/i18n';
@@ -13,6 +13,7 @@ interface TopbarProps {
   menuOpen?: boolean;
   user?: AuthUser | null;
   onLogout: () => void;
+  onOpenSecurity?: () => void;
   demo?: boolean;
 }
 
@@ -22,7 +23,7 @@ export function userInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleTheme, onMenuToggle, menuOpen, user, onLogout, demo }) => {
+export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleTheme, onMenuToggle, menuOpen, user, onLogout, onOpenSecurity, demo }) => {
   const { t, dict } = useI18n();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -65,6 +66,13 @@ export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleThem
                   {theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
                   {theme === 'light' ? t('profile.themeDark') : t('profile.themeLight')}
                 </button>
+                {onOpenSecurity && (
+                  <button type="button" role="menuitem" className="st-menu-item" onClick={() => { setOpen(false); onOpenSecurity(); }}>
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    {t('nav.security')}
+                    {!user.mfa_enabled && <span className="st-menu-flag">{t('profile.mfaOff')}</span>}
+                  </button>
+                )}
                 <button type="button" role="menuitem" className="st-menu-item" onClick={onLogout}>
                   <LogOut size={16} aria-hidden="true" />
                   {t('profile.logout')}

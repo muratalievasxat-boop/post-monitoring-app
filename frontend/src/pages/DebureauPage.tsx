@@ -6,7 +6,7 @@ import RegistryPage from '@/pages/RegistryPage';
 import { apiRequest, queryClient } from '@/lib/queryClient';
 import { downloadWithAuth } from '@/lib/download';
 import { shortRegion } from '@/lib/kzRegions';
-import { pctColor, toRegionSummaries, type MioSummary, type RegionSummary } from '@/lib/debureau';
+import { pctColor, statusParts, toRegionSummaries, type MioSummary, type RegionSummary } from '@/lib/debureau';
 import type { AuthUser } from '@/pages/LoginPage';
 import type { RegistryDrillDown, RegionsIntent } from '@/App';
 
@@ -255,9 +255,12 @@ function useIsMobile() {
 
 // ─── статусы по регионам ─────────────────────────────────────────────────────
 
+// Части полосы не пересекаются: просроченные вынесены из «В работе» и «Без статуса»,
+// поэтому сумма частей равна числу рекомендаций (см. statusParts).
 const SEG = [
   { key: 'done', label: 'Исполнено', color: '#16a34a' },
-  { key: 'inWork', label: 'В работе', color: '#d97706' },
+  { key: 'inWork', label: 'В работе в срок', color: '#d97706' },
+  { key: 'overdue', label: 'Просрочено', color: '#dc2626' },
   { key: 'excluded', label: 'Не поддерживается', color: '#94a3b8' },
   { key: 'rest', label: 'Без статуса', color: '#e2e8f0' },
 ] as const;
@@ -268,11 +271,10 @@ interface OverdueItem { id: number; mio_no: number | null; region?: string; prop
 
 function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { rows: RegionSummary[]; region: string; onReset: () => void; onGo: () => void; onOpenOverdue?: () => void; flat?: boolean }) {
   const list = region ? rows.filter(r => r.region === region) : rows;
-  const sum = (k: 'total' | 'done' | 'inWork' | 'excluded' | 'overdue') => list.reduce((a, r) => a + r[k], 0);
+  const sum = (k: 'total' | 'done' | 'inWork' | 'excluded' | 'overdue' | 'overdueInWork') => list.reduce((a, r) => a + r[k], 0);
   const total = sum('total');
-  const v = { done: sum('done'), inWork: sum('inWork'), excluded: sum('excluded'), rest: 0 };
-  v.rest = Math.max(0, total - v.done - v.inWork - v.excluded);
-  const overdue = sum('overdue');
+  const inWorkAll = sum('inWork');
+  const v = statusParts({ total, done: sum('done'), inWork: inWorkAll, overdue: sum('overdue'), overdueInWork: sum('overdueInWork'), excluded: sum('excluded') });
   const qs = new URLSearchParams({ section: 'mio', overdue: '1', limit: '5' });
   if (region) qs.set('region', region);
   const { data } = useQuery<{ items: OverdueItem[]; total: number }>({
@@ -295,12 +297,14 @@ function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { row
         {SEG.map(s => v[s.key] ? <span key={s.key} style={{ width: `${v[s.key] / total * 100}%`, background: s.color }} /> : null)}
       </div>
       <div className="deb-tiles" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
-        {[...SEG.map(s => ({ label: s.label, n: v[s.key], color: s.color })), { label: 'Просрочено', n: overdue, color: '#dc2626' }].map(x => (
-          <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg-elevated)' }}>
+        {SEG.map(s => ({ key: s.key, label: s.label, n: v[s.key], color: s.color })).map(x => (
+          <div key={x.label} style={{ padding: '6px 10px', borderRadius: 8, background: 'var(--bg-elevated)' }}
+            title={x.key === 'inWork' ? `Всего в работе ${inWorkAll}, из них просрочено ${inWorkAll - x.n}` : x.key === 'overdue' ? 'Не закрыто, срок истек' : undefined}>
             <div style={{ fontSize: 11, color: 'var(--fg-meta)', display: 'flex', alignItems: 'center', gap: 5 }}>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: x.color, border: x.color === '#e2e8f0' ? '1px solid #cbd5e1' : 'none' }} />{x.label}
             </div>
             <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--fg-headline)' }}>{x.n} <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--fg-meta)' }}>{p(x.n)}%</span></div>
+            {x.key === 'inWork' && inWorkAll !== x.n && <div style={{ fontSize: 11, color: 'var(--fg-meta)' }}>всего в работе {inWorkAll}</div>}
           </div>
         ))}
       </div>
@@ -331,7 +335,7 @@ function RegionPanel({ rows, region, onReset, onGo, onOpenOverdue, flat }: { row
 
 function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; selected: string; onOpen: (r: string) => void }) {
   const data = rows.filter(r => r.total > 0)
-    .map(r => ({ ...r, rest: Math.max(0, r.total - r.done - r.inWork - r.excluded) }))
+    .map(r => ({ region: r.region, total: r.total, pct: r.pct, ...statusParts(r) }))
     .sort((a, b) => b.pct - a.pct || b.total - a.total);
   if (!data.length) return null;
   const cols = 'minmax(130px,1.1fr) minmax(160px,2fr) 52px 92px 72px 82px 92px 74px';
@@ -350,7 +354,7 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
             {SEG.map(s => <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: 500 }}>
               <span style={{ width: 9, height: 9, borderRadius: 2, background: s.color, border: s.key === 'rest' ? '1px solid #cbd5e1' : 'none' }} />{s.label}</span>)}
           </span>
-          {['Всего', 'Исполнено', 'В работе', 'Просрочено', 'Не поддерж.', 'Без статуса'].map(h => <span key={h} className="deb-sb-hcol" style={head}>{h}</span>)}
+          {['Всего', 'Исполнено', 'В работе в срок', 'Просрочено', 'Не поддерж.', 'Без статуса'].map(h => <span key={h} className="deb-sb-hcol" style={head}>{h}</span>)}
         </div>
         {data.map(r => (
           <button key={r.region} type="button" className="deb-sb-row" onClick={() => onOpen(selected === r.region ? '' : r.region)}
@@ -364,7 +368,7 @@ function StatusBreakdown({ rows, selected, onOpen }: { rows: RegionSummary[]; se
             </span>
             <span className="deb-sb-total" style={{ textAlign: 'right', fontWeight: 600 }}>{r.total}</span>
             {num(r.done, r.total, '#15803d', 'Исполнено')}
-            {num(r.inWork, r.total, undefined, 'В работе')}
+            {num(r.inWork, r.total, undefined, 'В работе в срок')}
             {num(r.overdue, r.total, '#dc2626', 'Просрочено')}
             {num(r.excluded, r.total, undefined, 'Не поддерж.')}
             {num(r.rest, r.total, undefined, 'Без статуса')}
@@ -781,6 +785,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
   const done = withData.reduce((a, r) => a + r.done, 0);
   const inWork = withData.reduce((a, r) => a + r.inWork, 0);
   const overdue = withData.reduce((a, r) => a + r.overdue, 0);
+  const overdueInWork = withData.reduce((a, r) => a + r.overdueInWork, 0);
   const noStatus = withData.reduce((a, r) => a + r.noStatus, 0);
   const excluded = withData.reduce((a, r) => a + r.excluded, 0);
   const pct = (n: number) => (total ? `${n} из ${total} · ${Math.round(n / total * 100)}%` : '');
@@ -843,7 +848,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
       <div className="kpi-grid">
         <Kpi label="Рекомендаций" value={total} foot={`${withData.length} из 20 регионов`} tone="blue" icon={ListChecks} />
         <Kpi label="Исполнено" value={done} foot={pct(done)} tone="green" icon={CheckCircle2} />
-        <Kpi label="В работе" value={inWork} foot={pct(inWork)} tone="amber" icon={Loader} />
+        <Kpi label="В работе" value={inWork} foot={overdueInWork ? `${pct(inWork)}; из них просрочено ${overdueInWork}` : pct(inWork)} tone="amber" icon={Loader} />
         <Kpi label="Просрочено" value={overdue} foot={pct(overdue)} tone="red" icon={AlertTriangle}
           onOpen={overdue ? openOverdue : undefined} openLabel="Открыть просроченные" />
         <Kpi label="Не поддерживается" value={excluded} foot={noStatus ? `${pct(excluded)}; без статуса ${noStatus}` : pct(excluded)} tone="slate" icon={HelpCircle} />
@@ -878,7 +883,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
         <div className="card" style={{ padding: '16px 20px' }}>
           <div className="card-title-row" style={{ marginBottom: 10 }}>
             <div className="card-title">Статусы по регионам</div>
-            <div className="card-meta">число и доля от рекомендаций региона; просрочено входит в «В работе» и «Без статуса»</div>
+            <div className="card-meta">число и доля от рекомендаций региона; части не пересекаются и в сумме дают «Всего»</div>
           </div>
           <StatusBreakdown rows={rows} selected={region} onOpen={openRegion} />
         </div>

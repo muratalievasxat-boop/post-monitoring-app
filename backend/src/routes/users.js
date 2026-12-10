@@ -4,6 +4,8 @@ import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 import { TD_LIST } from '../lib/tdList.js';
 import { validatePassword } from '../lib/password.js';
+import { audit } from '../lib/audit.js';
+import { MFA_REQUIRED_ROLES } from '../lib/accountSecurity.js';
 
 const router = Router();
 router.use(authMiddleware, requireRole('admin'));
@@ -12,8 +14,12 @@ router.use(authMiddleware, requireRole('admin'));
 router.get('/', async (_req, res) => {
   try {
     const result = await pool.query(
-      'SELECT id, email, name, role, td_name, is_active, must_change_password, created_at FROM users ORDER BY created_at DESC'
+      `SELECT id, email, name, role, td_name, is_active, must_change_password, created_at,
+              totp_enabled AS mfa_enabled, last_login_at, failed_login_count,
+              CASE WHEN locked_until > now() THEN locked_until END AS locked_until
+         FROM users ORDER BY created_at DESC`
     );
+    res.set('X-Mfa-Required-Roles', MFA_REQUIRED_ROLES.join(','));
     res.json(result.rows);
   } catch (e) {
     console.error('GET /users error:', e.message);
@@ -38,7 +44,7 @@ router.post('/', async (req, res) => {
   if (role === 'td' && !td_name) {
     return res.status(400).json({ error: 'Для роли ТД укажите территориальный департамент' });
   }
-  const pwErr = validatePassword(password);
+  const pwErr = validatePassword(password, { email });
   if (pwErr) return res.status(400).json({ error: pwErr });
   try {
     const hash = await bcrypt.hash(password, 12);
@@ -49,6 +55,7 @@ router.post('/', async (req, res) => {
        RETURNING id, email, name, role, td_name, created_at`,
       [email.toLowerCase().trim(), hash, name.trim(), role, td_name || null]
     );
+    await audit(req, 'user.create', { objectType: 'user', objectId: result.rows[0].id, details: { target: result.rows[0].email, role } });
     res.status(201).json(result.rows[0]);
   } catch (e) {
     if (e.code === '23505') return res.status(400).json({ error: 'Пользователь с таким email уже существует' });
@@ -59,9 +66,9 @@ router.post('/', async (req, res) => {
 
 // PATCH /api/users/:id
 router.patch('/:id', async (req, res) => {
-  const { name, email, password, role, td_name, is_active } = req.body;
+  const { name, email, password, role, td_name, is_active, unlock, reset_mfa, revoke_sessions } = req.body;
   if (password) {
-    const pwErr = validatePassword(password);
+    const pwErr = validatePassword(password, { email });
     if (pwErr) return res.status(400).json({ error: pwErr });
   }
   if (String(req.params.id) === String(req.user.id) && (is_active === false || (role && role !== 'admin'))) {
@@ -74,7 +81,7 @@ router.patch('/:id', async (req, res) => {
     return res.status(400).json({ error: 'Для роли ТД укажите территориальный департамент' });
   }
   try {
-    const current = await pool.query('SELECT id FROM users WHERE id = $1', [req.params.id]);
+    const current = await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [req.params.id]);
     if (!current.rows[0]) return res.status(404).json({ error: 'Пользователь не найден' });
 
     const updates = [];
@@ -92,13 +99,35 @@ router.patch('/:id', async (req, res) => {
       // Сброс администратором: пароль временный, старые сессии пользователя аннулируются.
       updates.push(`must_change_password = true`, `password_changed_at = date_trunc('second', now())`);
     }
+    // Снятие блокировки после неудачных попыток входа.
+    if (unlock === true) updates.push('failed_login_count = 0', 'locked_until = NULL');
+    // Сброс второго фактора (потерян телефон): при следующем входе пользователь подключит его заново.
+    if (reset_mfa === true) {
+      updates.push('totp_enabled = false', 'totp_secret_enc = NULL', 'totp_last_step = NULL',
+        'totp_enabled_at = NULL', 'recovery_codes = NULL');
+    }
+    // Завершить все сеансы пользователя (и при сбросе второго фактора тоже).
+    if (revoke_sessions === true || reset_mfa === true || is_active === false || (role && role !== current.rows[0].role)) {
+      updates.push(`tokens_valid_after = date_trunc('second', now()) + interval '1 second'`);
+    }
     if (!updates.length) return res.status(400).json({ error: 'Нечего обновлять' });
 
     values.push(req.params.id);
     const result = await pool.query(
-      `UPDATE users SET ${updates.join(', ')} WHERE id = $${idx} RETURNING id, email, name, role, td_name, is_active, must_change_password, created_at`,
+      `UPDATE users SET ${updates.join(', ')} WHERE id = $${idx}
+       RETURNING id, email, name, role, td_name, is_active, must_change_password, created_at, totp_enabled AS mfa_enabled`,
       values
     );
+    const before = current.rows[0];
+    const changes = {};
+    if (role && role !== before.role) changes.role = { from: before.role, to: role };
+    if (typeof is_active === 'boolean' && is_active !== before.is_active) changes.is_active = { from: before.is_active, to: is_active };
+    if (email && email.toLowerCase().trim() !== before.email) changes.email = { from: before.email, to: email.toLowerCase().trim() };
+    if (password) changes.password_reset = true;
+    if (unlock === true) changes.unlock = true;
+    if (reset_mfa === true) changes.mfa_reset = true;
+    if (revoke_sessions === true) changes.sessions_revoked = true;
+    await audit(req, 'user.change', { objectType: 'user', objectId: before.id, details: { target: before.email, ...changes } });
     res.json(result.rows[0]);
   } catch (e) {
     if (e.code === '23505') return res.status(400).json({ error: 'Email уже занят' });
@@ -118,6 +147,7 @@ router.delete('/:id', async (req, res) => {
       [req.params.id]
     );
     if (!result.rows[0]) return res.status(404).json({ error: 'Пользователь не найден' });
+    await audit(req, 'user.delete', { objectType: 'user', objectId: result.rows[0].id, details: { target: result.rows[0].email } });
     res.json({ ok: true, deleted: result.rows[0] });
   } catch (e) {
     console.error('DELETE /users/:id error:', e.message);

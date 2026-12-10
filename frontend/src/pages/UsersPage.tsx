@@ -11,6 +11,9 @@ interface User {
   is_active?: boolean;
   must_change_password?: boolean;
   created_at: string;
+  mfa_enabled?: boolean;
+  last_login_at?: string | null;
+  locked_until?: string | null;
 }
 
 const ROLE_LABELS: Record<string, string> = {
@@ -178,6 +181,8 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
             </label>
           )}
 
+          {editing && <SecurityActions user={editing} onDone={() => { onSaved(); onClose(); }} onError={setError} />}
+
           {error && (
             <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
           )}
@@ -187,6 +192,47 @@ function UserModal({ editing, tdList, onClose, onSaved }: {
             {saving ? 'Сохранение...' : isNew ? 'Создать' : 'Сохранить'}
           </button>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── SecurityActions ──────────────────────────────────────────────────────────
+
+// Разблокировка, сброс второго фактора, завершение сеансов. Каждое действие
+// записывается в журнал.
+function SecurityActions({ user, onDone, onError }: { user: User; onDone: () => void; onError: (e: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  async function run(key: string, body: Record<string, boolean>, confirmText?: string) {
+    if (confirmText && !window.confirm(confirmText)) return;
+    setBusy(key);
+    try {
+      const res = await authFetch(`/api/users/${user.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+      const data = await res.json();
+      if (!res.ok) { onError(data.error ?? 'Ошибка'); return; }
+      onDone();
+    } catch { onError('Ошибка соединения'); }
+    finally { setBusy(null); }
+  }
+  const locked = !!user.locked_until && new Date(user.locked_until) > new Date();
+  const btn: React.CSSProperties = { padding: '6px 10px', borderRadius: 8, border: '1px solid var(--border)', background: 'none', color: 'var(--text)', fontSize: 12, cursor: 'pointer' };
+  return (
+    <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', marginBottom: 6 }}>Безопасность входа</div>
+      <div style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 8 }}>
+        2FA: {user.mfa_enabled ? 'подключен' : 'не подключен'}
+        {user.last_login_at && <> · последний вход {new Date(user.last_login_at).toLocaleString('ru')}</>}
+        {locked && <span style={{ color: '#dc2626' }}> · заблокирована до {new Date(user.locked_until!).toLocaleTimeString('ru')}</span>}
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {locked && <button type="button" style={btn} disabled={!!busy} onClick={() => run('unlock', { unlock: true })}>Разблокировать</button>}
+        {user.mfa_enabled && (
+          <button type="button" style={btn} disabled={!!busy}
+            onClick={() => run('mfa', { reset_mfa: true }, `Сбросить двухфакторный вход для ${user.email}? Сделайте это, только если пользователь потерял телефон и подтвердил личность.`)}>
+            Сбросить 2FA
+          </button>
+        )}
+        <button type="button" style={btn} disabled={!!busy} onClick={() => run('revoke', { revoke_sessions: true })}>Завершить все сеансы</button>
       </div>
     </div>
   );
@@ -300,6 +346,8 @@ export default function UsersPage() {
                         <span style={{ fontWeight: 500, color: 'var(--text)' }}>{u.name}</span>
                         {u.is_active === false && <span style={{ fontSize: 11, color: '#dc2626' }}>отключена</span>}
                         {u.is_active !== false && u.must_change_password && <span style={{ fontSize: 11, color: '#d97706' }}>временный пароль</span>}
+                        {u.locked_until && new Date(u.locked_until) > new Date() && <span style={{ fontSize: 11, color: '#dc2626' }}>заблокирована</span>}
+                        {u.mfa_enabled && <span title="Двухфакторный вход подключен" style={{ fontSize: 10, fontWeight: 700, color: '#059669', border: '1px solid #05966944', borderRadius: 4, padding: '0 4px' }}>2FA</span>}
                       </div>
                     </td>
                     <td style={{ padding: '9px 10px', color: 'var(--muted)' }}>{u.email}</td>
