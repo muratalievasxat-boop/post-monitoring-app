@@ -225,6 +225,13 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     },
   });
 
+  /** Текст ошибки сервера для диалога: «403: {"error":"…"}» → «…». */
+  const errText = (e: unknown) => {
+    const m = e instanceof Error ? e.message : '';
+    try { const j = JSON.parse(m.slice(m.indexOf(':') + 1)); if (j?.error) return String(j.error); } catch { /* не JSON */ }
+    return t('registry.saveError');
+  };
+
   function reset() {
     setSearch(""); setCycle(""); setStatus(""); setSphere(""); setType(""); setEffect("");
     setExec(""); setIncludeCo(true); setOverdueFilter(false); setPage(1); setSelectedIds(new Set());
@@ -232,6 +239,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   }
 
   function openEdit(item: Rec) {
+    editMutation.reset();
     setEditItem(item);
     setEdit({ status: item.status_normalized || "", deadline: item.due_raw || "", position: item.position_2026 || "", adgs: item.adgs_position || "", comment: item.case_note || "", by: "" });
   }
@@ -440,8 +448,8 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                     <td className="col-status"><StatusLabel status={item.status_normalized} overdueDays={overdueDays(item, isMio)} /></td>
                     <td className="col-actions">
                       {canEdit && (
-                        <button type="button" className="st-icon-btn st-icon-btn--ghost" onClick={() => openEdit(item)} aria-label={`${t('registry.edit')}: ${recNo(item)}`} title={t('registry.edit')}>
-                          <Pencil size={16} aria-hidden="true" />
+                        <button type="button" className="st-icon-btn st-icon-btn--ghost st-rec-edit" onClick={() => openEdit(item)} aria-label={`${t('registry.changeStatus')}: ${recNo(item)}`} title={t('registry.changeStatus')}>
+                          <Pencil size={16} aria-hidden="true" /><span className="st-rec-edit-label" aria-hidden="true">{t('registry.changeStatus')}</span>
                         </button>
                       )}
                     </td>
@@ -480,13 +488,17 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
           <Field label={t('registry.comment')} hint={t('registry.commentHint')}>
             {(id, d) => <textarea id={id} aria-describedby={d} className="st-input" rows={3} value={statusDialog.comment} placeholder={t('registry.commentPh')} onChange={e => setStatusDialog(m => m && { ...m, comment: e.target.value })} />}
           </Field>
+          {statusMutation.isError && <div className="st-msg st-msg--err" role="alert">{errText(statusMutation.error)}</div>}
         </Dialog>
       )}
 
       {/* ── Карточка записи ── */}
       {detailItem && di && (
         <Dialog title={t('registry.detailTitle', { n: String(recNo(di)) })} onClose={() => setDetailItem(null)} size="lg"
-          footer={<Button variant="primary" onClick={() => setDetailItem(null)}>{t('common.close')}</Button>}>
+          footer={<>
+            {canEdit && <Button onClick={() => { const it = di; setDetailItem(null); openEdit(it); }}><Pencil size={16} aria-hidden="true" /> {t('registry.changeStatus')}</Button>}
+            <Button variant="primary" onClick={() => setDetailItem(null)}>{t('common.close')}</Button>
+          </>}>
           <dl className="st-dl">
             <dt>{isMio ? t('registry.fMioNo') : t('registry.fNo')}</dt><dd>{recNo(di)}{isMio && di.region ? ` · ${di.region}` : ''}</dd>
             {!isMio && <><dt>{t('registry.fType')}</dt><dd>{di.record_type_normalized || t('common.dash')}</dd></>}
@@ -551,6 +563,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
           </div>
           <Field label={t('registry.comment')}>{id => <textarea id={id} className="st-input" rows={4} value={edit.comment} onChange={e => setEdit(s => ({ ...s, comment: e.target.value }))} />}</Field>
           <Field label={t('registry.fChangedBy')}>{id => <input id={id} className="st-input" value={edit.by} placeholder={t('registry.fChangedByPh')} onChange={e => setEdit(s => ({ ...s, by: e.target.value }))} />}</Field>
+          {editMutation.isError && <div className="st-msg st-msg--err" role="alert">{errText(editMutation.error)}</div>}
         </Dialog>
       )}
     </div>
