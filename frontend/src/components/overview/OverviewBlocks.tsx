@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useI18n } from '@/i18n';
-import { Card, CardHead, LoadingBlock, ErrorBlock, EmptyBlock } from '@/components/ui';
+import { Card, CardHead, LoadingBlock, ErrorBlock, EmptyBlock, InfoHint } from '@/components/ui';
 import { pctOf, type DashboardSummary, type RecLite } from '@/lib/registryTotals';
 import type { RegistryDrillDown } from '@/App';
 
@@ -38,6 +38,8 @@ export function EffectsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDow
   const d = q.data;
   const cov = d?.coverage;
   const kinds = (d?.kinds ?? []).filter(k => k.total_n > 0);
+  // Пока эффекты не загружены, блок не показывается.
+  if (q.isSuccess && (!d?.available || !kinds.length)) return null;
 
   const amount = (k: EffectKey, b: Bucket) => (k === 'term'
     ? t('effects.recs', { n: b.n })
@@ -48,14 +50,12 @@ export function EffectsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDow
 
   return (
     <Card className="st-ov-full st-eff">
-      <CardHead title={t('effects.title')}
-        subtitle={cov && cov.with_effect > 0 ? t('effects.coverage', { n: fmt(cov.with_effect), total: fmt(cov.total), pct: pctOf(cov.with_effect, cov.total) }) : t('effects.sub')}
+      <CardHead title={<>{t('effects.title')}<InfoHint text={t('effects.rule')} /></>}
+        subtitle={cov && cov.with_effect > 0 ? t('effects.coverage', { n: fmt(cov.with_effect), total: fmt(cov.total) }) : t('effects.sub')}
         action={cov && cov.with_effect > 0 ? (
           <button type="button" className="st-link st-ov-more" onClick={() => onDrillDown({ effect: 'any' })}>{t('effects.all')} <ArrowRight size={14} aria-hidden="true" /></button>
         ) : undefined} />
-      {q.isLoading ? <LoadingBlock /> : q.error ? <ErrorBlock onRetry={() => q.refetch()} /> : !d?.available || !kinds.length ? (
-        <EmptyBlock>{t('effects.empty')}</EmptyBlock>
-      ) : (
+      {q.isLoading ? <LoadingBlock /> : q.error ? <ErrorBlock onRetry={() => q.refetch()} /> : (
         <>
           <table className="st-eff-table">
             <caption className="st-sr-only">{t('effects.caption')}</caption>
@@ -76,7 +76,7 @@ export function EffectsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDow
                       aria-label={t('effects.openKind', { kind: t(`effects.kind_${k.key}`), n: k.total_n })}>
                       <b>{t(`effects.kind_${k.key}`)}</b>
                       <span className="st-muted">{k.key === 'term' && k.term?.median_before != null && k.term.median_after != null
-                        ? t('effects.termTypical', { b: fmt(k.term.median_before, 1), a: fmt(k.term.median_after, 1) })
+                        ? t('effects.termTypical', { b: fmt(Math.round(k.term.median_before)), a: fmt(Math.round(k.term.median_after)) })
                         : t(`effects.unitLong_${k.key}`)}</span>
                     </button>
                   </th>
@@ -107,17 +107,15 @@ export function EffectsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDow
               ))}
             </tbody>
           </table>
-          {d.mio && d.mio.with_effect > 0 && (
+          {d?.mio && d.mio.with_effect > 0 && (
             <p className="st-eff-mio">
               <b>{t('effects.mioTitle')}</b>{' '}
               {d.mio.kinds.filter(m => m.n > 0).map(m => (m.key === 'term'
                 ? t('effects.mioTerm', { n: m.n })
                 : t('effects.mioKind', { kind: t(`effects.kind_${m.key}`), v: fmt(m.value, DIGITS[m.key]), unit: t(`effects.unit_${m.key}`), n: m.n })
                   + (m.top && m.n > 1 && m.top.value > m.value / 2 ? ` ${t('effects.mioTop', { v: fmt(m.top.value, DIGITS[m.key]) })}` : ''))).join(' · ')}
-              <span className="st-muted"> {t('effects.mioNote')}</span>
             </p>
           )}
-          <p className="st-ov-note">{t('effects.rule')}</p>
         </>
       )}
     </Card>
@@ -150,7 +148,7 @@ export function OrgsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDown) 
 
   return (
     <Card className="st-ov-full">
-      <CardHead title={t('overview.orgsTitle')} subtitle={t('overview.orgsSub2')}
+      <CardHead title={<>{t('overview.orgsTitle')}<InfoHint text={t('overview.orgsNote')} /></>} subtitle={t('overview.orgsSub2')}
         action={<button type="button" className="st-link st-ov-more" onClick={() => onDrillDown({ overdue: true })}>{t('overview.queueAll')} <ArrowRight size={14} aria-hidden="true" /></button>} />
       <div className="st-ov-switch">
         <span>{t('overview.orgsSort')}</span>
@@ -189,13 +187,13 @@ export function OrgsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDown) 
               ))}
             </tbody>
           </table>
-          <p className="st-ov-note">
-            {rest.length > 0 && (
+          {rest.length > 0 && (
+            <p className="st-ov-note">
               <button type="button" className="st-link st-ra-toggle" aria-expanded={all} onClick={() => setAll(v => !v)}>
                 {all ? t('ranalytics.orgsShowLess') : t('ranalytics.orgsShowAll', { n: list.length })}
               </button>
-            )} {t('overview.orgsNote')}
-          </p>
+            </p>
+          )}
         </>
       )}
     </Card>
@@ -245,7 +243,6 @@ export function CyclesCard({ summary, overdue, inWork, notSupported, onDrillDown
       <ul className="st-ov-legend">
         {parts.map((p, i) => <li key={p}><span className={`st-ov-mk st-stack-seg--${p}`} aria-hidden="true" />{label(p)} <b>{fmt(totals[i])}</b></li>)}
       </ul>
-      <p className="st-ov-note">{t('overview.cyclesNote2')}</p>
     </Card>
   );
 }

@@ -786,3 +786,12 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
   .st-cbar-total { display: none; }
   .st-cbar-pct .st-muted { display: none; }
 }
+
+/* Пояснение по значку «?» */
+.st-hint { position: relative; display: inline-flex; vertical-align: middle; margin-left: 2px; }
+.st-hint-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -10px 0; padding: 0; border: 0; background: none; color: var(--muted); border-radius: var(--r-ctl); cursor: pointer; }
+.st-hint-btn:hover, .st-hint-btn[aria-expanded="true"] { color: var(--link); }
+.st-hint-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
+.st-hint-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 1200; width: max-content; max-width: min(360px, 80vw); padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-ctl); box-shadow: var(--shadow-md); font: 400 13px/1.45 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
+.st-ov-note--hint { display: flex; align-items: center; gap: 2px; }
+@media (max-width: 640px) { .st-hint-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 88px; max-width: none; width: auto; } }
