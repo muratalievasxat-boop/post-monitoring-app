@@ -36,9 +36,12 @@
   --st-done-soft:color-mix(in srgb, var(--st-done) 12%, var(--surface));
   --st-work-soft:color-mix(in srgb, var(--st-work) 14%, var(--surface));
   --st-review-soft:color-mix(in srgb, var(--st-review) 16%, var(--surface));
+  /* текст на плитке региона, цвет которой --map-N */
+  --on-map-0:#FFFFFF; --on-map-25:var(--ink); --on-map-50:var(--ink); --on-map-75:#FFFFFF;
   color-scheme:light;
 }
 [data-theme="dark"]{
   --primary-fill:#0B6E8A;
+  --on-map-0:#0F171D; --on-map-25:#000000; --on-map-50:#FFFFFF; --on-map-75:#FFFFFF;
   color-scheme:dark;
 }
