@@ -1,22 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ShieldCheck, ShieldAlert, KeyRound } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
 import type { AuthUser } from './LoginPage';
-import { MfaSetup, RecoveryCodes, ErrorBox } from '@/components/security/MfaSetup';
-import { inputStyle, labelStyle, primaryBtn, secondaryBtn, postJson } from '@/components/security/ui';
+import { MfaSetup, RecoveryCodes } from '@/components/security/MfaSetup';
+import { postJson } from '@/components/security/ui';
+import { api } from '@/lib/api';
+import { useI18n, formatDate } from '@/i18n';
+import { PageHeader, Card, CardHead, Button, Field, LoadingBlock, ErrorBlock } from '@/components/ui';
 
-interface Me extends AuthUser {
-  recovery_codes_left: number;
-  mfa_required: boolean;
-  last_login_at: string | null;
-}
+interface Me extends AuthUser { recovery_codes_left: number; mfa_required: boolean; last_login_at: string | null }
 
-// Подтверждение паролем и кодом для отключения 2FA и новых резервных кодов.
-function ConfirmForm({ action, onDone, onCancel }: {
-  action: 'disable' | 'codes';
-  onDone: (data: Record<string, unknown>) => void;
-  onCancel: () => void;
-}) {
+/** Подтверждение паролем и кодом для отключения 2FA и для новых резервных кодов. */
+function ConfirmForm({ action, onDone, onCancel }: { action: 'disable' | 'codes'; onDone: (data: Record<string, unknown>) => void; onCancel: () => void }) {
+  const { t } = useI18n();
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -27,110 +23,82 @@ function ConfirmForm({ action, onDone, onCancel }: {
     setError(null); setBusy(true);
     try {
       const r = await postJson(action === 'disable' ? '/api/auth/mfa/disable' : '/api/auth/mfa/recovery-codes', { password, code });
-      if (!r.ok) { setError(String(r.data.error || 'Ошибка')); return; }
+      if (!r.ok) { setError(String(r.data.error || t('security.error'))); return; }
       onDone(r.data);
-    } catch { setError('Не удалось подключиться к серверу'); }
+    } catch { setError(t('security.network')); }
     finally { setBusy(false); }
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 360 }}>
-      <div>
-        <label style={labelStyle} htmlFor="c-pass">Пароль</label>
-        <input id="c-pass" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required autoFocus style={inputStyle} />
-      </div>
-      <div>
-        <label style={labelStyle} htmlFor="c-code">Код из приложения или резервный код</label>
-        <input id="c-code" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required style={inputStyle} />
-      </div>
-      {error && <ErrorBox>{error}</ErrorBox>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" disabled={busy} style={action === 'disable' ? { ...primaryBtn(busy), background: '#dc2626' } : primaryBtn(busy)}>
-          {action === 'disable' ? 'Отключить' : 'Выпустить новые коды'}
-        </button>
-        <button type="button" onClick={onCancel} style={secondaryBtn}>Отмена</button>
+    <form onSubmit={submit} className="st-form st-form--narrow">
+      {action === 'disable' && <div className="st-confirm">{t('security.disableConfirm')}</div>}
+      <Field label={t('security.password')}>
+        {id => <input id={id} className="st-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required autoFocus />}
+      </Field>
+      <Field label={t('security.codeOrRecovery')} error={error}>
+        {(id, d) => <input id={id} aria-describedby={d} className="st-input" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value)} required />}
+      </Field>
+      <div className="st-btn-row">
+        <Button type="submit" variant={action === 'disable' ? 'danger' : 'primary'} disabled={busy}>{action === 'disable' ? t('security.disable') : t('security.issueCodes')}</Button>
+        <Button onClick={onCancel}>{t('common.cancel')}</Button>
       </div>
     </form>
   );
 }
 
 export default function SecurityPage({ onUserChange }: { onUserChange: (u: Partial<AuthUser>) => void }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [mode, setMode] = useState<'view' | 'setup' | 'disable' | 'codes'>('view');
   const [newCodes, setNewCodes] = useState<string[] | null>(null);
+  const { data: me, isLoading, error, refetch } = useQuery<Me>({ queryKey: ['/api/auth/me'], queryFn: () => api('/api/auth/me') });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['/api/auth/me'] });
 
-  const { data: me, isLoading } = useQuery<Me>({
-    queryKey: ['/api/auth/me'],
-    queryFn: async () => {
-      const res = await fetch('/api/auth/me');
-      if (!res.ok) throw new Error('Ошибка загрузки');
-      return res.json();
-    },
-  });
-
-  function refresh() { qc.invalidateQueries({ queryKey: ['/api/auth/me'] }); }
-
-  if (isLoading || !me) {
-    return <div className="content"><div className="card" style={{ padding: 24 }}>Загрузка...</div></div>;
-  }
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${formatDate(d)}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+  };
 
   return (
-    <div className="content" style={{ gap: 16, maxWidth: 720 }}>
-      <div className="card" style={{ padding: '20px 22px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          {me.mfa_enabled ? <ShieldCheck size={20} color="#059669" /> : <ShieldAlert size={20} color="#d97706" />}
-          <span style={{ fontWeight: 700, fontSize: 16 }}>Двухфакторный вход</span>
-          <span style={{
-            marginLeft: 'auto', fontSize: 12, fontWeight: 600, borderRadius: 6, padding: '2px 8px',
-            background: me.mfa_enabled ? '#05966915' : '#d9770615', color: me.mfa_enabled ? '#059669' : '#d97706',
-          }}>{me.mfa_enabled ? 'Подключен' : 'Не подключен'}</span>
-        </div>
-        <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 14 }}>
-          Кроме пароля при входе запрашивается шестизначный код из приложения на телефоне. Украденного или подобранного
-          пароля для входа будет недостаточно.
-          {me.mfa_required && ' Для вашей роли двухфакторный вход обязателен.'}
-        </div>
+    <div className="st-page st-page--narrow">
+      <PageHeader title={t('security.title')} subtitle={t('security.subtitle')} />
+      {isLoading ? <Card><LoadingBlock /></Card> : error || !me ? <Card><ErrorBlock onRetry={() => refetch()} /></Card> : (
+        <>
+          <Card className="st-card-pad st-card-pad--b">
+            <CardHead title={t('security.mfaTitle')}
+              action={<span className={`st-flag${me.mfa_enabled ? ' st-flag--ok' : ' st-flag--warn'}`}><span className={`st-mk st-mk--${me.mfa_enabled ? 'done' : 'review'}`} aria-hidden="true" />{me.mfa_enabled ? t('security.on') : t('security.off')}</span>} />
+            <p className="st-dialog-text st-sec-about">{t('security.about')}{me.mfa_required && <> <b>{t('security.required')}</b></>}</p>
 
-        {newCodes ? (
-          <RecoveryCodes codes={newCodes} onDone={() => { setNewCodes(null); setMode('view'); refresh(); }} />
-        ) : mode === 'setup' ? (
-          <div style={{ maxWidth: 380 }}>
-            <MfaSetup onCancel={() => setMode('view')} onEnabled={u => { onUserChange(u); setMode('view'); refresh(); }} />
-          </div>
-        ) : mode === 'disable' || mode === 'codes' ? (
-          <ConfirmForm
-            action={mode === 'disable' ? 'disable' : 'codes'}
-            onCancel={() => setMode('view')}
-            onDone={data => {
-              if (mode === 'codes') setNewCodes(data.recovery_codes as string[]);
-              else { onUserChange({ mfa_enabled: false }); setMode('view'); refresh(); }
-            }}
-          />
-        ) : me.mfa_enabled ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <KeyRound size={14} /> Осталось резервных кодов: <strong>{me.recovery_codes_left}</strong>
-              {me.recovery_codes_left <= 3 && <span style={{ color: '#d97706' }}> (выпустите новые)</span>}
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" onClick={() => setMode('codes')} style={secondaryBtn}>Новые резервные коды</button>
-              {!me.mfa_required && (
-                <button type="button" onClick={() => setMode('disable')} style={{ ...secondaryBtn, color: '#dc2626', borderColor: '#fca5a5' }}>Отключить</button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <button type="button" onClick={() => setMode('setup')} style={primaryBtn()}>Подключить</button>
-        )}
-      </div>
+            {newCodes ? (
+              <RecoveryCodes codes={newCodes} onDone={() => { setNewCodes(null); setMode('view'); refresh(); }} />
+            ) : mode === 'setup' ? (
+              <div className="st-form--narrow"><MfaSetup onCancel={() => setMode('view')} onEnabled={u => { onUserChange(u); setMode('view'); refresh(); }} /></div>
+            ) : mode === 'disable' || mode === 'codes' ? (
+              <ConfirmForm action={mode} onCancel={() => setMode('view')}
+                onDone={data => {
+                  if (mode === 'codes') setNewCodes(data.recovery_codes as string[]);
+                  else { onUserChange({ mfa_enabled: false }); setMode('view'); refresh(); }
+                }} />
+            ) : me.mfa_enabled ? (
+              <div className="st-form">
+                <p className="st-dialog-text st-inline-icon"><KeyRound size={16} aria-hidden="true" />{t('security.codesLeft', { n: me.recovery_codes_left })}{me.recovery_codes_left <= 3 && <b className="st-late"> {t('security.codesLow')}</b>}</p>
+                <div className="st-btn-row">
+                  <Button onClick={() => setMode('codes')}>{t('security.newCodes')}</Button>
+                  {!me.mfa_required && <Button variant="danger" onClick={() => setMode('disable')}>{t('security.disable')}</Button>}
+                </div>
+              </div>
+            ) : (
+              <div className="st-btn-row"><Button variant="primary" onClick={() => setMode('setup')}>{t('security.connect')}</Button></div>
+            )}
+          </Card>
 
-      <div className="card" style={{ padding: '16px 22px', fontSize: 13, color: 'var(--muted)' }}>
-        {me.last_login_at && <div>Последний вход: {new Date(me.last_login_at).toLocaleString('ru')}</div>}
-        <div style={{ marginTop: 4 }}>
-          Кнопка «Выйти» завершает сеансы на всех устройствах. Если телефон с приложением потерян, войдите по резервному
-          коду и подключите вход заново или обратитесь к администратору.
-        </div>
-      </div>
+          <Card className="st-card-pad st-card-pad--b">
+            {me.last_login_at && <p className="st-dialog-text"><b>{t('security.lastLogin', { when: when(me.last_login_at) })}</b></p>}
+            <p className="st-dialog-text st-muted">{t('security.logoutNote')}</p>
+          </Card>
+        </>
+      )}
     </div>
   );
 }

@@ -23,7 +23,7 @@ import { useDemo } from './lib/useDemo'
 import { PageHeader } from './components/ui'
 
 // Разделы, которые уже рисуют свой заголовок по макету.
-const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau'])
+const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
 
 export interface RegistryDrillDown {
   cycle?: string
