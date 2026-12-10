@@ -22,6 +22,12 @@ import { canOpen, defaultTab, hashFor, routeById, tabFromHash, type TabId } from
 import { useDemo } from './lib/useDemo'
 import { PageHeader } from './components/ui'
 
+export function initialTheme(): 'light' | 'dark' {
+  const saved = localStorage.getItem('theme')
+  if (saved === 'light' || saved === 'dark') return saved
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+
 // Разделы, которые уже рисуют свой заголовок по макету.
 const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
 
@@ -72,17 +78,28 @@ export function App() {
     setTabState(next)
     if (window.location.hash !== hashFor(next)) window.history.pushState(null, '', hashFor(next))
   }, [])
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    return (localStorage.getItem('theme') as 'light' | 'dark') || 'light'
-  })
+  // Тема: по умолчанию как в системе; ручной выбор в меню профиля запоминается.
+  const [theme, setTheme] = useState<'light' | 'dark'>(initialTheme)
   const [drillDown, setDrillDown] = useState<RegistryDrillDown | null>(null)
   const [regionsIntent, setRegionsIntent] = useState<RegionsIntent | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
-    localStorage.setItem('theme', theme)
   }, [theme])
+
+  // Пока тема не выбрана вручную, она следует за настройкой системы.
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const on = () => { if (!localStorage.getItem('theme')) setTheme(mq.matches ? 'dark' : 'light') }
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  const toggleTheme = useCallback(() => setTheme(th => {
+    const next = th === 'light' ? 'dark' : 'light'
+    localStorage.setItem('theme', next)
+    return next
+  }), [])
 
   useEffect(() => {
     document.body.classList.toggle('sidebar-lock', sidebarOpen)
@@ -196,7 +213,7 @@ export function App() {
           group={groupKey}
           page={pageKey}
           theme={theme}
-          onToggleTheme={() => setTheme(th => th === 'light' ? 'dark' : 'light')}
+          onToggleTheme={toggleTheme}
           onMenuToggle={() => setSidebarOpen(o => !o)}
           menuOpen={sidebarOpen}
           user={auth.user}

@@ -511,3 +511,33 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
   .st-page-actions .st-field { flex: 1 1 140px; }
   .st-page-actions .st-select { max-width: none; width: 100%; }
 }
+
+/* ── Вход ────────────────────────────────────────────────── */
+.st-login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--bg); }
+.st-login-hero { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 48px 56px; background: var(--primary-fill); color: var(--on-primary); }
+.st-login-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-head); font-weight: 700; font-size: 16px; }
+.st-login-logo { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--on-primary); color: var(--primary-fill); }
+.st-login-hero-title { margin: 0 0 16px; font-family: var(--font-head); font-weight: 700; font-size: 44px; line-height: 1.18; max-width: 560px; }
+.st-login-hero-sub { margin: 0; font-size: 17px; line-height: 1.55; max-width: 400px; opacity: .92; }
+.st-login-note { margin: 0; font-size: 13px; opacity: .9; }
+.st-login-side { display: flex; align-items: center; justify-content: center; padding: 48px 32px; }
+.st-login-form { width: 100%; max-width: 520px; display: flex; flex-direction: column; }
+.st-login-title { margin: 0; font-family: var(--font-head); font-weight: 700; font-size: 28px; line-height: 34px; color: var(--ink); }
+.st-login-sub { margin: 4px 0 22px; font-size: 14px; color: var(--muted); }
+.st-btn--block { width: 100%; }
+.st-btn--lg { min-height: 48px; font-size: 15px; }
+.st-pass { position: relative; }
+.st-pass .st-input { padding-right: 104px; height: 46px; }
+.st-login .st-input { height: 46px; font-size: 15px; }
+.st-pass-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--link); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.st-pass-toggle:hover { background: var(--hover-bg); }
+.st-pass-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 0; }
+.st-login-alt { align-self: center; min-height: 40px; font-size: 14px; }
+.st-login-alt--muted { color: var(--muted); font-weight: 500; }
+@media (max-width: 900px) {
+  .st-login { grid-template-columns: minmax(0, 1fr); }
+  .st-login-hero { padding: 24px 20px; gap: 16px; }
+  .st-login-hero-title { font-size: 26px; }
+  .st-login-hero-sub { font-size: 15px; }
+  .st-login-side { padding: 28px 20px 40px; align-items: flex-start; }
+}

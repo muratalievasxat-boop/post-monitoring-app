@@ -14,10 +14,6 @@ interface Summary {
   missing_in_file: number; missing_in_file_sample?: number[]; warnings: string[]; warnings_total: number;
 }
 
-function fmtSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
-}
 
 async function postImport(file: File, dryRun: boolean): Promise<Summary> {
   const fd = new FormData();
@@ -102,7 +98,7 @@ function ImportCard() {
         <div className="st-file-chip">
           <FileCheck size={18} aria-hidden="true" />
           <span className="st-file-chip-name">{file.name}</span>
-          <span className="st-muted">{fmtSize(file.size)}</span>
+          <span className="st-muted">{file.size < 1024 * 1024 ? t('data.kb', { n: Math.max(1, Math.round(file.size / 1024)) }) : t('data.mb', { n: (file.size / 1024 / 1024).toFixed(1) })}</span>
           <button type="button" className="st-icon-btn st-icon-btn--ghost" onClick={reset} aria-label={t('data.fileRemove')} disabled={busy}><X size={16} aria-hidden="true" /></button>
         </div>
       )}

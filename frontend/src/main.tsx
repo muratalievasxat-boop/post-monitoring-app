@@ -6,9 +6,12 @@ import './styles/tokens.css'
 import './styles.css'
 import './styles/base.css'
 import './styles/ui.css'
-import { App } from './App'
+import { App, initialTheme } from './App'
 import { I18nProvider } from './i18n'
 import { queryClient } from './lib/queryClient'
+
+// Тема ставится до первой отрисовки, чтобы экран входа не мигал светлым.
+document.documentElement.setAttribute('data-theme', initialTheme())
 
 // Все запросы к /api получают токен автоматически (часть страниц вызывает fetch
 // без заголовка). Если сервер отклонил переданный токен (истек, отозван,
