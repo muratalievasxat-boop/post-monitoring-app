@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { AuthUser } from './LoginPage';
+import { useI18n } from '@/i18n';
+import { Button, Field } from '@/components/ui';
 
 interface Props {
   user: AuthUser;
@@ -7,80 +9,54 @@ interface Props {
   onLogout: () => void;
 }
 
-const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '8px 12px', borderRadius: 8,
-  border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-  color: 'hsl(var(--foreground))', fontSize: 14, boxSizing: 'border-box',
-};
-const labelStyle: React.CSSProperties = {
-  fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 5,
-};
-
 // Обязательная смена временного пароля при первом входе.
 export default function ChangePasswordPage({ user, onChanged, onLogout }: Props) {
+  const { t } = useI18n();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errs, setErrs] = useState<{ current?: string; next?: string; repeat?: string }>({});
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    if (next.length < 10) { setError('Новый пароль должен быть не короче 10 символов'); return; }
-    if (next !== repeat) { setError('Пароли не совпадают'); return; }
+    const n: typeof errs = {};
+    if (next.length < 10) n.next = t('changePw.errShort');
+    else if (next !== repeat) n.repeat = t('changePw.errMatch');
+    setErrs(n);
+    if (n.next || n.repeat) return;
     setLoading(true);
     try {
-      const res = await fetch('/api/auth/change-password', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('jwt')}` },
-        body: JSON.stringify({ current_password: current, new_password: next }),
-      });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || 'Не удалось сменить пароль'); return; }
+      const res = await fetch('/api/auth/change-password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ current_password: current, new_password: next }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setErrs({ current: data.error || t('changePw.errFail') }); return; }
       onChanged(data.token, data.user);
     } catch {
-      setError('Не удалось подключиться к серверу');
+      setErrs({ current: t('login.errNetwork') });
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'hsl(var(--background))', padding: 16 }}>
-      <div className="card" style={{ width: '100%', maxWidth: 380, padding: '32px 28px' }}>
-        <div style={{ marginBottom: 20, textAlign: 'center' }}>
-          <div style={{ fontSize: 22, fontWeight: 800, color: 'hsl(var(--foreground))', marginBottom: 6 }}>Смена пароля</div>
-          <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))' }}>
-            {user.email}: вход выполнен по временному паролю. Задайте собственный пароль, не короче 10 символов, с буквами и цифрами.
-          </div>
-        </div>
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div>
-            <label style={labelStyle}>Временный пароль</label>
-            <input type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required autoFocus style={inputStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Новый пароль</label>
-            <input type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} required style={inputStyle} />
-          </div>
-          <div>
-            <label style={labelStyle}>Повторите новый пароль</label>
-            <input type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required style={inputStyle} />
-          </div>
-          {error && (
-            <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>{error}</div>
-          )}
-          <button type="submit" disabled={loading}
-            style={{ marginTop: 4, padding: '10px 0', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700, fontSize: 14, cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.7 : 1 }}>
-            {loading ? 'Сохранение...' : 'Сменить пароль'}
-          </button>
-          <button type="button" onClick={onLogout}
-            style={{ padding: '8px 0', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--muted-foreground))', fontSize: 13, cursor: 'pointer' }}>
-            Выйти
-          </button>
+    <main className="st-auth">
+      <div className="st-auth-card">
+        <h1 className="st-h2">{t('changePw.title')}</h1>
+        <p className="st-dialog-text">{t('changePw.text', { email: user.email })}</p>
+        <form onSubmit={handleSubmit} className="st-form" noValidate>
+          <Field label={t('changePw.current')} error={errs.current}>
+            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errs.current} className="st-input" type="password" autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} required autoFocus />}
+          </Field>
+          <Field label={t('changePw.next')} hint={t('changePw.nextHint')} error={errs.next}>
+            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errs.next} className="st-input" type="password" autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} required />}
+          </Field>
+          <Field label={t('changePw.repeat')} error={errs.repeat}>
+            {(id, d) => <input id={id} aria-describedby={d} aria-invalid={!!errs.repeat} className="st-input" type="password" autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} required />}
+          </Field>
+          <Button type="submit" variant="primary" className="st-btn--block" disabled={loading}>{loading ? t('changePw.saving') : t('changePw.submit')}</Button>
+          <Button variant="ghost" className="st-btn--block" onClick={onLogout}>{t('changePw.logout')}</Button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,22 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import type { AuthUser } from '@/pages/LoginPage';
-import { inputStyle, labelStyle, primaryBtn, secondaryBtn, postJson } from './ui';
+import { useI18n } from '@/i18n';
+import { Button, Field } from '@/components/ui';
+import { postJson } from './ui';
 
 export function ErrorBox({ children }: { children: React.ReactNode }) {
-  return (
-    <div role="alert" style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px' }}>
-      {children}
-    </div>
-  );
+  return <div role="alert" className="st-msg st-msg--err">{children}</div>;
 }
 
 /** Резервные коды показываются один раз: их нужно сохранить или распечатать. */
 export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () => void }) {
+  const { t } = useI18n();
   const [saved, setSaved] = useState(false);
   function download() {
-    const text = 'Резервные коды для входа в систему мониторинга рекомендаций.\n'
-      + 'Каждый код действует один раз. Храните их отдельно от телефона.\n\n' + codes.join('\n') + '\n';
+    const text = `${t('security.codesFileHead').replace(/\\n/g, '\n')}\n\n${codes.join('\n')}\n`;
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url; a.download = 'rezervnye-kody.txt'; a.click();
@@ -24,32 +22,25 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
     setSaved(true);
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))' }}>
-        Сохраните резервные коды. Они нужны, если телефон потерян или недоступен. Каждый код действует один раз.
-        Больше они показаны не будут.
+    <div className="st-form">
+      <p className="st-dialog-text">{t('security.codesText')}</p>
+      <ul className="st-codes">{codes.map(c => <li key={c}>{c}</li>)}</ul>
+      <div className="st-btn-row">
+        <Button onClick={download}>{t('security.codesDownload')}</Button>
+        <Button onClick={() => { navigator.clipboard?.writeText(codes.join('\n')); setSaved(true); }}>{t('security.codesCopy')}</Button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 6, fontFamily: 'var(--font-mono, monospace)', fontSize: 14,
-        background: 'hsl(var(--muted, 210 20% 96%))', padding: 12, borderRadius: 8 }}>
-        {codes.map(c => <div key={c}>{c}</div>)}
-      </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" onClick={download} style={secondaryBtn}>Скачать коды</button>
-        <button type="button" onClick={() => { navigator.clipboard?.writeText(codes.join('\n')); setSaved(true); }} style={secondaryBtn}>Скопировать</button>
-      </div>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+      <label className="st-check">
         <input type="checkbox" checked={saved} onChange={e => setSaved(e.target.checked)} />
-        Коды сохранены
+        {t('security.codesSaved')}
       </label>
-      <button type="button" disabled={!saved} onClick={onDone} style={primaryBtn(!saved)}>Готово</button>
+      <div className="st-btn-row"><Button variant="primary" disabled={!saved} onClick={onDone}>{t('security.done')}</Button></div>
     </div>
   );
 }
 
-/**
- * Подключение двухфакторного входа: пароль → QR-код → код из приложения → резервные коды.
- */
+/** Подключение двухфакторного входа: пароль, QR-код, код из приложения, резервные коды. */
 export function MfaSetup({ onEnabled, onCancel }: { onEnabled: (user: AuthUser) => void; onCancel?: () => void }) {
+  const { t, dict } = useI18n();
   const [stage, setStage] = useState<'password' | 'scan' | 'codes'>('password');
   const [password, setPassword] = useState('');
   const [secret, setSecret] = useState('');
@@ -71,9 +62,9 @@ export function MfaSetup({ onEnabled, onCancel }: { onEnabled: (user: AuthUser) 
     setError(null); setBusy(true);
     try {
       const r = await postJson('/api/auth/mfa/setup', { password });
-      if (!r.ok) { setError(String(r.data.error || 'Ошибка')); return; }
+      if (!r.ok) { setError(String(r.data.error || t('security.error'))); return; }
       setSecret(String(r.data.secret)); setUri(String(r.data.otpauth_uri)); setStage('scan');
-    } catch { setError('Не удалось подключиться к серверу'); }
+    } catch { setError(t('security.network')); }
     finally { setBusy(false); }
   }
 
@@ -82,11 +73,11 @@ export function MfaSetup({ onEnabled, onCancel }: { onEnabled: (user: AuthUser) 
     setError(null); setBusy(true);
     try {
       const r = await postJson('/api/auth/mfa/enable', { code });
-      if (!r.ok) { setError(String(r.data.error || 'Ошибка')); return; }
+      if (!r.ok) { setError(String(r.data.error || t('security.error'))); return; }
       setCodes(r.data.recovery_codes as string[]);
       setUser(r.data.user as AuthUser);
       setStage('codes');
-    } catch { setError('Не удалось подключиться к серверу'); }
+    } catch { setError(t('security.network')); }
     finally { setBusy(false); }
   }
 
@@ -94,42 +85,30 @@ export function MfaSetup({ onEnabled, onCancel }: { onEnabled: (user: AuthUser) 
 
   if (stage === 'scan') {
     return (
-      <form onSubmit={confirm} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <ol style={{ margin: 0, paddingLeft: 18, fontSize: 13, color: 'hsl(var(--muted-foreground))', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <li>Установите на телефон приложение-аутентификатор: Google Authenticator, Microsoft Authenticator, Яндекс Ключ или аналог.</li>
-          <li>Отсканируйте QR-код или введите ключ вручную.</li>
-          <li>Введите шестизначный код из приложения.</li>
-        </ol>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          {qr ? <img src={qr} width={200} height={200} alt="QR-код для приложения-аутентификатора" style={{ background: '#fff', padding: 6, borderRadius: 8 }} />
-              : <div style={{ width: 200, height: 200 }} />}
+      <form onSubmit={confirm} className="st-form">
+        <ol className="st-ol">{dict.security.steps.map(s => <li key={s}>{s}</li>)}</ol>
+        <div className="st-qr">{qr ? <img src={qr} width={200} height={200} alt={t('security.qrAlt')} /> : <div className="st-qr-ph" />}</div>
+        <p className="st-qr-key">{t('security.manualKey')}:<br /><code>{secret.replace(/(.{4})/g, '$1 ').trim()}</code></p>
+        <Field label={t('security.appCode')} error={error}>
+          {(id, d) => <input id={id} aria-describedby={d} className="st-input st-input--code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} value={code} onChange={e => setCode(e.target.value)} required autoFocus />}
+        </Field>
+        <div className="st-btn-row">
+          <Button type="submit" variant="primary" disabled={busy}>{busy ? t('security.checking') : t('security.connect')}</Button>
+          {onCancel && <Button onClick={onCancel}>{t('common.cancel')}</Button>}
         </div>
-        <div style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))', textAlign: 'center' }}>
-          Ключ для ручного ввода:<br />
-          <code style={{ fontSize: 13, letterSpacing: 1, wordBreak: 'break-all', userSelect: 'all' }}>{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
-        </div>
-        <div>
-          <label style={labelStyle} htmlFor="mfa-code">Код из приложения</label>
-          <input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7}
-            value={code} onChange={e => setCode(e.target.value)} required autoFocus style={{ ...inputStyle, letterSpacing: 4, fontSize: 18, textAlign: 'center' }} />
-        </div>
-        {error && <ErrorBox>{error}</ErrorBox>}
-        <button type="submit" disabled={busy} style={primaryBtn(busy)}>{busy ? 'Проверка...' : 'Подключить'}</button>
-        {onCancel && <button type="button" onClick={onCancel} style={secondaryBtn}>Отмена</button>}
       </form>
     );
   }
 
   return (
-    <form onSubmit={start} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div>
-        <label style={labelStyle} htmlFor="mfa-password">Текущий пароль</label>
-        <input id="mfa-password" type="password" autoComplete="current-password" value={password}
-          onChange={e => setPassword(e.target.value)} required autoFocus style={inputStyle} />
+    <form onSubmit={start} className="st-form">
+      <Field label={t('security.currentPassword')} error={error}>
+        {(id, d) => <input id={id} aria-describedby={d} className="st-input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required autoFocus />}
+      </Field>
+      <div className="st-btn-row">
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? t('security.checking') : t('security.continue')}</Button>
+        {onCancel && <Button onClick={onCancel}>{t('common.cancel')}</Button>}
       </div>
-      {error && <ErrorBox>{error}</ErrorBox>}
-      <button type="submit" disabled={busy} style={primaryBtn(busy)}>{busy ? 'Проверка...' : 'Продолжить'}</button>
-      {onCancel && <button type="button" onClick={onCancel} style={secondaryBtn}>Отмена</button>}
     </form>
   );
 }

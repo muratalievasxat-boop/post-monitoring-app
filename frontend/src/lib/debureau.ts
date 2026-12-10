@@ -52,16 +52,16 @@ export function toRegionSummaries(s: MioSummary | undefined): RegionSummary[] {
   });
 }
 
-/** Плавная шкала красный → янтарный → зеленый, как в тепловой карте дашборда. */
+/** Корзина доли исполнения: 0–24, 25–49, 50–74, 75–100 (как в легенде карты). */
+export type PctBucket = 0 | 25 | 50 | 75;
+export function pctBucket(pct: number): PctBucket {
+  return pct < 25 ? 0 : pct < 50 ? 25 : pct < 75 ? 50 : 75;
+}
+
+/** Цвет доли исполнения из токенов --map-*: слабые регионы самые контрастные. */
 export function pctColor(pct: number | null | undefined): string {
-  if (pct == null) return '#cbd5e1';
-  const lerp = (a: string, b: string, t: number) => {
-    const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-    const [ar, ag, ab] = p(a); const [br, bg, bb] = p(b);
-    return `rgb(${Math.round(ar + (br - ar) * t)},${Math.round(ag + (bg - ag) * t)},${Math.round(ab + (bb - ab) * t)})`;
-  };
-  const x = Math.max(0, Math.min(100, pct));
-  return x < 50 ? lerp('#dc2626', '#d97706', x / 50) : lerp('#d97706', '#16a34a', (x - 50) / 50);
+  if (pct == null) return 'var(--track)';
+  return `var(--map-${pctBucket(pct)})`;
 }
 
 /**

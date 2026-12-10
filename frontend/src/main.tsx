@@ -1,10 +1,17 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { QueryClientProvider } from '@tanstack/react-query'
+import './styles/fonts.css'
+import './styles/tokens.css'
 import './styles.css'
-import { App } from './App'
-import { DemoBanner } from './components/demo/DemoBanner'
+import './styles/base.css'
+import './styles/ui.css'
+import { App, initialTheme } from './App'
+import { I18nProvider } from './i18n'
 import { queryClient } from './lib/queryClient'
+
+// Тема ставится до первой отрисовки, чтобы экран входа не мигал светлым.
+document.documentElement.setAttribute('data-theme', initialTheme())
 
 // Все запросы к /api получают токен автоматически (часть страниц вызывает fetch
 // без заголовка). Если сервер отклонил переданный токен (истек, отозван,
@@ -48,8 +55,9 @@ window.fetch = async (input, init) => {
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <App />
-      <DemoBanner />
+      <I18nProvider>
+        <App />
+      </I18nProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 )

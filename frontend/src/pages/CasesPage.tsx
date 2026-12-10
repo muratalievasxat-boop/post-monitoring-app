@@ -1,27 +1,22 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, Plus, X, MessageSquare, ChevronRight, Paperclip, Download } from 'lucide-react';
+import { BarChart3, Plus, Paperclip, Download, X, Lock } from 'lucide-react';
 import type { AuthUser } from './LoginPage';
 import { downloadWithAuth } from '../lib/download';
+import { api } from '@/lib/api';
+import { canOpen, hashFor } from '@/lib/routes';
+import { useI18n, formatDate, type TKey } from '@/i18n';
+import { PageHeader, Card, Kpi, Button, Field, Dialog, LoadingBlock, ErrorBlock, EmptyBlock, Pager } from '@/components/ui';
 
-// ─── types ───────────────────────────────────────────────────────────────────
+// ─── типы ────────────────────────────────────────────────────────────────────
 
-interface MeasurableEffect {
-  type: string;
-  value: string;
-  unit: string;
-  verification: string;
-}
+interface MeasurableEffect { type: string; value: string; unit: string; verification: string }
+interface Comment { id: number; user_id: number; author_name: string | null; text: string; created_at: string }
+interface Attachment { id: number; filename: string; mimetype: string; size_bytes: number; created_at: string }
+interface CycleRow { id: number; name: string; is_open: boolean }
+interface CategoryRow { id: number; name: string; sort_order: number }
 
-interface Comment {
-  id: number;
-  user_id: number;
-  author_name: string | null;
-  text: string;
-  created_at: string;
-}
-
-interface CaseRow {
+export interface CaseRow {
   id: number;
   title: string;
   sphere: string | null;
@@ -29,18 +24,10 @@ interface CaseRow {
   status: string;
   author_name: string | null;
   created_at: string;
+  cycle_id?: number | null;
+  category_id?: number | null;
+  category_name?: string | null;
 }
-
-interface Attachment {
-  id: number;
-  filename: string;
-  mimetype: string;
-  size_bytes: number;
-  created_at: string;
-}
-
-interface CycleRow { id: number; name: string; is_open: boolean }
-interface CategoryRow { id: number; name: string; sort_order: number }
 
 interface CaseDetail extends CaseRow {
   problem: string | null;
@@ -50,681 +37,452 @@ interface CaseDetail extends CaseRow {
   measurable_effect: MeasurableEffect | null;
   analyst_comment: string | null;
   submitted_by: number;
-  category_name: string | null;
   cycle_name: string | null;
   due_date: string | null;
   comments: Comment[];
   attachments: Attachment[];
 }
 
-// ─── constants ────────────────────────────────────────────────────────────────
+export const CASE_STATUSES = ['draft', 'pending', 'in_review', 'returned', 'accepted', 'rejected'] as const;
+const ANALYST_STATUSES = ['in_review', 'returned', 'accepted', 'rejected'] as const;
+const PAGE = 20;
 
-const STATUS_LABELS: Record<string, string> = {
-  draft: 'Черновик',
-  pending: 'На рассмотрении',
-  in_review: 'Изучается',
-  returned: 'Возвращён',
-  accepted: 'Принят',
-  rejected: 'Отклонён',
+/** Маркер статуса кейса: принят как «Исполнено», возвращен и отклонен как «на решении», черновик пустой. */
+const CASE_KIND: Record<string, 'done' | 'work' | 'review' | 'none'> = {
+  draft: 'none', pending: 'work', in_review: 'work', returned: 'review', accepted: 'done', rejected: 'review',
 };
 
-const STATUS_COLORS: Record<string, string> = {
-  draft: '#94a3b8',
-  pending: '#d97706',
-  in_review: '#2563eb',
-  returned: '#f59e0b',
-  accepted: '#16a34a',
-  rejected: '#dc2626',
-};
-
-const EFFECT_TYPES = [
-  'Экономия времени граждан',
-  'Экономия бюджетных средств',
-  'Снижение административной нагрузки',
-  'Сокращение документов',
-  'Ускорение процедур',
-  'Цифровизация процесса',
-  'Другое',
-];
-
-const ANALYST_STATUSES = [
-  { value: 'in_review', label: 'Изучается' },
-  { value: 'returned',  label: 'Возвращён на доработку' },
-  { value: 'accepted',  label: 'Принят' },
-  { value: 'rejected',  label: 'Отклонён' },
-];
-
-// ─── helpers ─────────────────────────────────────────────────────────────────
-
-function authFetch(url: string, options: RequestInit = {}) {
-  const token = localStorage.getItem('jwt');
-  return fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(options.headers as Record<string, string> ?? {}),
-    },
-  });
-}
-
-function fmtDate(iso: string) {
-  const d = new Date(iso);
-  return d.toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    + ' ' + d.toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-}
-
-function fmtDateShort(iso: string) {
-  return new Date(iso).toLocaleDateString('ru', { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
-
-// ─── shared UI ───────────────────────────────────────────────────────────────
-
-function StatusBadge({ status }: { status: string }) {
-  const color = STATUS_COLORS[status] ?? '#94a3b8';
+export function CaseStatus({ status }: { status: string }) {
+  const { t } = useI18n();
+  const label = (CASE_STATUSES as readonly string[]).includes(status) ? t(`cases.status.${status}` as TKey) : status;
   return (
-    <span style={{
-      background: color + '18', color, border: `1px solid ${color}44`,
-      borderRadius: 6, padding: '2px 8px', fontSize: 11, fontWeight: 600, whiteSpace: 'nowrap',
-    }}>
-      {STATUS_LABELS[status] ?? status}
+    <span className="st-status">
+      <span className="st-status-line"><span className={`st-mk st-mk--${CASE_KIND[status] ?? 'work'}`} aria-hidden="true" />{label}</span>
     </span>
   );
 }
 
-function Field({ label, value }: { label: string; value?: string | null }) {
-  if (!value) return null;
+function fmtDateTime(iso: string) {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${formatDate(d)}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+const today = () => new Date().toISOString().split('T')[0];
+
+// ─── страница ────────────────────────────────────────────────────────────────
+
+export default function CasesPage({ user }: { user: AuthUser }) {
+  const { t } = useI18n();
+  const qc = useQueryClient();
+  const [createOpen, setCreateOpen] = useState(false);
+  const [detailId, setDetailId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [cycle, setCycle] = useState('');
+  const [status, setStatus] = useState('');
+  const [td, setTd] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+
+  const { data: cases = [], isLoading, error, refetch } = useQuery<CaseRow[]>({ queryKey: ['/api/cases'], queryFn: () => api('/api/cases') });
+  const { data: cycles = [] } = useQuery<CycleRow[]>({ queryKey: ['/api/cases/cycles'], queryFn: () => api<CycleRow[]>('/api/cases/cycles').catch(() => []) });
+  const refresh = () => qc.invalidateQueries({ queryKey: ['/api/cases'] });
+
+  const isTd = user.role === 'td';
+  const tdOptions = useMemo(() => [...new Set(cases.map(c => c.td_name).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, 'ru')), [cases]);
+  const catOptions = useMemo(() => [...new Map(cases.filter(c => c.category_id && c.category_name).map(c => [c.category_id, c.category_name as string])).entries()]
+    .sort((a, b) => a[1].localeCompare(b[1], 'ru')), [cases]);
+
+  const kpi = useMemo(() => {
+    const n = (...s: string[]) => cases.filter(c => s.includes(c.status)).length;
+    return { total: cases.length, accepted: n('accepted'), pending: n('pending', 'in_review'), returned: n('returned', 'rejected'), draft: n('draft') };
+  }, [cases]);
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return cases.filter(c =>
+      (!cycle || String(c.cycle_id) === cycle) && (!status || c.status === status) && (!td || c.td_name === td)
+      && (!category || String(c.category_id) === category)
+      && (!q || c.title.toLowerCase().includes(q) || (c.td_name ?? '').toLowerCase().includes(q) || String(c.id) === q));
+  }, [cases, search, cycle, status, td, category]);
+
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const cur = Math.min(page, pages);
+  const shown = rows.slice((cur - 1) * PAGE, cur * PAGE);
+  const filtered = !!(search || cycle || status || td || category);
+  const reset = () => { setSearch(''); setCycle(''); setStatus(''); setTd(''); setCategory(''); setPage(1); };
+  const on = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
+
   return (
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ fontSize: 11, fontWeight: 600, color: 'hsl(var(--muted-foreground))', marginBottom: 3, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{label}</div>
-      <div style={{ fontSize: 13, color: 'hsl(var(--foreground))', whiteSpace: 'pre-wrap', lineHeight: 1.55 }}>{value}</div>
+    <div className="st-page">
+      <PageHeader title={t('cases.title')} subtitle={isTd ? t('cases.subtitleTd') : t('cases.subtitle')}
+        actions={<>
+          {canOpen(user.role, 'cases-dashboard') && <a className="st-btn st-btn--secondary" href={hashFor('cases-dashboard')}><BarChart3 size={16} aria-hidden="true" />{t('cases.analytics')}</a>}
+          {isTd && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} aria-hidden="true" />{t('cases.create')}</Button>}
+        </>} />
+
+      <Card className="st-kpis">
+        <Kpi label={t('cases.kpiTotal')} value={kpi.total} />
+        <Kpi label={t('cases.kpiAccepted')} value={kpi.accepted} />
+        <Kpi label={t('cases.kpiPending')} value={kpi.pending} />
+        <Kpi label={t('cases.kpiReturned')} value={kpi.returned} />
+        <Kpi label={t('cases.kpiDraft')} value={kpi.draft} />
+      </Card>
+
+      <Card className="st-filters">
+        <div className="st-filter-row">
+          <Field label={t('cases.search')} hideLabel>
+            {id => <input id={id} type="search" className="st-input" value={search} placeholder={t('cases.search')} onChange={e => on(setSearch)(e.target.value)} />}
+          </Field>
+          <Field label={t('cases.filterCycle')} hideLabel>
+            {id => (
+              <select id={id} className="st-select" value={cycle} onChange={e => on(setCycle)(e.target.value)}>
+                <option value="">{t('cases.allCycles')}</option>
+                {cycles.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+          </Field>
+          <Field label={t('cases.filterStatus')} hideLabel>
+            {id => (
+              <select id={id} className="st-select" value={status} onChange={e => on(setStatus)(e.target.value)}>
+                <option value="">{t('cases.allStatuses')}</option>
+                {CASE_STATUSES.map(s => <option key={s} value={s}>{t(`cases.status.${s}`)}</option>)}
+              </select>
+            )}
+          </Field>
+          {!isTd && (
+            <Field label={t('cases.filterTd')} hideLabel>
+              {id => (
+                <select id={id} className="st-select" value={td} onChange={e => on(setTd)(e.target.value)}>
+                  <option value="">{t('cases.allTd')}</option>
+                  {tdOptions.map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              )}
+            </Field>
+          )}
+          <Field label={t('cases.filterCategory')} hideLabel>
+            {id => (
+              <select id={id} className="st-select st-select--wide" value={category} onChange={e => on(setCategory)(e.target.value)}>
+                <option value="">{t('cases.allCategories')}</option>
+                {catOptions.map(([cid, name]) => <option key={cid ?? name} value={String(cid)}>{name}</option>)}
+              </select>
+            )}
+          </Field>
+          {filtered && <button type="button" className="st-link st-nowrap" onClick={reset}>{t('common.resetFilters')}</button>}
+        </div>
+      </Card>
+
+      <Card className="st-card--flush">
+        {isLoading ? <LoadingBlock /> : error ? <ErrorBlock onRetry={() => refetch()} /> : rows.length === 0 ? (
+          <EmptyBlock>
+            {filtered ? t('cases.emptyFiltered') : t('cases.empty')}
+            {isTd && !filtered && <Button variant="primary" onClick={() => setCreateOpen(true)}><Plus size={16} aria-hidden="true" />{t('cases.create')}</Button>}
+          </EmptyBlock>
+        ) : (
+          <>
+            <div className="st-table-wrap">
+              <table className="st-table st-cases-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t('cases.colNo')}</th>
+                    <th scope="col">{t('cases.colCase')}</th>
+                    <th scope="col">{t('cases.colSphere')}</th>
+                    {!isTd && <th scope="col">{t('cases.colTd')}</th>}
+                    <th scope="col">{t('cases.colAuthor')}</th>
+                    <th scope="col">{t('cases.colStatus')}</th>
+                    <th scope="col">{t('cases.colDate')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map(c => (
+                    <tr key={c.id} className="is-clickable" onClick={() => setDetailId(c.id)}>
+                      <td><b>{c.id}</b></td>
+                      <td className="col-title">
+                        <button type="button" className="st-row-link" onClick={e => { e.stopPropagation(); setDetailId(c.id); }} aria-label={t('cases.open', { title: c.title })}>{c.title}</button>
+                      </td>
+                      <td>{c.sphere ?? t('common.dash')}</td>
+                      {!isTd && <td>{c.td_name ?? t('common.dash')}</td>}
+                      <td className="st-muted">{c.author_name ?? t('common.dash')}</td>
+                      <td><CaseStatus status={c.status} /></td>
+                      <td className="st-nowrap">{formatDate(new Date(c.created_at))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pager page={cur} pages={pages} onPage={setPage} info={t('cases.shown', { n: shown.length, total: rows.length })} />
+          </>
+        )}
+      </Card>
+
+      {createOpen && <CreateCaseDialog onClose={() => setCreateOpen(false)} onCreated={refresh} />}
+      {detailId !== null && <CaseDialog caseId={detailId} user={user} onClose={() => setDetailId(null)} onUpdated={refresh} />}
     </div>
   );
 }
 
-function inputStyle(multiline = false): React.CSSProperties {
-  return {
-    width: '100%', padding: '8px 10px', borderRadius: 8, fontSize: 13,
-    border: '1px solid hsl(var(--border))', background: 'hsl(var(--background))',
-    color: 'hsl(var(--foreground))', boxSizing: 'border-box',
-    ...(multiline ? { resize: 'vertical' as const, minHeight: 72 } : {}),
-  };
-}
+// ─── новый кейс ──────────────────────────────────────────────────────────────
 
-function Label({ children }: { children: React.ReactNode }) {
-  return (
-    <label style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--muted-foreground))', display: 'block', marginBottom: 4 }}>
-      {children}
-    </label>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: 'hsl(var(--muted-foreground))', margin: '20px 0 10px', borderBottom: '1px solid hsl(var(--border))', paddingBottom: 6 }}>
-      {children}
-    </div>
-  );
-}
-
-// ─── CreateCaseModal ──────────────────────────────────────────────────────────
-
-function CreateCaseModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [form, setForm] = useState({
-    title: '', sphere: '', problem: '', problem_description: '',
-    solution: '', npa_refs: '', category_id: '', due_date: '',
-  });
+function CreateCaseDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const { t, dict } = useI18n();
+  const [form, setForm] = useState({ title: '', sphere: '', problem: '', problem_description: '', solution: '', npa_refs: '', category_id: '', due_date: '' });
   const [effect, setEffect] = useState<MeasurableEffect>({ type: '', value: '', unit: '', verification: '' });
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const { data: activeCycle, isLoading: cycleLoading } = useQuery<CycleRow | null>({
-    queryKey: ['/api/cases/cycles/active'],
-    queryFn: () => authFetch('/api/cases/cycles/active').then(r => r.json()),
-  });
+  const { data: activeCycle, isLoading } = useQuery<CycleRow | null>({ queryKey: ['/api/cases/cycles/active'], queryFn: () => api('/api/cases/cycles/active') });
+  const { data: categories = [] } = useQuery<CategoryRow[]>({ queryKey: ['/api/cases/categories'], queryFn: () => api('/api/cases/categories') });
 
-  const { data: categories = [] } = useQuery<CategoryRow[]>({
-    queryKey: ['/api/cases/categories'],
-    queryFn: () => authFetch('/api/cases/categories').then(r => r.json()),
-  });
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm(f => ({ ...f, [k]: e.target.value }));
+  const setEf = (k: keyof MeasurableEffect) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setEffect(f => ({ ...f, [k]: e.target.value }));
 
-  function set(k: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
-      setForm(f => ({ ...f, [k]: e.target.value }));
-  }
-
-  function removeFile(i: number) { setFiles(fs => fs.filter((_, j) => j !== i)); }
-
-  async function handleSubmit(e: FormEvent, status: 'draft' | 'pending') {
-    e.preventDefault();
-    if (!form.title.trim()) { setError('Название обязательно'); return; }
-    if (!form.category_id) { setError('Выберите категорию'); return; }
-    if (!form.due_date) { setError('Укажите срок исполнения'); return; }
-    if (form.due_date < new Date().toISOString().split('T')[0]) { setError('Срок не может быть в прошлом'); return; }
+  async function submit(e: FormEvent | null, status: 'draft' | 'pending') {
+    e?.preventDefault();
+    if (!form.title.trim()) { setError(t('cases.form.errTitle')); return; }
+    if (!form.category_id) { setError(t('cases.form.errCategory')); return; }
+    if (!form.due_date) { setError(t('cases.form.errDue')); return; }
+    if (form.due_date < today()) { setError(t('cases.form.errDuePast')); return; }
     setSaving(true); setError(null);
     try {
       const body: Record<string, unknown> = { ...form, status };
-      if (effect.type || effect.value || effect.unit || effect.verification) {
-        body.measurable_effect = effect;
-      }
-      const res = await authFetch('/api/cases', { method: 'POST', body: JSON.stringify(body) });
-      if (!res.ok) { const d = await res.json(); setError(d.error ?? 'Ошибка'); return; }
-      const newCase = await res.json();
-      // Upload files sequentially
-      const token = localStorage.getItem('jwt');
+      if (effect.type || effect.value || effect.unit || effect.verification) body.measurable_effect = effect;
+      const created = await api<{ id: number }>('/api/cases', 'POST', body);
       for (const file of files) {
         const fd = new FormData();
         fd.append('file', file);
-        await fetch(`/api/cases/${newCase.id}/attachments`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-          body: fd,
-        });
+        await fetch(`/api/cases/${created.id}/attachments`, { method: 'POST', body: fd });
       }
-      onCreated();
-      onClose();
-    } catch { setError('Ошибка соединения'); }
+      onCreated(); onClose();
+    } catch (err) { setError((err as Error).message || t('cases.form.errNetwork')); }
     finally { setSaving(false); }
   }
 
+  const open = !isLoading && !!activeCycle;
+
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '32px 16px' }}
-      onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 640, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
-        onClick={e => e.stopPropagation()}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 20 }}>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>Новый кейс</div>
-          <button onClick={onClose} style={{ marginLeft: 'auto', background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4 }}><X size={18} /></button>
-        </div>
-
-        {cycleLoading ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
-        ) : !activeCycle ? (
-          <div style={{ textAlign: 'center', padding: '32px 16px' }}>
-            <div style={{ fontSize: 36, marginBottom: 12 }}>🔒</div>
-            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>Приём кейсов закрыт</div>
-            <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))' }}>Обратитесь к администратору для открытия нового цикла.</div>
-          </div>
-        ) : (
-          <form onSubmit={e => handleSubmit(e, 'pending')}>
-            <SectionTitle>Основная информация</SectionTitle>
-
-            <div style={{ marginBottom: 12 }}>
-              <Label>Цикл</Label>
-              <div className="form-value-readonly">{activeCycle.name}</div>
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Категория *</Label>
-              <select style={{ ...inputStyle(), appearance: 'auto' } as React.CSSProperties}
-                required value={form.category_id} onChange={set('category_id')}>
-                <option value="">Выберите категорию...</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Название кейса *</Label>
-              <input style={inputStyle()} value={form.title} onChange={set('title')} placeholder="Краткое название инициативы" />
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div>
-                <Label>Сфера</Label>
-                <input style={inputStyle()} value={form.sphere} onChange={set('sphere')} placeholder="Бизнес, Образование..." />
-              </div>
-              <div>
-                <Label>Срок исполнения *</Label>
-                <input style={inputStyle()} type="date" required
-                  min={new Date().toISOString().split('T')[0]}
-                  value={form.due_date} onChange={set('due_date')} />
-              </div>
-            </div>
-
-            <SectionTitle>Проблема</SectionTitle>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Суть проблемы (кратко)</Label>
-              <input style={inputStyle()} value={form.problem} onChange={set('problem')} placeholder="Одна фраза о проблеме" />
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Описание проблемы</Label>
-              <textarea style={inputStyle(true)} value={form.problem_description} onChange={set('problem_description')} placeholder="Подробное описание..." rows={4} />
-            </div>
-
-            <SectionTitle>Решение</SectionTitle>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Предлагаемое решение</Label>
-              <textarea style={inputStyle(true)} value={form.solution} onChange={set('solution')} placeholder="Что конкретно предлагается изменить..." rows={4} />
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Ссылки на НПА</Label>
-              <textarea style={inputStyle(true)} value={form.npa_refs} onChange={set('npa_refs')} placeholder="Приказ №..., Постановление №..." rows={2} />
-            </div>
-
-            <SectionTitle>Измеримый эффект</SectionTitle>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-              <div>
-                <Label>Тип эффекта</Label>
-                <select style={{ ...inputStyle(), appearance: 'auto' } as React.CSSProperties}
-                  value={effect.type} onChange={e => setEffect(ef => ({ ...ef, type: e.target.value }))}>
-                  <option value="">— выберите —</option>
-                  {EFFECT_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+    <Dialog title={t('cases.create')} onClose={onClose} size="lg"
+      footer={open ? <>
+        <Button disabled={saving} onClick={() => submit(null, 'draft')}>{t('cases.form.saveDraft')}</Button>
+        <Button variant="primary" disabled={saving} onClick={() => submit(null, 'pending')}>{saving ? t('cases.form.sending') : t('cases.form.submit')}</Button>
+      </> : <Button onClick={onClose}>{t('common.close')}</Button>}>
+      {isLoading ? <LoadingBlock /> : !activeCycle ? (
+        <div className="st-state"><Lock size={24} aria-hidden="true" /><b>{t('cases.form.closedTitle')}</b>{t('cases.form.closedText')}</div>
+      ) : (
+        <form className="st-form" onSubmit={e => submit(e, 'pending')} noValidate>
+          <h3 className="st-h">{t('cases.form.main')}</h3>
+          <div className="st-form-grid">
+            <Field label={t('cases.form.cycle')}>{id => <input id={id} className="st-input" value={activeCycle.name} readOnly />}</Field>
+            <Field label={`${t('cases.form.category')} *`}>
+              {id => (
+                <select id={id} className="st-select" required value={form.category_id} onChange={set('category_id')}>
+                  <option value="">{t('cases.form.categoryPick')}</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <div style={{ flex: 1 }}>
-                  <Label>Значение</Label>
-                  <input style={inputStyle()} type="number" value={effect.value} onChange={e => setEffect(ef => ({ ...ef, value: e.target.value }))} placeholder="1000" />
-                </div>
-                <div style={{ flex: 1 }}>
-                  <Label>Единица</Label>
-                  <input style={inputStyle()} value={effect.unit} onChange={e => setEffect(ef => ({ ...ef, unit: e.target.value }))} placeholder="часов/год" />
-                </div>
-              </div>
-            </div>
-            <div style={{ marginBottom: 12 }}>
-              <Label>Способ верификации</Label>
-              <textarea style={inputStyle(true)} value={effect.verification} onChange={e => setEffect(ef => ({ ...ef, verification: e.target.value }))} placeholder="Как можно проверить достижение эффекта..." rows={2} />
-            </div>
-
-            <SectionTitle>Документы</SectionTitle>
-            <div style={{ marginBottom: 20 }}>
-              <Label>Подтверждающие файлы (PDF, DOCX, XLSX · до 10 МБ · макс. 5)</Label>
-              <input type="file" multiple
-                accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={e => setFiles(Array.from(e.target.files || []).slice(0, 5))}
-                style={{ fontSize: 12, marginTop: 4 }}
-              />
-              {files.length > 0 && (
-                <div className="file-list">
-                  {files.map((f, i) => (
-                    <div key={i} className="file-item">
-                      <Paperclip size={12} />
-                      <span>{f.name} ({(f.size / 1024 / 1024).toFixed(1)} МБ)</span>
-                      <button type="button" onClick={() => removeFile(i)}>✕</button>
-                    </div>
-                  ))}
-                </div>
               )}
-            </div>
+            </Field>
+          </div>
+          <Field label={`${t('cases.form.name')} *`}>{id => <input id={id} className="st-input" required value={form.title} onChange={set('title')} placeholder={t('cases.form.namePh')} />}</Field>
+          <div className="st-form-grid">
+            <Field label={t('cases.form.sphere')}>{id => <input id={id} className="st-input" value={form.sphere} onChange={set('sphere')} placeholder={t('cases.form.spherePh')} />}</Field>
+            <Field label={`${t('cases.form.due')} *`}>{id => <input id={id} className="st-input" type="date" required min={today()} value={form.due_date} onChange={set('due_date')} />}</Field>
+          </div>
 
-            {error && (
-              <div style={{ fontSize: 13, color: '#dc2626', background: '#fef2f2', border: '1px solid #fca5a5', borderRadius: 8, padding: '8px 12px', marginBottom: 14 }}>{error}</div>
-            )}
+          <h3 className="st-h">{t('cases.form.problem')}</h3>
+          <Field label={t('cases.form.problemShort')}>{id => <input id={id} className="st-input" value={form.problem} onChange={set('problem')} placeholder={t('cases.form.problemShortPh')} />}</Field>
+          <Field label={t('cases.form.problemDesc')}>{id => <textarea id={id} className="st-input st-textarea" rows={4} value={form.problem_description} onChange={set('problem_description')} />}</Field>
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-              <button type="button" onClick={e => handleSubmit(e as unknown as FormEvent, 'draft')} disabled={saving}
-                style={{ padding: '8px 18px', borderRadius: 8, border: '1px solid hsl(var(--border))', background: 'none', color: 'hsl(var(--foreground))', fontSize: 13, cursor: 'pointer' }}>
-                Сохранить черновик
-              </button>
-              <button type="submit" disabled={saving}
-                style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontWeight: 600, fontSize: 13, cursor: 'pointer', opacity: saving ? 0.7 : 1 }}>
-                {saving ? 'Отправка...' : 'Отправить на рассмотрение'}
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </div>
+          <h3 className="st-h">{t('cases.form.solution')}</h3>
+          <Field label={t('cases.form.solutionText')}>{id => <textarea id={id} className="st-input st-textarea" rows={4} value={form.solution} onChange={set('solution')} />}</Field>
+          <Field label={t('cases.form.npa')}>{id => <textarea id={id} className="st-input st-textarea" rows={2} value={form.npa_refs} onChange={set('npa_refs')} placeholder={t('cases.form.npaPh')} />}</Field>
+
+          <h3 className="st-h">{t('cases.form.effect')}</h3>
+          <div className="st-form-grid st-form-grid--3">
+            <Field label={t('cases.form.effectType')}>
+              {id => (
+                <select id={id} className="st-select" value={effect.type} onChange={setEf('type')}>
+                  <option value="">{t('common.dash')}</option>
+                  {dict.cases.effectTypes.map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field label={t('cases.form.effectValue')}>{id => <input id={id} className="st-input" type="number" value={effect.value} onChange={setEf('value')} />}</Field>
+            <Field label={t('cases.form.effectUnit')}>{id => <input id={id} className="st-input" value={effect.unit} onChange={setEf('unit')} placeholder={t('cases.form.effectUnitPh')} />}</Field>
+          </div>
+          <Field label={t('cases.form.effectCheck')}>{id => <textarea id={id} className="st-input st-textarea" rows={2} value={effect.verification} onChange={setEf('verification')} />}</Field>
+
+          <h3 className="st-h">{t('cases.form.files')}</h3>
+          <Field label={t('cases.form.files')} hint={t('cases.form.filesHint')} hideLabel>
+            {(id, d) => <input id={id} aria-describedby={d} type="file" multiple className="st-file"
+              accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+              onChange={e => setFiles(Array.from(e.target.files || []).slice(0, 5))} />}
+          </Field>
+          {files.length > 0 && (
+            <ul className="st-files">
+              {files.map((f, i) => (
+                <li key={i}>
+                  <Paperclip size={14} aria-hidden="true" /><span>{f.name}</span><span className="st-muted">{t('cases.form.mb', { n: mb(f.size) })}</span>
+                  <button type="button" className="st-icon-btn st-icon-btn--ghost" onClick={() => setFiles(fs => fs.filter((_, j) => j !== i))} aria-label={t('cases.form.fileRemove', { name: f.name })}><X size={16} aria-hidden="true" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {error && <div className="st-field-error" role="alert">{error}</div>}
+        </form>
+      )}
+    </Dialog>
   );
 }
 
-// ─── CaseDetailModal ──────────────────────────────────────────────────────────
+// ─── карточка кейса ──────────────────────────────────────────────────────────
 
-function CaseDetailModal({ caseId, user, onClose, onUpdated }: {
-  caseId: number; user: AuthUser; onClose: () => void; onUpdated: () => void;
-}) {
+function Info({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return <div className="st-info"><div className="st-label">{label}</div><div className="st-info-value">{value}</div></div>;
+}
+
+function CaseDialog({ caseId, user, onClose, onUpdated }: { caseId: number; user: AuthUser; onClose: () => void; onUpdated: () => void }) {
+  const { t } = useI18n();
   const qc = useQueryClient();
   const [newStatus, setNewStatus] = useState('');
   const [analystComment, setAnalystComment] = useState('');
   const [commentText, setCommentText] = useState('');
   const [statusError, setStatusError] = useState<string | null>(null);
   const [commentError, setCommentError] = useState<string | null>(null);
+  const [dlError, setDlError] = useState<string | null>(null);
 
-  const { data: c, isLoading } = useQuery<CaseDetail>({
-    queryKey: ['/api/cases', caseId],
-    queryFn: async () => {
-      const res = await authFetch(`/api/cases/${caseId}`);
-      if (!res.ok) throw new Error('Ошибка загрузки');
-      return res.json();
-    },
-  });
+  const { data: c, isLoading, error } = useQuery<CaseDetail>({ queryKey: ['/api/cases', caseId], queryFn: () => api(`/api/cases/${caseId}`) });
 
   const statusMutation = useMutation({
-    mutationFn: async () => {
-      const res = await authFetch(`/api/cases/${caseId}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: newStatus, analyst_comment: analystComment || undefined }),
-      });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? 'Ошибка'); }
-      return res.json();
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['/api/cases', caseId] });
-      onUpdated();
-      setNewStatus('');
-      setAnalystComment('');
-      setStatusError(null);
-    },
+    mutationFn: () => api(`/api/cases/${caseId}/status`, 'PATCH', { status: newStatus, analyst_comment: analystComment || undefined }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/cases', caseId] }); onUpdated(); setNewStatus(''); setAnalystComment(''); setStatusError(null); },
     onError: (e: Error) => setStatusError(e.message),
   });
-
   const commentMutation = useMutation({
-    mutationFn: async () => {
-      const res = await authFetch(`/api/cases/${caseId}/comments`, {
-        method: 'POST',
-        body: JSON.stringify({ text: commentText }),
-      });
-      if (!res.ok) { const d = await res.json(); throw new Error(d.error ?? 'Ошибка'); }
-      return res.json();
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['/api/cases', caseId] });
-      setCommentText('');
-      setCommentError(null);
-    },
+    mutationFn: () => api(`/api/cases/${caseId}/comments`, 'POST', { text: commentText }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['/api/cases', caseId] }); setCommentText(''); setCommentError(null); },
     onError: (e: Error) => setCommentError(e.message),
   });
 
   const isAnalyst = user.role === 'admin' || user.role === 'analyst';
-  const isViewer = user.role === 'viewer';
+  const canComment = user.role !== 'viewer' && user.role !== 'monitor';
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)', zIndex: 200, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflowY: 'auto', padding: '32px 16px' }}
-      onClick={onClose}>
-      <div style={{ background: 'hsl(var(--background))', borderRadius: 14, width: '100%', maxWidth: 680, boxShadow: '0 20px 60px rgba(0,0,0,0.2)', padding: '24px 28px' }}
-        onClick={e => e.stopPropagation()}>
-
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, marginBottom: 20 }}>
-          <div style={{ flex: 1 }}>
-            {isLoading ? (
-              <div style={{ height: 20, background: 'hsl(var(--border))', borderRadius: 6, width: '60%' }} />
-            ) : (
-              <>
-                <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>{c?.title}</div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                  {c && <StatusBadge status={c.status} />}
-                  {c?.td_name && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>{c.td_name}</span>}
-                  {c?.author_name && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>· {c.author_name}</span>}
-                  {c?.created_at && <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>· {fmtDateShort(c.created_at)}</span>}
-                </div>
-              </>
-            )}
+    <Dialog title={c?.title ?? t('cases.title')} onClose={onClose} size="lg">
+      {isLoading ? <LoadingBlock /> : error || !c ? <ErrorBlock message={t('cases.detail.loadError')} /> : (
+        <div className="st-case">
+          <div className="st-case-meta">
+            <CaseStatus status={c.status} />
+            {c.td_name && <span>{c.td_name}</span>}
+            {c.author_name && <span>{c.author_name}</span>}
+            <span>{formatDate(new Date(c.created_at))}</span>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'hsl(var(--muted-foreground))', padding: 4, flexShrink: 0 }}><X size={18} /></button>
-        </div>
+          <div className="st-flags">
+            {c.cycle_name && <span className="st-flag">{c.cycle_name}</span>}
+            {c.category_name && <span className="st-flag">{c.category_name}</span>}
+            {c.sphere && <span className="st-flag">{c.sphere}</span>}
+            {c.due_date && <span className="st-flag">{t('cases.detail.due', { date: formatDate(new Date(c.due_date)) })}</span>}
+          </div>
 
-        {isLoading ? (
-          <div style={{ padding: '24px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
-        ) : c ? (
-          <>
-            {/* Case fields */}
-            {/* Meta strip */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
-              {c.cycle_name && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--muted))', borderRadius: 6, color: 'hsl(var(--muted-foreground))' }}>
-                  🔄 {c.cycle_name}
-                </span>
-              )}
-              {c.category_name && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 6, color: '#1d4ed8' }}>
-                  {c.category_name}
-                </span>
-              )}
-              {c.due_date && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: '#fefce8', border: '1px solid #fde68a', borderRadius: 6, color: '#92400e' }}>
-                  Срок: {fmtDateShort(c.due_date)}
-                </span>
-              )}
-              {c.sphere && (
-                <span style={{ fontSize: 11, padding: '3px 8px', background: 'hsl(var(--muted))', borderRadius: 6, color: 'hsl(var(--muted-foreground))' }}>
-                  {c.sphere}
-                </span>
-              )}
-            </div>
-
-            {/* Attachments */}
-            {c.attachments?.length > 0 && (
-              <>
-                <SectionTitle>Документы</SectionTitle>
-                <div className="file-list" style={{ marginBottom: 14 }}>
-                  {c.attachments.map(a => (
-                    <div key={a.id} className="file-item">
-                      <Paperclip size={12} />
-                      <span style={{ flex: 1 }}>{a.filename} <span style={{ color: 'hsl(var(--muted-foreground))' }}>({(a.size_bytes / 1024 / 1024).toFixed(1)} МБ)</span></span>
-                      <a href={`/api/cases/attachments/${a.id}/download`}
-                        onClick={e => {
-                          e.preventDefault();
-                          downloadWithAuth(`/api/cases/attachments/${a.id}/download`, a.filename)
-                            .catch(err => alert(`Не удалось скачать: ${err.message}`));
-                        }}
-                        style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#2563eb', fontSize: 11, textDecoration: 'none' }}>
-                        <Download size={12} />Скачать
-                      </a>
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-
-            <SectionTitle>Проблема</SectionTitle>
-            <Field label="Суть проблемы" value={c.problem} />
-            <Field label="Описание" value={c.problem_description} />
-
-            <SectionTitle>Решение</SectionTitle>
-            <Field label="Предлагаемое решение" value={c.solution} />
-            <Field label="Ссылки на НПА" value={c.npa_refs} />
-
-            {c.measurable_effect && (
-              <>
-                <SectionTitle>Измеримый эффект</SectionTitle>
-                <div style={{ background: 'hsl(var(--muted))', borderRadius: 10, padding: '12px 14px', marginBottom: 12, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Field label="Тип эффекта" value={c.measurable_effect.type} />
-                  <Field label="Значение" value={c.measurable_effect.value ? `${c.measurable_effect.value} ${c.measurable_effect.unit}` : null} />
-                  <div style={{ gridColumn: '1/-1' }}>
-                    <Field label="Верификация" value={c.measurable_effect.verification} />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {c.analyst_comment && (
-              <>
-                <SectionTitle>Комментарий аналитика</SectionTitle>
-                <div style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '12px 14px', fontSize: 13, color: '#92400e', marginBottom: 12 }}>
-                  {c.analyst_comment}
-                </div>
-              </>
-            )}
-
-            {/* Status change (analyst/admin) */}
-            {isAnalyst && (
-              <>
-                <SectionTitle>Смена статуса</SectionTitle>
-                <div style={{ background: 'hsl(var(--muted))', borderRadius: 10, padding: '14px 16px', marginBottom: 16 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-                    <div>
-                      <Label>Новый статус</Label>
-                      <select style={{ ...inputStyle(), appearance: 'auto' } as React.CSSProperties}
-                        value={newStatus} onChange={e => setNewStatus(e.target.value)}>
-                        <option value="">— выберите —</option>
-                        {ANALYST_STATUSES.map(s => (
-                          <option key={s.value} value={s.value}>{s.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <Label>Текущий статус</Label>
-                      <div style={{ paddingTop: 6 }}><StatusBadge status={c.status} /></div>
-                    </div>
-                  </div>
-                  <div style={{ marginBottom: 10 }}>
-                    <Label>Комментарий аналитика</Label>
-                    <textarea style={inputStyle(true)} value={analystComment} onChange={e => setAnalystComment(e.target.value)}
-                      placeholder="Обоснование решения, что доработать..." rows={2} />
-                  </div>
-                  {statusError && (
-                    <div style={{ fontSize: 12, color: '#dc2626', marginBottom: 8 }}>{statusError}</div>
-                  )}
-                  <button
-                    disabled={!newStatus || statusMutation.isPending}
-                    onClick={() => statusMutation.mutate()}
-                    style={{ padding: '8px 20px', borderRadius: 8, border: 'none', background: newStatus ? '#2563eb' : '#94a3b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: newStatus ? 'pointer' : 'not-allowed' }}>
-                    {statusMutation.isPending ? 'Сохранение...' : 'Сохранить статус'}
-                  </button>
-                </div>
-              </>
-            )}
-
-            {/* Comments */}
-            <SectionTitle>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <MessageSquare size={11} /> Комментарии ({c.comments.length})
-              </span>
-            </SectionTitle>
-
-            {c.comments.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 12 }}>Комментариев пока нет</div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-                {c.comments.map(cm => (
-                  <div key={cm.id} style={{ background: 'hsl(var(--muted))', borderRadius: 8, padding: '10px 12px' }}>
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: 'hsl(var(--foreground))' }}>{cm.author_name ?? 'Пользователь'}</span>
-                      <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>{fmtDate(cm.created_at)}</span>
-                    </div>
-                    <div style={{ fontSize: 13, color: 'hsl(var(--foreground))', whiteSpace: 'pre-wrap' }}>{cm.text}</div>
-                  </div>
+          {c.attachments?.length > 0 && (
+            <section className="st-sec">
+              <h3 className="st-h">{t('cases.detail.docs')}</h3>
+              <ul className="st-files">
+                {c.attachments.map(a => (
+                  <li key={a.id}>
+                    <Paperclip size={14} aria-hidden="true" /><span>{a.filename}</span><span className="st-muted">{t('cases.form.mb', { n: mb(a.size_bytes) })}</span>
+                    <Button size="sm" variant="ghost" onClick={() => downloadWithAuth(`/api/cases/attachments/${a.id}/download`, a.filename).catch(err => setDlError(t('cases.detail.downloadError', { msg: err.message })))}>
+                      <Download size={14} aria-hidden="true" />{t('cases.detail.download')}
+                    </Button>
+                  </li>
                 ))}
-              </div>
-            )}
-
-            {!isViewer && (
-              <>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <textarea
-                    style={{ ...inputStyle(true), minHeight: 0, flex: 1, resize: 'none' }}
-                    value={commentText}
-                    onChange={e => setCommentText(e.target.value)}
-                    placeholder="Написать комментарий..."
-                    rows={2}
-                  />
-                  <button
-                    disabled={!commentText.trim() || commentMutation.isPending}
-                    onClick={() => commentMutation.mutate()}
-                    style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: commentText.trim() ? '#2563eb' : '#94a3b8', color: '#fff', fontWeight: 600, fontSize: 13, cursor: commentText.trim() ? 'pointer' : 'not-allowed', alignSelf: 'flex-end' }}>
-                    {commentMutation.isPending ? '...' : 'Отправить'}
-                  </button>
-                </div>
-                {commentError && <div style={{ fontSize: 12, color: '#dc2626', marginTop: 4 }}>{commentError}</div>}
-              </>
-            )}
-          </>
-        ) : (
-          <div style={{ fontSize: 13, color: '#dc2626' }}>Не удалось загрузить кейс</div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ─── CasesPage ────────────────────────────────────────────────────────────────
-
-export default function CasesPage({ user }: { user: AuthUser }) {
-  const qc = useQueryClient();
-  const [createOpen, setCreateOpen] = useState(false);
-  const [detailId, setDetailId] = useState<number | null>(null);
-
-  const { data: cases = [], isLoading } = useQuery<CaseRow[]>({
-    queryKey: ['/api/cases'],
-    queryFn: async () => {
-      const res = await authFetch('/api/cases');
-      if (!res.ok) throw new Error('Ошибка загрузки');
-      return res.json();
-    },
-  });
-
-  function refresh() { qc.invalidateQueries({ queryKey: ['/api/cases'] }); }
-
-  const isTd = user.role === 'td';
-
-  return (
-    <div className="content" style={{ gap: 16 }}>
-      <div className="card" style={{ padding: '18px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
-          <Briefcase size={16} style={{ color: 'hsl(var(--muted-foreground))' }} />
-          <span style={{ fontWeight: 700, fontSize: 15 }}>Кейсы ТД</span>
-          <span style={{ fontSize: 12, color: 'hsl(var(--muted-foreground))' }}>
-            {isTd ? 'Мои кейсы' : `Всего: ${cases.length}`}
-          </span>
-          {isTd && (
-            <button
-              onClick={() => setCreateOpen(true)}
-              style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: 'none', background: '#2563eb', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
-              <Plus size={14} /> Создать кейс
-            </button>
+              </ul>
+              {dlError && <div className="st-field-error" role="alert">{dlError}</div>}
+            </section>
           )}
-        </div>
 
-        {isLoading ? (
-          <div style={{ padding: '32px 0', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>Загрузка...</div>
-        ) : cases.length === 0 ? (
-          <div style={{ padding: '56px 0', textAlign: 'center' }}>
-            <div style={{ fontSize: 13, color: 'hsl(var(--muted-foreground))', marginBottom: 12 }}>Кейсов пока нет</div>
-            {isTd && (
-              <button onClick={() => setCreateOpen(true)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 8, border: '1px dashed hsl(var(--border))', background: 'none', color: 'hsl(var(--muted-foreground))', fontSize: 13, cursor: 'pointer' }}>
-                <Plus size={14} /> Создать первый кейс
-              </button>
-            )}
-          </div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid hsl(var(--border))' }}>
-                  {['#', 'Название', 'Сфера', 'ТД', 'Автор', 'Статус', 'Дата', ''].map((h, i) => (
-                    <th key={i} style={{ padding: '6px 10px', textAlign: 'left', fontWeight: 600, fontSize: 11, color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {cases.map(c => (
-                  <tr key={c.id}
-                    onClick={() => setDetailId(c.id)}
-                    style={{ borderBottom: '1px solid hsl(var(--border))', cursor: 'pointer', transition: 'background 0.1s' }}
-                    onMouseEnter={e => (e.currentTarget.style.background = 'hsl(var(--muted))')}
-                    onMouseLeave={e => (e.currentTarget.style.background = '')}>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.id}</td>
-                    <td style={{ padding: '9px 10px', fontWeight: 500, color: 'hsl(var(--foreground))' }}>{c.title}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.sphere ?? '—'}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.td_name ?? '—'}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}>{c.author_name ?? '—'}</td>
-                    <td style={{ padding: '9px 10px' }}><StatusBadge status={c.status} /></td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))', whiteSpace: 'nowrap' }}>{fmtDateShort(c.created_at)}</td>
-                    <td style={{ padding: '9px 10px', color: 'hsl(var(--muted-foreground))' }}><ChevronRight size={14} /></td>
-                  </tr>
+          <section className="st-sec">
+            <h3 className="st-h">{t('cases.form.problem')}</h3>
+            <Info label={t('cases.form.problemShort')} value={c.problem} />
+            <Info label={t('cases.form.problemDesc')} value={c.problem_description} />
+          </section>
+          <section className="st-sec">
+            <h3 className="st-h">{t('cases.form.solution')}</h3>
+            <Info label={t('cases.form.solutionText')} value={c.solution} />
+            <Info label={t('cases.form.npa')} value={c.npa_refs} />
+          </section>
+          {c.measurable_effect && (
+            <section className="st-sec">
+              <h3 className="st-h">{t('cases.form.effect')}</h3>
+              <div className="st-form-grid">
+                <Info label={t('cases.form.effectType')} value={c.measurable_effect.type} />
+                <Info label={t('cases.form.effectValue')} value={c.measurable_effect.value ? `${c.measurable_effect.value} ${c.measurable_effect.unit}` : null} />
+              </div>
+              <Info label={t('cases.detail.effectVerify')} value={c.measurable_effect.verification} />
+            </section>
+          )}
+          {c.analyst_comment && (
+            <section className="st-sec">
+              <h3 className="st-h">{t('cases.detail.analystComment')}</h3>
+              <div className="st-note">{c.analyst_comment}</div>
+            </section>
+          )}
+
+          {isAnalyst && (
+            <section className="st-sec">
+              <h3 className="st-h">{t('cases.detail.changeStatus')}</h3>
+              <div className="st-form-grid">
+                <Field label={t('cases.detail.newStatus')}>
+                  {id => (
+                    <select id={id} className="st-select" value={newStatus} onChange={e => setNewStatus(e.target.value)}>
+                      <option value="">{t('cases.detail.pick')}</option>
+                      {ANALYST_STATUSES.map(s => <option key={s} value={s}>{s === 'returned' ? t('cases.statusReturnedLong') : t(`cases.status.${s}`)}</option>)}
+                    </select>
+                  )}
+                </Field>
+                <div className="st-info"><div className="st-label">{t('cases.detail.current')}</div><CaseStatus status={c.status} /></div>
+              </div>
+              <Field label={t('cases.detail.analystComment')}>
+                {id => <textarea id={id} className="st-input st-textarea" rows={2} value={analystComment} onChange={e => setAnalystComment(e.target.value)} placeholder={t('cases.detail.analystCommentPh')} />}
+              </Field>
+              {statusError && <div className="st-field-error" role="alert">{statusError}</div>}
+              <div className="st-btn-row">
+                <Button variant="primary" disabled={!newStatus || statusMutation.isPending} onClick={() => statusMutation.mutate()}>
+                  {statusMutation.isPending ? t('common.saving') : t('cases.detail.saveStatus')}
+                </Button>
+              </div>
+            </section>
+          )}
+
+          <section className="st-sec">
+            <h3 className="st-h">{t('cases.detail.comments', { n: c.comments.length })}</h3>
+            {c.comments.length === 0 ? <p className="st-muted">{t('cases.detail.noComments')}</p> : (
+              <ul className="st-comments">
+                {c.comments.map(cm => (
+                  <li key={cm.id}>
+                    <div className="st-comment-head"><b>{cm.author_name ?? t('cases.detail.someone')}</b><span className="st-muted">{fmtDateTime(cm.created_at)}</span></div>
+                    <div className="st-info-value">{cm.text}</div>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {createOpen && (
-        <CreateCaseModal
-          onClose={() => setCreateOpen(false)}
-          onCreated={refresh}
-        />
+              </ul>
+            )}
+            {canComment && (
+              <>
+                <Field label={t('cases.detail.commentLabel')}>
+                  {id => <textarea id={id} className="st-input st-textarea" rows={2} value={commentText} onChange={e => setCommentText(e.target.value)} />}
+                </Field>
+                {commentError && <div className="st-field-error" role="alert">{commentError}</div>}
+                <div className="st-btn-row">
+                  <Button disabled={!commentText.trim() || commentMutation.isPending} onClick={() => commentMutation.mutate()}>
+                    {commentMutation.isPending ? t('cases.form.sending') : t('cases.detail.send')}
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       )}
-
-      {detailId !== null && (
-        <CaseDetailModal
-          caseId={detailId}
-          user={user}
-          onClose={() => setDetailId(null)}
-          onUpdated={refresh}
-        />
-      )}
-    </div>
+    </Dialog>
   );
 }

@@ -1,0 +1,48 @@
+/* Debureau · «Степь» · дизайн-токены (светлая и тёмная темы) */
+:root{
+  --font-head:'Montserrat',system-ui,sans-serif;   /* 600/700, заголовки, крупные цифры */
+  --font-body:'Golos Text',system-ui,sans-serif;   /* 400/500/600, текст, таблицы; tabular-nums */
+  --bg:#F7F5F0; --surface:#FFFFFF; --surface-2:#F1F6F5; --map-bg:#F1EFE7;
+  --border:#E4E0D6; --border-row:#EFECE3; --border-input:#D9D4C7; --border-btn:#C9D9DE; --track:#E8E4DA;
+  --ink:#14202B; --text:#3A4654; --muted:#5B6573;
+  --primary:#0B6E8A; --on-primary:#FFFFFF; --link:#0B5A72;
+  --active-bg:#E1F0F4; --active-text:#08465A;
+  --late-bg:#FBEDE8; --late-border:#F0CFC4; --late-text:#A52E15; --late-strong:#8C2711;
+  --focus-bg:#FFF6DA; --focus-border:#EFDDA0; --focus-text:#5C4A12;
+  --st-work:#8A94A0; --st-review:#C99A24; --st-done:#0B6E8A;
+  --map-0:#B4381F; --map-25:#EDA985; --map-50:#92CAD8; --map-75:#0B6E8A; /* доля исполнения, слабые = самый контрастный */
+  --r-card:16px; --r-ctl:10px; --r-chip:8px;
+  --sidebar:232px;
+}
+[data-theme="dark"]{
+  --bg:#0F171D; --surface:#16222B; --surface-2:#1B2A33; --map-bg:#1B2A33;
+  --border:#27363F; --border-row:#22303A; --border-input:#33444F; --border-btn:#33505C; --track:#2B3A44;
+  --ink:#E8EEF1; --text:#C3CDD4; --muted:#9AA8B3;
+  --primary:#3AA7C7; --link:#6CC4DF; --on-primary:#FFFFFF; /* кнопка: фон #0B6E8A, текст белый */
+  --active-bg:#143947; --active-text:#BDE6F3;
+  --late-bg:#3A1B15; --late-border:#6B2E22; --late-text:#FF9C85; --late-strong:#FFB5A3;
+  --focus-bg:#2E2711; --focus-border:#5C4A1A; --focus-text:#F0D58A;
+  --st-work:#7D8C98; --st-review:#E3B64A; --st-done:#3AA7C7;
+  --map-0:#FF8A6B; --map-25:#B5654A; --map-50:#3F7C90; --map-75:#2E7F9A;
+}
+
+/* Дополнения к макету (не из handoff). Только производные от токенов выше.
+   --primary-fill: фон основной кнопки. В темной теме белый текст на #3AA7C7
+   дает контраст 2,8:1, поэтому кнопка берет #0B6E8A (как сказано в комментарии к токенам). */
+:root{
+  --primary-fill:var(--primary);
+  --focus-ring:var(--primary);
+  --hover-bg:color-mix(in srgb, var(--ink) 5%, var(--surface));
+  --st-done-soft:color-mix(in srgb, var(--st-done) 12%, var(--surface));
+  --st-work-soft:color-mix(in srgb, var(--st-work) 14%, var(--surface));
+  --st-review-soft:color-mix(in srgb, var(--st-review) 16%, var(--surface));
+  --qr-bg:#FFFFFF; /* QR-код сканируется только на белом */
+  /* текст на плитке региона, цвет которой --map-N */
+  --on-map-0:#FFFFFF; --on-map-25:var(--ink); --on-map-50:var(--ink); --on-map-75:#FFFFFF;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --primary-fill:#0B6E8A;
+  --on-map-0:#0F171D; --on-map-25:#000000; --on-map-50:#FFFFFF; --on-map-75:#FFFFFF;
+  color-scheme:dark;
+}

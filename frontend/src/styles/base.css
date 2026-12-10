@@ -1,0 +1,24 @@
+/* Базовая типографика и фокус «Степь». Подключается после styles.css. */
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--bg);
+  font-feature-settings: normal;
+}
+
+h1, h2, h3, .font-head {
+  font-family: var(--font-head);
+  color: var(--ink);
+}
+
+h1 { font-weight: 700; }
+h2, h3 { font-weight: 600; }
+
+/* Числа в таблицах и показателях выравниваются по разрядам. */
+table, .kpi-value, .tabular { font-variant-numeric: tabular-nums; }
+
+/* Видимый фокус у всех интерактивных элементов: рамка 2 px основного цвета. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role="button"], [role="tab"], [role="link"]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
