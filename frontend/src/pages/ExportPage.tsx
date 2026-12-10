@@ -1,605 +1,187 @@
-import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
-import { Download, Upload, FileSpreadsheet, FileCheck, X, AlertCircle, CheckCircle2 } from "lucide-react";
-import { downloadWithAuth } from '../lib/download';
-import { importRegistryFile } from '../lib/registryImport';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Database, Download, FileCheck, X } from 'lucide-react';
+import type { AuthUser } from './LoginPage';
+import { api } from '@/lib/api';
+import { downloadWithAuth } from '@/lib/download';
+import { useI18n, type TKey } from '@/i18n';
+import { PageHeader, Card, CardHead, Button, Field } from '@/components/ui';
 
-interface Meta {
-  spheres: string[];
-  cycles: string[];
-  statuses: string[];
-  types: string[];
-  execs: string[];
+interface Meta { spheres: string[]; cycles: string[]; statuses: string[]; execs: string[] }
+interface Summary {
+  in_file: number; in_db: number; to_insert: number; to_update: number; unchanged: number;
+  status_changes: number; status_changes_sample?: { seq_no: number; from: string | null; to: string | null }[];
+  missing_in_file: number; missing_in_file_sample?: number[]; warnings: string[]; warnings_total: number;
 }
 
 function fmtSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} КБ`;
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
 }
 
-export default function ExportPage() {
-  const [cycle, setCycle]       = useState("");
-  const [status, setStatus]     = useState("");
-  const [sphere, setSphere]     = useState("");
-  const [exec, setExec]         = useState("");
-  const [exporting, setExporting] = useState(false);
+async function postImport(file: File, dryRun: boolean): Promise<Summary> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`/api/admin/registry/import${dryRun ? '?dry_run=1' : ''}`, { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+  return data;
+}
 
-  const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [importing, setImporting]     = useState(false);
-  const [importResult, setImportResult] = useState<{ ok: boolean; text: string } | null>(null);
-  const [dragOver, setDragOver]       = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+/** Импорт и экспорт: загрузка свода в три шага (файл, проверка, подтверждение) и выгрузки в Excel. */
+export default function ExportPage({ user }: { user?: AuthUser }) {
+  const { t } = useI18n();
+  const isAdmin = user?.role === 'admin';
+  return (
+    <div className="st-page">
+      <PageHeader title={t('data.title')} subtitle={t('data.subtitle')} />
+      <div className={isAdmin ? 'st-grid-2 st-grid-2--data' : ''}>
+        {isAdmin && <ImportCard />}
+        <ExportCard />
+      </div>
+    </div>
+  );
+}
 
-  const { data: meta, isLoading } = useQuery<Meta>({
-    queryKey: ["/api/recommendations/filters"],
-    queryFn: () => apiRequest("GET", "/api/recommendations/filters").then(r => r.json()),
-  });
+function ImportCard() {
+  const { t, dict } = useI18n();
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<Summary | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
 
-  function doExport() {
-    const p = new URLSearchParams();
-    if (cycle)  p.set("cycle", cycle);
-    if (status) p.set("status", status);
-    if (sphere) p.set("sphere", sphere);
-    if (exec)   p.set("responsible", exec);
-    setExporting(true);
-    downloadWithAuth(`/api/admin/registry/export${p.toString() ? "?" + p.toString() : ""}`, "registry_export.xlsx")
-      .catch(err => alert(`Не удалось скачать: ${err.message}`))
-      .finally(() => setExporting(false));
-  }
+  const step = result ? 3 : preview ? 2 : 1;
+  const reset = () => { setFile(null); setPreview(null); setResult(null); setError(null); if (input.current) input.current.value = ''; };
+  const pick = (f: File | null | undefined) => { if (!f) return; reset(); setFile(f); };
 
-  function onFileSelected(file: File | null) {
+  async function check() {
     if (!file) return;
-    setPendingFile(file);
-    setImportResult(null);
-  }
-
-  function clearFile() {
-    setPendingFile(null);
-    setImportResult(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  async function doImport() {
-    if (!pendingFile) return;
-    setImporting(true);
-    setImportResult(null);
+    setBusy(true); setError(null);
     try {
-      const outcome = await importRegistryFile(pendingFile);
-      if (!outcome) return; // пользователь отменил после проверки
-      setImportResult(outcome);
-      setPendingFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    } catch (err: any) {
-      setImportResult({ ok: false, text: err?.message || "Неизвестная ошибка" });
-    } finally {
-      setImporting(false);
-    }
+      const s = await postImport(file, true);
+      if (s.to_insert === 0 && s.to_update === 0) setResult(t('data.noChanges', { n: s.unchanged }));
+      else setPreview(s);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
-
-  function onDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file && (file.name.endsWith(".xlsx") || file.name.endsWith(".xls"))) {
-      onFileSelected(file);
-    }
-  }
-
-  function resetFilters() {
-    setCycle(""); setStatus(""); setSphere(""); setExec("");
+  async function apply() {
+    if (!file) return;
+    setBusy(true); setError(null);
+    try {
+      const s = await postImport(file, false);
+      setResult(t('data.done', { ins: s.to_insert, upd: s.to_update, st: s.status_changes }));
+      setPreview(null);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
   }
 
   return (
-    <div className="export-page-shell">
+    <Card className="st-card-pad st-import">
+      <CardHead title={t('data.importTitle')} subtitle={`${t('data.stepOf', { n: step })} · ${t(`data.stepHint${step}` as TKey)}`} />
+      <ol className="st-steps">
+        {dict.data.steps.map((s, i) => (
+          <li key={s} className={i + 1 === step ? 'is-current' : i + 1 < step ? 'is-done' : ''} aria-current={i + 1 === step ? 'step' : undefined}>{i + 1} {s}</li>
+        ))}
+      </ol>
 
-      {/* ── Экспорт ── */}
-      <div className="export-card">
-        <div className="export-card-header">
-          <FileSpreadsheet size={16} className="export-card-icon" />
-          <h2 className="export-card-title">Экспорт в Excel</h2>
+      {step === 1 && !file && (
+        <div className={`st-drop${drag ? ' is-drag' : ''}`}
+          onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={e => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files?.[0]; if (f && /\.xlsx?$/i.test(f.name)) pick(f); }}>
+          <Database size={24} aria-hidden="true" className="st-drop-icon" />
+          <b>{t('data.drop')}</b>
+          <span>{t('data.dropOr')} <button type="button" className="st-link st-link--u" onClick={() => input.current?.click()}>{t('data.dropPick')}</button> · {t('data.dropLimit')}</span>
+          <input ref={input} type="file" accept=".xlsx,.xls" className="st-sr-only" tabIndex={-1} aria-hidden="true" onChange={e => pick(e.target.files?.[0])} />
         </div>
-        <p className="export-card-desc">
-          Выберите фильтры — система выгрузит именно ту таблицу, которую вы видите в
-          реестре, в формате .xlsx.
-        </p>
+      )}
 
-        <div className="export-filters-grid">
-          <div className="export-field">
-            <label className="export-label">Цикл</label>
-            <select className="export-select" value={cycle} onChange={e => setCycle(e.target.value)} disabled={isLoading}>
-              <option value="">Все циклы</option>
-              {(meta?.cycles ?? []).map(v => <option key={v} value={v}>Цикл {v}</option>)}
-            </select>
-          </div>
-          <div className="export-field">
-            <label className="export-label">Статус</label>
-            <select className="export-select" value={status} onChange={e => setStatus(e.target.value)} disabled={isLoading}>
-              <option value="">Все статусы</option>
-              {(meta?.statuses ?? []).map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
-          </div>
-          <div className="export-field">
-            <label className="export-label">Сфера</label>
-            <select className="export-select" value={sphere} onChange={e => setSphere(e.target.value)} disabled={isLoading}>
-              <option value="">Все сферы</option>
-              {(meta?.spheres ?? []).map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
-          </div>
-          <div className="export-field">
-            <label className="export-label">Ответственный</label>
-            <select className="export-select" value={exec} onChange={e => setExec(e.target.value)} disabled={isLoading}>
-              <option value="">Все исполнители</option>
-              {(meta?.execs ?? []).map(v => <option key={v} value={v}>{v}</option>)}
-            </select>
-          </div>
+      {file && step < 3 && (
+        <div className="st-file-chip">
+          <FileCheck size={18} aria-hidden="true" />
+          <span className="st-file-chip-name">{file.name}</span>
+          <span className="st-muted">{fmtSize(file.size)}</span>
+          <button type="button" className="st-icon-btn st-icon-btn--ghost" onClick={reset} aria-label={t('data.fileRemove')} disabled={busy}><X size={16} aria-hidden="true" /></button>
         </div>
+      )}
 
-        <div className="export-toolbar">
-          <button className="export-reset-btn" type="button" onClick={resetFilters}
-            disabled={!cycle && !status && !sphere && !exec}>
-            Сбросить
-          </button>
-          <button className="export-primary-btn" type="button" onClick={doExport}
-            disabled={isLoading || exporting}>
-            <Download size={15} />
-            {exporting ? "Формирование..." : "Скачать Excel (.xlsx)"}
-          </button>
-        </div>
+      {preview && (
+        <dl className="st-dl st-import-sum">
+          <dt>{t('data.inFile')}</dt><dd>{preview.in_file}</dd>
+          <dt>{t('data.inDb')}</dt><dd>{preview.in_db}</dd>
+          <dt>{t('data.toInsert')}</dt><dd><b>{preview.to_insert}</b></dd>
+          <dt>{t('data.toUpdate')}</dt><dd><b>{preview.to_update}</b></dd>
+          <dt>{t('data.statusChanges')}</dt><dd>{preview.status_changes}</dd>
+          <dt>{t('data.unchanged')}</dt><dd>{preview.unchanged}</dd>
+          {preview.missing_in_file > 0 && <><dt>{t('data.missing')}</dt><dd>{preview.missing_in_file}</dd></>}
+        </dl>
+      )}
+      {preview && preview.warnings_total > 0 && (
+        <div className="st-note"><b>{t('data.warnings', { n: preview.warnings_total })}</b>{'\n'}{preview.warnings.slice(0, 3).join('\n')}</div>
+      )}
 
-        <p className="export-note">
-          Файл содержит все поля оригинальной таблицы постмониторинга. Совместим с Microsoft Excel и LibreOffice.
-        </p>
+      {result && <div className="st-callout st-callout--ok" role="status">{result}</div>}
+      {error && <div className="st-field-error" role="alert">{error}</div>}
+
+      <div className="st-btn-row">
+        {step === 1 && file && <Button variant="primary" disabled={busy} onClick={check}>{busy ? t('data.checking') : t('data.check')}</Button>}
+        {step === 2 && <><Button disabled={busy} onClick={reset}>{t('common.cancel')}</Button><Button variant="primary" disabled={busy} onClick={apply}>{busy ? t('data.applying') : t('data.apply')}</Button></>}
+        {step === 3 && <Button onClick={reset}>{t('data.again')}</Button>}
       </div>
 
-      {/* ── Импорт ── */}
-      <div className="export-card">
-        <div className="export-card-header">
-          <Upload size={16} className="export-card-icon" />
-          <h2 className="export-card-title">Импорт нового файла</h2>
+      {step < 3 && (
+        <div className="st-callout st-callout--info">
+          <b>{t('data.backupNote')}</b>
+          <span>{t('data.backupText')}</span>
         </div>
-        <p className="export-card-desc">
-          Загрузите обновлённый файл постмониторинга (.xlsx).
-          Лист должен называться <strong>«перечень»</strong> и иметь ту же структуру колонок.
-          Существующие данные будут заменены.
-        </p>
+      )}
+    </Card>
+  );
+}
 
-        {/* Зона выбора файла — скрыта когда файл уже выбран */}
-        {!pendingFile && !importing && (
-          <div
-            className={`import-dropzone${dragOver ? " import-dropzone--drag" : ""}`}
-            onDragOver={e => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={24} className="import-dropzone-icon" />
-            <span className="import-dropzone-title">Перетащите файл .xlsx сюда</span>
-            <span className="import-dropzone-sub">или нажмите для выбора</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls"
-              className="import-file-input"
-              onChange={e => onFileSelected(e.target.files?.[0] ?? null)}
-              disabled={importing}
-            />
-          </div>
-        )}
+function ExportCard() {
+  const { t } = useI18n();
+  const [f, setF] = useState({ cycle: '', status: '', sphere: '', responsible: '' });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { data: meta } = useQuery<Meta>({ queryKey: ['/api/recommendations/filters'], queryFn: () => api('/api/recommendations/filters') });
+  const reg = useQuery<{ total: number }>({ queryKey: ['/api/recommendations', 'count', f], queryFn: () => api(`/api/recommendations?limit=1&${new URLSearchParams(Object.entries({ cycle: f.cycle, status: f.status, sphere: f.sphere, exec: f.responsible }).filter(([, v]) => v))}`) });
+  const mio = useQuery<{ total: number }>({ queryKey: ['/api/recommendations', 'count', 'mio'], queryFn: () => api('/api/recommendations?section=mio&limit=1') });
 
-        {/* Прогресс загрузки */}
-        {importing && (
-          <div className="import-progress-block">
-            <div className="import-progress-header">
-              <Upload size={16} className="import-progress-icon" />
-              <span className="import-progress-label">Загрузка файла на сервер...</span>
-            </div>
-            <div className="import-progress-bar-track">
-              <div className="import-progress-bar-fill" />
-            </div>
-            <span className="import-progress-hint">Пожалуйста, не закрывайте страницу</span>
-          </div>
-        )}
+  function download(kind: 'registry' | 'mio') {
+    const p = kind === 'mio' ? new URLSearchParams({ section: 'mio' }) : new URLSearchParams(Object.entries(f).filter(([, v]) => v));
+    setBusy(kind); setError(null);
+    downloadWithAuth(`/api/admin/registry/export${p.toString() ? `?${p}` : ''}`, kind === 'mio' ? 'mio_export.xlsx' : 'registry_export.xlsx')
+      .catch(e => setError(t('data.downloadError', { msg: e.message })))
+      .finally(() => setBusy(null));
+  }
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLSelectElement>) => setF(x => ({ ...x, [k]: e.target.value }));
+  const filtered = Object.values(f).some(Boolean);
 
-        {/* Превью выбранного файла */}
-        {pendingFile && !importing && (
-          <div className="import-file-preview">
-            <FileCheck size={18} className="import-file-preview-icon" />
-            <div className="import-file-preview-info">
-              <span className="import-file-preview-name">{pendingFile.name}</span>
-              <span className="import-file-preview-size">{fmtSize(pendingFile.size)}</span>
-            </div>
-            <button className="import-file-clear-btn" onClick={clearFile} title="Убрать файл">
-              <X size={14} />
-            </button>
-          </div>
-        )}
+  const item = (kind: 'registry' | 'mio', label: string, n?: number) => (
+    <button type="button" className="st-export-item" onClick={() => download(kind)} disabled={!!busy}>
+      <span><b>{label}</b>{n != null && <> · {t('data.exportCount', { n })}</>}</span>
+      <span className="st-muted">{busy === kind ? t('data.exporting') : <><Download size={14} aria-hidden="true" /> .xlsx</>}</span>
+    </button>
+  );
 
-        {/* Результат */}
-        {importResult && (
-          <div className={`import-result-msg${importResult.ok ? "" : " import-result-msg--error"}`}>
-            {importResult.ok
-              ? <CheckCircle2 size={15} className="import-result-icon" />
-              : <AlertCircle size={15} className="import-result-icon" />}
-            <div>
-              <strong>{importResult.ok ? "Импорт завершён успешно" : "Ошибка импорта"}</strong>
-              <div className="import-result-detail">{importResult.text}</div>
-            </div>
-          </div>
-        )}
-
-        {/* Кнопка импорта */}
-        {(pendingFile || importResult) && !importing && (
-          <div className="import-toolbar">
-            {importResult && (
-              <button className="export-reset-btn" onClick={() => { setImportResult(null); }}>
-                {importResult.ok ? "Загрузить ещё" : "Попробовать снова"}
-              </button>
-            )}
-            {pendingFile && (
-              <button className="export-primary-btn" onClick={doImport} disabled={importing}>
-                <Upload size={15} />
-                Импортировать
-              </button>
-            )}
-          </div>
-        )}
+  return (
+    <Card className="st-card-pad st-export">
+      <CardHead title={t('data.exportTitle')} subtitle={t('data.exportSub')} />
+      <div className="st-form-grid">
+        <Field label={t('data.cycle')}>{id => <select id={id} className="st-select" value={f.cycle} onChange={set('cycle')}><option value="">{t('data.allCycles')}</option>{(meta?.cycles ?? []).map(v => <option key={v} value={v}>{t('data.cycleN', { n: v })}</option>)}</select>}</Field>
+        <Field label={t('data.status')}>{id => <select id={id} className="st-select" value={f.status} onChange={set('status')}><option value="">{t('data.allStatuses')}</option>{(meta?.statuses ?? []).map(v => <option key={v} value={v}>{v}</option>)}</select>}</Field>
+        <Field label={t('data.sphere')}>{id => <select id={id} className="st-select" value={f.sphere} onChange={set('sphere')}><option value="">{t('data.allSpheres')}</option>{(meta?.spheres ?? []).map(v => <option key={v} value={v}>{v}</option>)}</select>}</Field>
+        <Field label={t('data.exec')}>{id => <select id={id} className="st-select" value={f.responsible} onChange={set('responsible')}><option value="">{t('data.allExecs')}</option>{(meta?.execs ?? []).map(v => <option key={v} value={v}>{v}</option>)}</select>}</Field>
       </div>
-
-      <style>{`
-        .export-page-shell {
-          max-width: 760px;
-          margin: 0 auto;
-          display: flex;
-          flex-direction: column;
-          gap: 16px;
-        }
-
-        .export-card {
-          background: var(--surface);
-          border: 1px solid var(--border);
-          border-radius: 14px;
-          padding: 20px 22px;
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-          box-shadow: var(--shadow-sm);
-        }
-
-        .export-card-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .export-card-icon {
-          color: var(--primary);
-          flex-shrink: 0;
-        }
-
-        .export-card-title {
-          margin: 0;
-          font-size: 15px;
-          font-weight: 700;
-          color: var(--text);
-        }
-
-        .export-card-desc {
-          margin: 0;
-          font-size: 13px;
-          color: var(--muted);
-          line-height: 1.55;
-        }
-
-        .export-filters-grid {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-          gap: 12px 16px;
-        }
-
-        .export-field {
-          display: flex;
-          flex-direction: column;
-          gap: 5px;
-        }
-
-        .export-label {
-          font-size: 11px;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          color: var(--muted);
-        }
-
-        .export-select {
-          height: 36px;
-          padding: 0 10px;
-          border: 1px solid var(--border);
-          border-radius: 8px;
-          font-size: 13px;
-          font-family: inherit;
-          background: var(--surface);
-          color: var(--text);
-          outline: none;
-          cursor: pointer;
-          transition: border-color 0.15s, box-shadow 0.15s;
-        }
-
-        .export-select:focus {
-          border-color: var(--focus-ring);
-          box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 12%, transparent);
-        }
-
-        .export-select:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-
-        .export-toolbar {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          justify-content: flex-end;
-        }
-
-        .export-primary-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          height: 36px;
-          padding: 0 16px;
-          border-radius: 8px;
-          font-size: 13.5px;
-          font-weight: 700;
-          font-family: inherit;
-          border: none;
-          cursor: pointer;
-          color: var(--on-primary);
-          background: var(--primary);
-          transition: filter 0.15s;
-          white-space: nowrap;
-        }
-
-        .export-primary-btn:hover:enabled { filter: brightness(1.1); }
-        .export-primary-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-
-        .export-reset-btn {
-          height: 36px;
-          padding: 0 14px;
-          border-radius: 8px;
-          font-size: 13px;
-          font-weight: 500;
-          font-family: inherit;
-          border: 1px solid var(--border);
-          cursor: pointer;
-          color: var(--muted);
-          background: var(--surface);
-          transition: background 0.15s, color 0.15s;
-        }
-
-        .export-reset-btn:hover:enabled {
-          background: var(--surface-2);
-          color: var(--text);
-        }
-
-        .export-reset-btn:disabled { opacity: 0.4; cursor: not-allowed; }
-
-        .export-note {
-          margin: 0;
-          font-size: 12px;
-          color: var(--muted);
-          line-height: 1.5;
-        }
-
-        /* ── Drop zone ── */
-        .import-dropzone {
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          gap: 5px;
-          padding: 28px 20px;
-          border: 2px dashed var(--border);
-          border-radius: 12px;
-          cursor: pointer;
-          text-align: center;
-          transition: border-color 0.15s, background 0.15s;
-          background: transparent;
-          user-select: none;
-        }
-
-        .import-dropzone:hover,
-        .import-dropzone--drag {
-          border-color: var(--primary);
-          background: color-mix(in srgb, var(--primary) 4%, transparent);
-        }
-
-        .import-dropzone-icon {
-          color: var(--muted);
-          margin-bottom: 2px;
-        }
-
-        .import-dropzone-title {
-          font-size: 14px;
-          font-weight: 600;
-          color: var(--text);
-        }
-
-        .import-dropzone-sub {
-          font-size: 12px;
-          color: var(--muted);
-        }
-
-        .import-file-input { display: none; }
-
-        /* ── Progress bar ── */
-        .import-progress-block {
-          display: flex;
-          flex-direction: column;
-          gap: 8px;
-          padding: 14px 16px;
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          background: var(--surface-2);
-        }
-
-        .import-progress-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .import-progress-icon {
-          color: var(--primary);
-        }
-
-        .import-progress-label {
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--text);
-        }
-
-        .import-progress-bar-track {
-          height: 4px;
-          border-radius: 2px;
-          background: var(--border);
-          overflow: hidden;
-        }
-
-        .import-progress-bar-fill {
-          height: 100%;
-          border-radius: 2px;
-          background: var(--primary);
-          animation: indeterminate 1.4s ease-in-out infinite;
-          transform-origin: left;
-        }
-
-        @keyframes indeterminate {
-          0%   { transform: scaleX(0.05) translateX(0); }
-          50%  { transform: scaleX(0.5)  translateX(80%); }
-          100% { transform: scaleX(0.05) translateX(2000%); }
-        }
-
-        .import-progress-hint {
-          font-size: 11px;
-          color: var(--muted);
-        }
-
-        /* ── File preview ── */
-        .import-file-preview {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 10px 14px;
-          border: 1px solid var(--border);
-          border-radius: 10px;
-          background: var(--surface-2);
-        }
-
-        .import-file-preview-icon {
-          color: var(--primary);
-          flex-shrink: 0;
-        }
-
-        .import-file-preview-info {
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 1px;
-        }
-
-        .import-file-preview-name {
-          font-size: 13px;
-          font-weight: 600;
-          color: var(--text);
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .import-file-preview-size {
-          font-size: 11px;
-          color: var(--muted);
-        }
-
-        .import-file-clear-btn {
-          width: 26px;
-          height: 26px;
-          border-radius: 6px;
-          border: 1px solid var(--border);
-          background: transparent;
-          color: var(--muted);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          cursor: pointer;
-          flex-shrink: 0;
-          transition: background 0.15s, color 0.15s;
-        }
-
-        .import-file-clear-btn:hover {
-          background: var(--surface-2);
-          color: var(--text);
-        }
-
-        /* ── Result message ── */
-        .import-result-msg {
-          display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          padding: 12px 14px;
-          border-radius: 10px;
-          font-size: 13px;
-          background: hsl(142, 60%, 92%);
-          color: hsl(142, 60%, 22%);
-          border: 1px solid hsl(142, 60%, 75%);
-        }
-
-        [data-theme="dark"] .import-result-msg {
-          background: hsl(142, 35%, 13%);
-          color: hsl(142, 60%, 72%);
-          border-color: hsl(142, 35%, 22%);
-        }
-
-        .import-result-msg--error {
-          background: hsl(0, 80%, 95%);
-          color: hsl(0, 65%, 32%);
-          border-color: hsl(0, 65%, 80%);
-        }
-
-        [data-theme="dark"] .import-result-msg--error {
-          background: hsl(0, 35%, 13%);
-          color: hsl(0, 60%, 72%);
-          border-color: hsl(0, 35%, 22%);
-        }
-
-        .import-result-icon {
-          flex-shrink: 0;
-          margin-top: 1px;
-        }
-
-        .import-result-detail {
-          margin-top: 2px;
-          font-size: 12px;
-          opacity: 0.8;
-        }
-
-        /* ── Import toolbar ── */
-        .import-toolbar {
-          display: flex;
-          justify-content: flex-end;
-          gap: 8px;
-        }
-
-        @media (max-width: 640px) {
-          .export-filters-grid { grid-template-columns: 1fr; }
-          .export-toolbar { justify-content: stretch; flex-direction: column; }
-          .export-primary-btn, .export-reset-btn { width: 100%; justify-content: center; }
-          .import-toolbar { flex-direction: column; }
-          .import-toolbar button { width: 100%; justify-content: center; }
-        }
-      `}</style>
-    </div>
+      {filtered && <div><button type="button" className="st-link" onClick={() => setF({ cycle: '', status: '', sphere: '', responsible: '' })}>{t('common.resetFilters')}</button></div>}
+      <div className="st-export-list">
+        {item('registry', t('data.exportRegistry'), reg.data?.total)}
+        {item('mio', t('data.exportMio'), mio.data?.total)}
+      </div>
+      {error && <div className="st-field-error" role="alert">{error}</div>}
+    </Card>
   );
 }
