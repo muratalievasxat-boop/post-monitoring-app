@@ -36,52 +36,34 @@ export function OrgsCard({ onDrillDown }: { onDrillDown: (f: RegistryDrillDown) 
   const rest = list.slice(ORGS_SHORT);
 
   return (
-    <Card className="st-ov-full">
+    <Card className="st-ov-full st-calm-card">
       <CardHead title={<>{t('overview.orgsTitle')}<InfoHint text={t('overview.orgsNote')} /></>} subtitle={t('overview.orgsSub2')}
         action={<button type="button" className="st-link st-ov-more" onClick={() => onDrillDown({ overdue: true })}>{t('overview.queueAll')} <ArrowRight size={14} aria-hidden="true" /></button>} />
-      <div className="st-ov-switch">
-        <span>{t('overview.orgsSort')}</span>
-        <div className="st-seg st-seg--view" role="group" aria-label={t('overview.orgsSort')}>
-          {ORG_SORTS.map(s => <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{t(`overview.orgsSort_${s}`)}</button>)}
-        </div>
+      <div className="st-pill-seg" role="group" aria-label={t('overview.orgsSort')}>
+        {ORG_SORTS.map(s => <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{t(`overview.orgsSort_${s}`)}</button>)}
       </div>
       {q.isLoading ? <LoadingBlock /> : q.error ? <ErrorBlock onRetry={() => q.refetch()} /> : !list.length ? <EmptyBlock>{t('overview.orgsEmpty')}</EmptyBlock> : (
         <>
-          <table className="st-otable st-otable2">
-            <caption className="st-sr-only">{t('overview.orgsCaption')}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('charts.org')}</th>
-                <th scope="col" className="num">{t('charts.total')}</th>
-                <th scope="col">{t('charts.done')}</th>
-                <th scope="col">{t('charts.overdue')}</th>
-                <th scope="col">{t('overview.oldest')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map(o => (
-                <tr key={o.org}>
-                  <th scope="row">
-                    <button type="button" className="st-otable-org" aria-label={t('overview.orgOpen2', { org: o.org, n: o.overdue, pct: o.pct_done })}
-                      onClick={() => onDrillDown(o.overdue > 0 ? { org: o.org, overdue: true } : { org: o.org })}>{o.org}</button>
-                  </th>
-                  <td className="num" data-label={t('charts.total')}>{fmt(o.total)}</td>
-                  <td className="st-otable-done" data-label={t('charts.done')}><b>{o.pct_done}%</b> <span className="st-muted">{t('charts.doneOf', { done: o.done, total: o.total })}</span></td>
-                  <td className="st-otable-od" data-label={t('charts.overdue')}>
-                    <b className={`st-otable-n${o.overdue ? ' st-otable-n--late' : ''}`}>{o.overdue}</b>
-                    <span className="st-otable-bar" aria-hidden="true"><span className="st-stack-seg--late" style={{ width: `${(o.overdue / max) * 100}%` }} /></span>
-                  </td>
-                  <td data-label={t('overview.oldest')}>{o.oldest_overdue_days ? <span className="st-late">{t('status.overdueDays', { n: o.oldest_overdue_days })}</span> : <span className="st-muted">—</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="st-corgs" aria-label={t('overview.orgsCaption')}>
+            {shown.map(o => (
+              <li key={o.org}>
+                <button type="button" className="st-corg" aria-label={t('overview.orgOpen2', { org: o.org, n: o.overdue, pct: o.pct_done })}
+                  onClick={() => onDrillDown(o.overdue > 0 ? { org: o.org, overdue: true } : { org: o.org })}>
+                  <span className="st-corg-name">{o.org}
+                    <small>{o.oldest_overdue_days
+                      ? t('overview.orgDoneOldest', { done: o.done, total: o.total, days: fmt(o.oldest_overdue_days) })
+                      : t('overview.orgDoneOnly', { done: o.done, total: o.total })}</small>
+                  </span>
+                  <span className="st-corg-track" aria-hidden="true"><i style={{ width: `${(o.overdue / max) * 100}%` }} /></span>
+                  <span className={`st-corg-n${o.overdue ? '' : ' is-zero'}`}>{o.overdue}<small>{t('overview.overdueWord')}</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>
           {rest.length > 0 && (
-            <p className="st-ov-note">
-              <button type="button" className="st-link st-ra-toggle" aria-expanded={all} onClick={() => setAll(v => !v)}>
-                {all ? t('ranalytics.orgsShowLess') : t('ranalytics.orgsShowAll', { n: list.length })}
-              </button>
-            </p>
+            <button type="button" className="st-link st-corg-more" aria-expanded={all} onClick={() => setAll(v => !v)}>
+              {all ? t('ranalytics.orgsShowLess') : t('ranalytics.orgsShowAll', { n: list.length })}
+            </button>
           )}
         </>
       )}
@@ -107,30 +89,36 @@ export function CyclesCard({ summary, overdue, inWork, notSupported, onDrillDown
   const parts = ['done', 'work', 'late', 'removed', 'nosup'] as const;
   const label = (p: typeof parts[number]) => t(p === 'done' ? 'overview.legendDone' : p === 'work' ? 'overview.legendWork' : p === 'late' ? 'overview.legendOverdue' : p === 'removed' ? 'overview.legendRemoved' : 'overview.legendNoSup');
   const totals = parts.map(p => rows.reduce((a, r) => a + r[p], 0));
+  const [open, setOpen] = useState<string | null>(null);
   return (
-    <Card className="st-ov-full">
-      <CardHead title={t('overview.cyclesTitle2')} subtitle={t('overview.cyclesSub2')} />
-      <ul className="st-cbars">
-        {rows.map(r => (
-          <li key={r.cycle}>
-            <button type="button" className="st-cbar-row" onClick={() => onDrillDown({ cycle: r.cycle })}
-              aria-label={`${t('charts.cycleN', { c: r.cycle })}: ${parts.map(p => `${label(p)} ${r[p]}`).join(', ')}. ${t('charts.openRegistry')}`}>
-              <b className="st-cbar-name">{t('charts.cycleN', { c: r.cycle })}</b>
-              <span className="st-muted st-cbar-total">{r.total}</span>
-              <span className="st-cbar" aria-hidden="true">
-                {parts.filter(p => r[p] > 0).map(p => (
-                  <span key={p} className={`st-cbar-seg st-stack-seg--${p}`} style={{ flexGrow: r[p] }} title={`${label(p)}: ${r[p]}`}>
-                    {r[p] / r.total >= 0.06 ? r[p] : ''}
-                  </span>
-                ))}
-              </span>
-              <span className="st-cbar-pct"><b>{pctOf(r.done, r.total)}%</b> <span className="st-muted">{t('overview.doneShort')}</span></span>
-            </button>
-          </li>
-        ))}
+    <Card className="st-ov-full st-calm-card">
+      <CardHead title={t('overview.cyclesTitle2')} subtitle={t('overview.cyclesSub3')} />
+      <ul className="st-ccycles">
+        {rows.map(r => {
+          const isOpen = open === r.cycle;
+          return (
+            <li key={r.cycle} className={isOpen ? 'is-open' : undefined}>
+              <button type="button" className="st-ccycle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.cycle)}
+                aria-label={`${t('charts.cycleN', { c: r.cycle })}: ${t('overview.cycleRecs', { n: r.total })}, ${pctOf(r.done, r.total)}% ${t('overview.doneShort')}, ${t('overview.cycleLate', { n: r.late })}`}>
+                <span className="st-ccycle-name">{t('charts.cycleN', { c: r.cycle })}<small>{t('overview.cycleRecs', { n: r.total })}</small></span>
+                <span className="st-cstack" aria-hidden="true">
+                  {parts.filter(p => r[p] > 0).map(p => <i key={p} className={`st-stack-seg--${p}`} style={{ flexGrow: r[p] }} />)}
+                </span>
+                <span className="st-ccycle-pct"><b>{pctOf(r.done, r.total)}%</b> {t('overview.doneShort')}
+                  {r.late > 0 && <em>{t('overview.cycleLate', { n: r.late })}</em>}</span>
+              </button>
+              {isOpen && (
+                <div className="st-ccycle-tip">
+                  {parts.map(p => <span key={p}><i className={`st-stack-seg--${p}`} aria-hidden="true" />{label(p).toLowerCase()} {r[p]}</span>)}
+                  <button type="button" className="st-link" onClick={() => onDrillDown({ cycle: r.cycle })}>{t('overview.cycleOpen')} <ArrowRight size={13} aria-hidden="true" /></button>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      <ul className="st-ov-legend">
-        {parts.map((p, i) => <li key={p}><span className={`st-ov-mk st-stack-seg--${p}`} aria-hidden="true" />{label(p)} <b>{fmt(totals[i])}</b></li>)}
+      <ul className="st-clegend">
+        {parts.map((p, i) => <li key={p}><i className={`st-stack-seg--${p}`} aria-hidden="true" />{label(p)} {fmt(totals[i])}</li>)}
       </ul>
     </Card>
   );

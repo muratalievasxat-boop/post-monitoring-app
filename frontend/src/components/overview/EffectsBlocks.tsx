@@ -1,5 +1,5 @@
 // Блоки эффекта рекомендаций на Обзоре (макет v5, 10.12):
-// баннер «Реализовано / Ожидается / Всего», «Крупнейшие эффекты», «Заметно людям», «Время, возвращенное людям».
+// баннер эффекта (v6: крупно общий эффект, шкала «уже реализовано»), «Крупнейшие эффекты», «Заметно людям», «Время, возвращенное людям».
 // Цвета только из токенов (классы в styles/ui.css). Цифры только из API /api/dashboard/effects.
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronRight } from 'lucide-react';
@@ -10,12 +10,13 @@ import type { RegistryDrillDown } from '@/App';
 
 type Grp = 'done' | 'work' | 'other';
 interface Part { value: number; n: number; avg_days?: number | null }
+interface KindTop { seq_no: number; rec_id: number | null; cycle: string | null; title: string | null; status: Grp; value: number }
 type TileKey = 'budget_year' | 'staff' | 'visits' | 'term' | 'docs' | 'budget_once';
 interface RecLink { seq_no: number; rec_id: number | null; cycle: string | null; title: string | null; status: Grp }
 export interface EffectsOverview {
   available: boolean;
   cycles?: string[];
-  kinds?: Record<string, { done: Part; work: Part }>;
+  kinds?: Record<string, { done: Part; work: Part; top?: KindTop | null }>;
   largest?: (RecLink & { value: number; period: 'year' | 'once' })[];
   people?: (RecLink & { kind: 'visits' | 'term'; value?: number; cso?: boolean; before?: number; after?: number; unit?: 'work' | 'cal' | 'days' })[];
   time?: {
@@ -60,29 +61,65 @@ function thousands(n: number): [string, string] {
   return n >= 10000 ? [nf(Math.round(n / 1000)), 'тыс.'] : [nf(n), ''];
 }
 
-const TILES: TileKey[] = ['budget_year', 'staff', 'visits', 'term', 'docs', 'budget_once'];
+const MONEY: TileKey[] = ['budget_year', 'budget_once'];
+const TILES: TileKey[] = ['staff', 'visits', 'term', 'docs'];
 const TILE_FILTER: Record<TileKey, string> = { budget_year: 'budget', budget_once: 'budget', staff: 'staff', visits: 'visits', term: 'term', docs: 'docs' };
 
-/** Баннер: шесть видов эффекта плитками 3×2. Крупно реализованное, под ним ожидаемое и итог. */
+/** Реализованная часть заметна: не меньше 1% от общего, для денег еще и не меньше 1 млн ₸. */
+function significant(key: TileKey, done: number, total: number) {
+  if (done <= 0 || total <= 0) return false;
+  if ((key === 'budget_year' || key === 'budget_once') && done < 1) return false;
+  return done / total >= 0.01;
+}
+
+/**
+ * Баннер (макет v6, 10.12): крупно общий эффект (исполненные и в работе), шкалой и подписью
+ * «уже реализовано». Бюджет одной плашкой: в год и разово. Ниже четыре плитки.
+ */
 export function EffectsBanner({ data, onDrillDown, onOpenEffects }: {
   data: EffectsOverview; onDrillDown: (f: RegistryDrillDown) => void; onOpenEffects?: () => void;
 }) {
-  const { t, dict } = useI18n();
+  const { t } = useI18n();
   const money = useMoney();
   const kinds = data.kinds ?? {};
-  const recs = (n: number) => `${nf(n)} ${plural(n, dict.effects.recsForms)}`;
 
-  const show = (key: TileKey, p: Part): [string, string] => {
-    if (key === 'budget_year' || key === 'budget_once') return money(p.value);
-    if (key === 'visits') return thousands(p.value);
-    if (key === 'term') return [nf(p.n), t('effects.uServices')];
-    if (key === 'docs') return [nf(p.value), t('effects.uDocs')];
-    return [nf(p.value), ''];
+  // Для сроков считаем услуги (рекомендации), для остальных сумму значений.
+  const amount = (key: TileKey, p: Part) => (key === 'term' ? p.n : p.value);
+  const show = (key: TileKey, v: number): [string, string] => {
+    if (key === 'budget_year' || key === 'budget_once') return money(v);
+    if (key === 'visits') return thousands(v);
+    if (key === 'term') return [nf(v), t('effects.uServices')];
+    if (key === 'docs') return [nf(v), t('effects.uDocs')];
+    return [nf(v), ''];
   };
   const plain = ([v, u]: [string, string]) => (u ? `${v} ${u}` : v);
 
-  const tiles = TILES.map(key => ({ key, k: kinds[key] })).filter(x => x.k && x.k.done.n + x.k.work.n > 0);
-  if (!tiles.length) return null;
+  const item = (key: TileKey, big: boolean) => {
+    const k = kinds[key];
+    if (!k) return null;
+    const done = amount(key, k.done), total = done + amount(key, k.work);
+    if (total <= 0) return null;
+    const all = show(key, total);
+    const sig = significant(key, done, total);
+    const top = !sig && k.top && (key === 'budget_year' || key === 'budget_once') ? k.top : null;
+    const pct = sig ? Math.max(1, (done / total) * 100) : 0;
+    const note = sig
+      ? t(big ? 'effects.alreadyDone' : 'effects.already', { v: plain(show(key, done)) })
+      : top ? t('effects.largestOne', { v: plain(money(top.value)), title: top.title ?? '', no: top.seq_no }) : null;
+    return (
+      <button key={key} type="button" className={big ? 'st-fx-m' : 'st-fx-tile'} onClick={() => onDrillDown({ effect: TILE_FILTER[key] })}
+        aria-label={t('effects.tileOpen2', { kind: `${t(`effects.k_${key}`)}, ${t(`effects.s_${key}`)}`, total: plain(all), note: note ?? '' })}>
+        <span className="st-fx-tile-k"><b>{t(`effects.k_${key}`)}</b> {t(`effects.s_${key}`)}</span>
+        <span className="st-fx-tile-v">{all[0]}{all[1] && <small>{all[1]}</small>}</span>
+        <span className={`st-fx-tile-bar${sig ? '' : ' st-fx-tile-bar--none'}`} aria-hidden="true">{sig && <i style={{ width: `${pct}%` }} />}</span>
+        {note && <span className="st-fx-tile-n">{note}</span>}
+      </button>
+    );
+  };
+
+  const moneyItems = MONEY.map(k => item(k, true)).filter(Boolean);
+  const tiles = TILES.map(k => item(k, false)).filter(Boolean);
+  if (!moneyItems.length && !tiles.length) return null;
 
   return (
     <section className="st-fx-hero" aria-labelledby="st-fx-hero-title">
@@ -91,35 +128,13 @@ export function EffectsBanner({ data, onDrillDown, onOpenEffects }: {
           <h2 id="st-fx-hero-title" className="st-fx-hero-title">{t('effects.title')}<InfoHint text={t('effects.hint')} /></h2>
           <p className="st-fx-hero-sub">
             {t('effects.scope', { cycles: cyclesLabel(data.cycles) })}
-            <span className="st-fx-lg"><i className="st-fx-lg-done" aria-hidden="true" />{t('effects.legendDone')}</span>
-            <span className="st-fx-lg"><i className="st-fx-lg-work" aria-hidden="true" />{t('effects.legendWork')}</span>
+            <span className="st-fx-lg"><i className="st-fx-lg-done" aria-hidden="true" />{t('effects.legendAlready')}</span>
           </p>
         </div>
         {onOpenEffects && <button type="button" className="st-fx-hero-btn" onClick={onOpenEffects}>{t('effects.all')} <ArrowRight size={14} aria-hidden="true" /></button>}
       </div>
-      <div className="st-fx-tiles">
-        {tiles.map(({ key, k }) => {
-          const total: Part = { value: k.done.value + k.work.value, n: k.done.n + k.work.n };
-          const done = show(key, k.done), work = show(key, k.work), all = show(key, total);
-          const pct = key === 'term' ? (total.n ? k.done.n / total.n : 0) : (total.value ? k.done.value / total.value : 0);
-          const note = key === 'term'
-            ? (k.done.n ? t('effects.termAvg', { n: nf(Math.round(k.done.avg_days ?? 0)) }) : recs(0))
-            : recs(k.done.n);
-          return (
-            <button key={key} type="button" className="st-fx-tile" onClick={() => onDrillDown({ effect: TILE_FILTER[key] })}
-              aria-label={t('effects.tileOpen', { kind: `${t(`effects.k_${key}`)}, ${t(`effects.s_${key}`)}`, done: plain(done), work: plain(work), total: plain(all) })}>
-              <span className="st-fx-tile-k"><b>{t(`effects.k_${key}`)}</b> {t(`effects.s_${key}`)}</span>
-              <span className="st-fx-tile-v">{done[0]}{done[1] && <small>{done[1]}</small>}</span>
-              <span className="st-fx-tile-n">{note}</span>
-              <span className="st-fx-tile-bar" aria-hidden="true"><i style={{ width: `${Math.max(pct * 100, pct > 0 ? 1 : 0)}%` }} /></span>
-              <span className="st-fx-tile-e">
-                {k.work.n > 0 ? <span>{t('effects.expected')} <b>+{plain(work)}</b></span> : <span />}
-                <span>{t('effects.total')} <b>{plain(all)}</b></span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {moneyItems.length > 0 && <div className={`st-fx-money${moneyItems.length === 1 ? ' st-fx-money--one' : ''}`}>{moneyItems}</div>}
+      {tiles.length > 0 && <div className="st-fx-tiles">{tiles}</div>}
     </section>
   );
 }
