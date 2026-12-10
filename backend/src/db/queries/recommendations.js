@@ -293,7 +293,7 @@ export async function listRecommendations(params) {
     where.push(`
       exists (
         select 1 from recommendation_responsible rr
-        where rr.record_id = id and ${roleClause} and rr.org_name = $${values.length}
+        where rr.record_id = ${src}.id and ${roleClause} and rr.org_name = $${values.length}
       )
     `);
   }

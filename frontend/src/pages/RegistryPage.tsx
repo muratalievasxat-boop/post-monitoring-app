@@ -122,6 +122,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (drillDown.status !== undefined) setStatus(drillDown.status);
     if (drillDown.sphere !== undefined) setSphere(drillDown.sphere);
     if (drillDown.overdue !== undefined) setOverdueFilter(drillDown.overdue);
+    if (drillDown.org !== undefined) { setExec(drillDown.org); setIncludeCo(false); }
     if (drillDown.open) setDetailItem({ id: String(drillDown.open.id), seq_no: drillDown.open.seq_no != null ? String(drillDown.open.seq_no) : undefined });
     setPage(1);
     onDrillDownApplied?.();

@@ -38,6 +38,8 @@ export interface RegistryDrillDown {
   search?: string
   /** Только просроченные: в работе и срок истек. */
   overdue?: boolean
+  /** Ответственное ведомство, без соисполнителей (как в рейтинге ведомств). */
+  org?: string
   /** Сразу открыть карточку рекомендации. */
   open?: { id: string | number; seq_no?: string | number | null }
 }
