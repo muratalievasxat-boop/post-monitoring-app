@@ -1,5 +1,7 @@
 import { pool } from '../pool.js';
 import { parseResponsible } from '../../lib/parseResponsible.js';
+import { effectsTableExists } from '../../lib/effects.js';
+import { LIST_KINDS } from './effects.js';
 
 function norm(v) {
   return String(v || '').trim().toLowerCase();
@@ -248,8 +250,8 @@ export async function listRecommendations(params) {
   const exec = params.exec || '';
   const includeCo = params.include_co === '1';
   const overdue = params.overdue === '1';
-  // Фильтр «есть эффект» (только реестр): any или вид эффекта; done/work сужают по статусу на стороне клиента.
-  const effect = src === REGISTRY && /^(any|budget|staff|labor|term)$/.test(String(params.effect || '')) ? String(params.effect) : '';
+  // Фильтр «есть эффект» (только реестр): any или вид эффекта (см. LIST_KINDS в queries/effects.js).
+  const effect = src === REGISTRY && (params.effect === 'any' || Object.hasOwn(LIST_KINDS, String(params.effect || ''))) ? String(params.effect) : '';
   const page = Math.max(Number(params.page || 1), 1);
   const limit = Math.min(Number(params.limit || params.pageSize || 100), 500);
   const offset = (page - 1) * limit;
@@ -308,12 +310,11 @@ export async function listRecommendations(params) {
   if (overdue) where.push(src === MIO ? MIO_OVERDUE_SQL : REGISTRY_OVERDUE_SQL);
 
   if (effect) {
-    const { rows: [t] } = await pool.query(`SELECT to_regclass('public.recommendation_effects') IS NOT NULL AS ok`);
-    if (!t.ok) where.push('false');
+    if (!(await effectsTableExists(pool))) where.push('false');
     else {
       let kindSql = '';
-      if (effect !== 'any') { values.push(effect); kindSql = ` and e.kind_key = $${values.length} and e.countable`; }
-      where.push(`exists (select 1 from recommendation_effects e where e.section = 'registry' and e.seq_no = ${src}.seq_no${kindSql})`);
+      if (effect !== 'any') { values.push(LIST_KINDS[effect]); kindSql = ` and e.kind_key = any($${values.length})`; }
+      where.push(`exists (select 1 from recommendation_effects e where e.section = 'registry' and e.seq_no = ${src}.seq_no and e.nature in ('заявленный', 'расчетный', 'охват')${kindSql})`);
     }
   }
 

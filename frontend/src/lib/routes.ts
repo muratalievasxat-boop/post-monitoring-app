@@ -1,7 +1,7 @@
 import type { TKey } from '@/i18n';
 
 // Разделы и их адреса (хэш-маршруты, как в макете). Внутренние id разделов прежние.
-export type TabId = 'dashboard' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
+export type TabId = 'dashboard' | 'effects' | 'registry' | 'update' | 'export' | 'cases' | 'users' | 'cases-dashboard' | 'cycles' | 'debureau' | 'security' | 'audit';
 export type Role = 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
 export type NavGroup = 'monitoring' | 'td' | 'admin' | 'profile';
 
@@ -10,6 +10,7 @@ export interface RouteDef { id: TabId; hash: string; label: TKey; group: NavGrou
 // Права повторяют проверки бэкенда (requireRole в backend/src/routes).
 export const ROUTES: RouteDef[] = [
   { id: 'dashboard',       hash: 'overview',  label: 'nav.overview',  group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
+  { id: 'effects',         hash: 'effects',   label: 'nav.effects',   group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
   { id: 'debureau',        hash: 'regions',   label: 'nav.regions',   group: 'monitoring', roles: ['admin', 'analyst', 'viewer'] },
   { id: 'registry',        hash: 'registry',  label: 'nav.registry',  group: 'monitoring', roles: ['admin', 'analyst', 'viewer', 'monitor'] },
   { id: 'cases',           hash: 'cases',     label: 'nav.cases',     group: 'td',         roles: ['admin', 'analyst', 'viewer', 'td'] },

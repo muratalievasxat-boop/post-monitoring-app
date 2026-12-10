@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import './styles.css'
 import OverviewPage from './pages/OverviewPage'
+import EffectsPage from './pages/EffectsPage'
 import RegistryPage from './pages/RegistryPage'
 import UpdatePage from './pages/UpdatePage'
 import ExportPage from './pages/ExportPage'
@@ -29,7 +30,7 @@ export function initialTheme(): 'light' | 'dark' {
 }
 
 // Разделы, которые уже рисуют свой заголовок по макету.
-const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
+const OWN_HEADER = new Set<TabId>(['registry', 'dashboard', 'effects', 'update', 'cycles', 'users', 'cases', 'cases-dashboard', 'export', 'debureau', 'security', 'audit'])
 
 export interface RegistryDrillDown {
   cycle?: string
@@ -238,8 +239,10 @@ export function App() {
               onOpenRegions={auth.user.role === 'monitor' ? undefined : handleOpenRegions}
               showRegions={auth.user.role !== 'monitor'}
               canExport={auth.user.role === 'admin' || auth.user.role === 'analyst'}
+              onOpenEffects={() => handleTabChange('effects')}
             />
           )}
+          {tab === 'effects' && auth.user.role !== 'td' && <EffectsPage onDrillDown={handleDrillDown} />}
           {tab === 'registry' && auth.user.role !== 'td' && (
             <RegistryPage
               drillDown={drillDown}

@@ -351,7 +351,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               {id => (
                 <select id={id} className="st-select" value={effect} onChange={e => setF(setEffect)(e.target.value)}>
                   <option value="">{t('registry.effectAll')}</option>
-                  {(['any', 'budget', 'staff', 'labor', 'term'] as const).map(k => <option key={k} value={k}>{t(`registry.effect_${k}`)}</option>)}
+                  {(['any', 'budget', 'staff', 'term', 'docs', 'visits', 'time', 'reports', 'scale'] as const).map(k => <option key={k} value={k}>{t(`registry.effect_${k}`)}</option>)}
                 </select>
               )}
             </Field>
