@@ -121,6 +121,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (drillDown.cycle !== undefined) setCycle(drillDown.cycle);
     if (drillDown.status !== undefined) setStatus(drillDown.status);
     if (drillDown.sphere !== undefined) setSphere(drillDown.sphere);
+    if (drillDown.type !== undefined) setType(drillDown.type);
     if (drillDown.overdue !== undefined) setOverdueFilter(drillDown.overdue);
     if (drillDown.org !== undefined) { setExec(drillDown.org); setIncludeCo(false); }
     if (drillDown.open) setDetailItem({ id: String(drillDown.open.id), seq_no: drillDown.open.seq_no != null ? String(drillDown.open.seq_no) : undefined });
@@ -332,6 +333,16 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               </select>
             )}
           </Field>
+          {!isMio && (filters?.types ?? []).length > 0 && (
+            <Field label={t('registry.type')} hideLabel>
+              {id => (
+                <select id={id} className="st-select" value={type} onChange={e => setF(setType)(e.target.value)}>
+                  <option value="">{t('registry.allTypes')}</option>
+                  {(filters?.types ?? []).map(o => <option key={o} value={o}>{o}</option>)}
+                </select>
+              )}
+            </Field>
+          )}
           {!isMio && (
             <Field label={t('registry.org')} hideLabel>
               {id => (
