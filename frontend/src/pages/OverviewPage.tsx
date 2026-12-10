@@ -6,7 +6,8 @@ import { downloadWithAuth } from '@/lib/download';
 import { toRegionSummaries, type MioSummary } from '@/lib/debureau';
 import { useI18n } from '@/i18n';
 import { PageHeader, Card, Button, LoadingBlock, ErrorBlock } from '@/components/ui';
-import { useRegistryTotals } from '@/lib/registryTotals';
+import { useRegistryTotals, useOverdueRecs, useInWorkRecs, useNotSupportedRecs } from '@/lib/registryTotals';
+import { OrgsCard, CyclesCard } from '@/components/overview/OverviewBlocks';
 import { EffectsBanner, LargestCard, PeopleCard, TimeBlock, useEffectsOverview } from '@/components/overview/EffectsBlocks';
 import type { RegistryDrillDown, RegionsIntent } from '@/App';
 
@@ -54,7 +55,7 @@ function ExecCard({ title, sub, total, done, work, late, other, onOpen, onLate, 
 
 /**
  * Обзор (макет v5, 10.12): сверху эффект рекомендаций, ниже крупнейшие эффекты, заметное людям
- * и время, возвращенное людям. Исполнение и просрочка компактно внизу. Цифры только из API.
+ * и время, возвращенное людям. Ниже исполнение Центра и Регионов, ведомства и циклы. Цифры только из API.
  */
 export default function OverviewPage({ onDrillDown, onOpenRegions, onOpenEffects, showRegions, canExport }: {
   onDrillDown: (f: RegistryDrillDown) => void;
@@ -71,6 +72,9 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, onOpenEffects
 
   const { summaryQ, totals } = useRegistryTotals();
   const fxQ = useEffectsOverview();
+  const overdueQ = useOverdueRecs();
+  const inWorkQ = useInWorkRecs();
+  const nsQ = useNotSupportedRecs();
   const mioQ = useQuery<MioSummary>({
     queryKey: ['/api/mio/summary'],
     queryFn: () => apiRequest('GET', '/api/mio/summary').then(r => r.json()),
@@ -139,6 +143,11 @@ export default function OverviewPage({ onDrillDown, onOpenRegions, onOpenEffects
             openLabel={t('overview.mioOpen')} onOpen={() => onOpenRegions?.({})} onLate={onOpenRegions && (() => onOpenRegions({ overdue: true }))} />
         ))}
       </div>
+
+      <OrgsCard onDrillDown={onDrillDown} />
+      {overdueQ.isLoading || inWorkQ.isLoading || nsQ.isLoading ? <LoadingBlock />
+        : overdueQ.error || inWorkQ.error || nsQ.error ? <ErrorBlock onRetry={() => { overdueQ.refetch(); inWorkQ.refetch(); nsQ.refetch(); }} />
+        : <CyclesCard summary={summaryQ.data!} overdue={overdueQ.data ?? []} inWork={inWorkQ.data ?? []} notSupported={nsQ.data ?? []} onDrillDown={onDrillDown} />}
     </div>
   );
 }
