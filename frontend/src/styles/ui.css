@@ -5,13 +5,13 @@
 .st-skip:focus { top: 8px; }
 
 /* ── Каркас ─────────────────────────────────────────────── */
-.st-shell { display: flex; min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
-.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+.st-shell { display: flex; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 .st-content { flex: 1; overflow-y: auto; padding: 0 36px 32px; box-sizing: border-box; }
 .st-content > .st-page { display: flex; flex-direction: column; gap: 18px; max-width: 1600px; }
 
 /* ── Сайдбар 232 px ──────────────────────────────────────── */
-.st-sidebar { width: var(--sidebar); flex: 0 0 var(--sidebar); box-sizing: border-box; background: var(--surface); border-right: 1px solid var(--border); padding: 22px 14px; display: flex; flex-direction: column; gap: 18px; height: 100vh; position: sticky; top: 0; overflow-y: auto; z-index: 900; }
+.st-sidebar { width: var(--sidebar); flex: 0 0 var(--sidebar); box-sizing: border-box; background: var(--surface); border-right: 1px solid var(--border); padding: 22px 14px; display: flex; flex-direction: column; gap: 18px; height: 100vh; height: 100dvh; position: sticky; top: 0; overflow-y: auto; z-index: 900; }
 .st-brand { display: flex; align-items: center; gap: 10px; padding: 0 6px 6px; }
 .st-brand-mark { width: 38px; height: 38px; flex: 0 0 38px; border-radius: var(--r-ctl); background: var(--primary-fill); color: var(--on-primary); display: inline-flex; align-items: center; justify-content: center; }
 .st-brand > div { min-width: 0; }
@@ -143,7 +143,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 /* ── Адаптив: меньше 1280 px сайдбар выдвижной ──────────── */
 .st-backdrop { display: none; }
 @media (max-width: 1279px) {
-  .st-sidebar { position: fixed; left: 0; top: 0; bottom: 0; transform: translateX(-100%); transition: transform .2s ease; box-shadow: none; }
+  .st-sidebar { position: fixed; left: 0; top: 0; bottom: 0; height: auto; padding-bottom: calc(22px + var(--safe-b)); transform: translateX(-100%); transition: transform .2s ease; box-shadow: none; }
   .st-sidebar--open { transform: none; box-shadow: var(--shadow-lg); }
   .st-brand { position: relative; padding-right: 46px; }
   .st-icon-btn.st-sidebar-close { display: inline-flex; position: absolute; right: 0; top: 0; }
@@ -153,8 +153,10 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
   .st-content { padding: 0 20px 24px; }
 }
 @media (max-width: 767px) {
-  .st-main { height: auto; min-height: 100vh; }
-  .st-content { overflow: visible; padding: 0 14px 88px; }
+  .st-main { height: auto; min-height: 100vh; min-height: 100dvh; }
+  /* Низ страницы не прячется под нижней панелью и панелью браузера (Safari на iPhone). */
+  .st-content { overflow: visible; padding: 0 max(14px, env(safe-area-inset-right, 0px)) calc(var(--bottom-nav-h) + var(--safe-b) + 48px) max(14px, env(safe-area-inset-left, 0px)); }
+  html { scroll-padding-bottom: calc(var(--bottom-nav-h) + var(--safe-b) + 8px); }
   .st-slice { display: none; }
   .st-h1 { font-size: 24px; line-height: 30px; }
   .st-kpis > .st-kpi + .st-kpi { border-left: 0; padding-left: 0; }
@@ -163,7 +165,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { .st-sidebar { transition: none; } }
 
 /* ── Диалог ──────────────────────────────────────────────── */
-.st-dialog-backdrop { position: fixed; inset: 0; z-index: 1300; background: color-mix(in srgb, var(--ink) 40%, transparent); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; overflow-y: auto; }
+.st-dialog-backdrop { position: fixed; inset: 0; z-index: 1300; background: color-mix(in srgb, var(--ink) 40%, transparent); display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px calc(6vh + var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; }
 .st-dialog { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-card); width: 100%; max-width: 480px; display: flex; flex-direction: column; }
 .st-dialog--lg { max-width: 860px; }
 .st-dialog:focus { outline: none; }
@@ -503,7 +505,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-tile-abbr { font-size: 12px; font-weight: 600; }
 .st-tile-pct { font-family: var(--font-head); font-size: 17px; }
 .st-tile-of { font-size: 11px; }
-.st-sheet { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; background: var(--surface); border-top: 1px solid var(--border); box-shadow: var(--shadow-md); }
+.st-sheet { position: fixed; left: 0; right: 0; bottom: calc(var(--bottom-nav-h) + var(--safe-b)); z-index: 900; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; background: var(--surface); border-top: 1px solid var(--border); box-shadow: var(--shadow-md); }
 .st-sheet-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; color: var(--text); }
 .st-sheet-text b { color: var(--ink); font-size: 14px; }
 /* служебные окна */
@@ -551,7 +553,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-qr-key { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
 .st-qr-key code { font-size: 14px; letter-spacing: .08em; color: var(--ink); overflow-wrap: anywhere; user-select: all; }
 .st-input--code { text-align: center; font-size: 20px; letter-spacing: .3em; }
-.st-auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); }
+.st-auth { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); }
 .st-auth-card { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; padding: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-card); }
 @media (max-width: 767px) {
   .st-filter-row > .st-field, .st-filter-row > .st-field:not(:first-child), .st-filter-row > .st-field:first-child { flex: 1 1 100%; min-width: 0; }
@@ -562,7 +564,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 }
 
 /* ── Вход ────────────────────────────────────────────────── */
-.st-login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--bg); }
+.st-login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--bg); }
 .st-login-hero { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: 48px 56px; background: var(--primary-fill); color: var(--on-primary); }
 .st-login-brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-head); font-weight: 700; font-size: 16px; }
 .st-login-logo { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--on-primary); color: var(--primary-fill); }
@@ -794,7 +796,7 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
 .st-hint-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; }
 .st-hint-pop { position: absolute; left: 0; top: calc(100% + 4px); z-index: 1200; width: max-content; max-width: min(360px, 80vw); padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-ctl); box-shadow: var(--shadow-md); font: 400 13px/1.45 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
 .st-ov-note--hint { display: flex; align-items: center; gap: 2px; }
-@media (max-width: 640px) { .st-hint-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: 88px; max-width: none; width: auto; } }
+@media (max-width: 640px) { .st-hint-pop { position: fixed; left: 16px; right: 16px; top: auto; bottom: calc(var(--bottom-nav-h) + var(--safe-b) + 16px); max-width: none; width: auto; } }
 
 /* ── Эффект рекомендаций (Обзор и страница «Эффекты», макет v5) ───────────── */
 .st-fx-hero { position: relative; overflow: hidden; border-radius: 20px; padding: 20px 24px; color: var(--on-hero); background: linear-gradient(120deg, var(--hero-a), var(--hero-b)); }
