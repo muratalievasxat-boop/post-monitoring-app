@@ -38,6 +38,8 @@ export interface RegistryDrillDown {
   search?: string
   /** Только просроченные: в работе и срок истек. */
   overdue?: boolean
+  /** Сразу открыть карточку рекомендации. */
+  open?: { id: string | number; seq_no?: string | number | null }
 }
 
 /** Переход в раздел регионов: какой регион выбрать и как отсортировать рейтинг. */
@@ -229,6 +231,7 @@ export function App() {
               onDrillDown={handleDrillDown}
               onOpenRegions={auth.user.role === 'monitor' ? undefined : handleOpenRegions}
               showRegions={auth.user.role !== 'monitor'}
+              canExport={auth.user.role === 'admin' || auth.user.role === 'analyst'}
             />
           )}
           {tab === 'registry' && auth.user.role !== 'td' && (

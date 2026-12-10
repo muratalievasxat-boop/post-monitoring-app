@@ -36,6 +36,8 @@
   --st-done-soft:color-mix(in srgb, var(--st-done) 12%, var(--surface));
   --st-work-soft:color-mix(in srgb, var(--st-work) 14%, var(--surface));
   --st-review-soft:color-mix(in srgb, var(--st-review) 16%, var(--surface));
+  /* «Снято, не поддерживается» на составной полосе (в макете #C9CED3) */
+  --st-closed:color-mix(in srgb, var(--st-work) 45%, var(--track));
   --qr-bg:#FFFFFF; /* QR-код сканируется только на белом */
   /* текст на плитке региона, цвет которой --map-N */
   --on-map-0:#FFFFFF; --on-map-25:var(--ink); --on-map-50:var(--ink); --on-map-75:#FFFFFF;
