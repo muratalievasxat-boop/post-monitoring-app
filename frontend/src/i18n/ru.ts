@@ -508,6 +508,7 @@ export const ru = {
     selected: 'Выбрано: {n}',
     clearSelection: 'Снять выбор',
     changeStatus: 'Изменить статус',
+    saveError: 'Не удалось сохранить. Обновите страницу и попробуйте снова.',
     changeStatusN: 'Изменить статус: {n}',
     selectAll: 'Выбрать все на странице',
     selectRow: 'Выбрать запись {n}',
