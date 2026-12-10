@@ -180,7 +180,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-filters { display: flex; flex-direction: column; gap: 12px; padding: 14px 20px; }
 .st-filter-row { display: flex; gap: 10px; align-items: center; flex-wrap: nowrap; }
 .st-filter-row > .st-check { flex: 0 0 auto; white-space: nowrap; }
-@media (max-width: 1279px) { .st-filter-row { flex-wrap: wrap; } }
+.st-filter-row { flex-wrap: wrap; }
 .st-filter-row > .st-field:first-child { flex: 1 1 0; min-width: 170px; }
 .st-filter-row .st-select { width: auto; max-width: 140px; }
 .st-filter-row > .st-field:not(:first-child) { flex: 0 0 auto; }
