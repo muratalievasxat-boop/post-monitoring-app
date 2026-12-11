@@ -13,6 +13,8 @@ import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
 import mioRouter from './routes/mio.js';
 import auditRouter from './routes/audit.js';
+import caseStoriesRouter from './routes/caseStories.js';
+import { ensureCaseStoriesSchema, seedDemoStories } from './lib/caseStories.js';
 import { ensureAuditSchema, auditMiddleware } from './lib/audit.js';
 import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
 import { securityHeaders } from './lib/securityHeaders.js';
@@ -79,6 +81,7 @@ app.use('/api/cases', casesRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/mio', mioRouter);
 app.use('/api/audit', auditRouter);
+app.use('/api/case-stories', caseStoriesRouter);
 // Неизвестные адреса API: 404 в JSON, а не страница интерфейса.
 app.use('/api/', (_req, res) => res.status(404).json({ error: 'Не найдено' }));
 
@@ -424,6 +427,11 @@ app.listen(port, async () => {
     }
   }
   await ensureMioSchema(pool);
+  try {
+    await ensureCaseStoriesSchema(pool);
+  } catch (e) {
+    console.error('[migration] case_stories failed:', e.message);
+  }
   await createStatusHistoryTable();
   await createCasesTables();
   await createTdSummariesTable();
@@ -446,6 +454,7 @@ app.listen(port, async () => {
   if (DEMO_MODE) {
     try {
       await demoAfterMigrations(pool, demoState);
+      await seedDemoStories(pool);
     } catch (e) {
       console.error(`FATAL [demo] не удалось подготовить демо-данные: ${e.message}`);
       process.exit(1);
