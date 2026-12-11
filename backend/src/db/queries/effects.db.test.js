@@ -96,6 +96,15 @@ test('колонка и фильтр «Эффект» в Реестре и в с
   assert.equal(all.items.find(x => x.mio_no === 2).effect, null);
 });
 
+test('фильтр по виду эффекта в Реестре: только этот вид, он же в колонке', { skip }, async () => {
+  const staff = await mod.recs.listRecommendations({ effect: 'staff', limit: 50 });
+  assert.deepEqual(staff.items.map(x => x.seq_no), [1]);
+  assert.equal(staff.items[0].effect.kind, 'staff');
+  const scale = await mod.recs.listRecommendations({ effect: 'scale', status: 'В работе', limit: 50 });
+  assert.deepEqual(scale.items.map(x => x.seq_no), [2]);
+  assert.equal(scale.items[0].effect.kind, 'scale');
+});
+
 test('сверка в проверке загрузки', { skip }, async () => {
   const { summarizeEffects } = await import('../../lib/effectsImport.js');
   const { rows } = await mod.pool.query('SELECT * FROM recommendation_effects');
