@@ -6,7 +6,7 @@ import { pctBucket, type RegionSummary } from '@/lib/debureau';
 import { useI18n } from '@/i18n';
 
 // Карта исполнения «Степь»: цвет по доле исполнения (--map-0 … --map-75),
-// подсказка при наведении и при фокусе с клавиатуры, города кружками.
+// сводка по региону строкой под картой (при наведении, фокусе, выборе), города кружками.
 // Текстовая альтернатива (таблица регионов) выводится рядом на странице.
 
 interface GeoFeature { type: 'Feature'; properties: { name: string }; geometry: GeoPermissibleObjects }
@@ -103,18 +103,24 @@ export function RegionMap({ rows, selected, onSelect, fallbackRegion, height }: 
             );
           })}
         </svg>
-        {shown && (
-          <div className="st-map-tip" aria-live="polite">
-            <div className="st-map-tip-name">{shown}</div>
+      </div>
+      {/* Сводка по региону строкой под картой, а не поверх нее: на телефоне плашка закрывала юг и запад. */}
+      <div className="st-map-info" aria-live="polite">
+        {shown ? (
+          <>
+            <span className="st-map-info-name">
+              {!active && !selected && fallbackRegion === shown && <span className="st-map-info-hint">{t('map.lowest')} </span>}
+              {shown}
+            </span>
             {info && info.total ? (
-              <div className="st-map-tip-val">
+              <span className="st-map-info-val">
                 <b className={info.pct < 25 ? 'is-late' : undefined}>{info.pct}%</b>
                 {' · '}{t('map.doneOf', { done: info.done, total: info.total })}
                 {' · '}{t('map.overdueN', { n: info.overdue })}
-              </div>
-            ) : <div className="st-map-tip-val">{t('map.noData')}</div>}
-          </div>
-        )}
+              </span>
+            ) : <span className="st-map-info-val">{t('map.noData')}</span>}
+          </>
+        ) : <span className="st-map-info-val">{t('map.pick')}</span>}
       </div>
       <div className="st-map-legend">
         <ul aria-label={t('map.legend')}>

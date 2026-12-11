@@ -94,6 +94,8 @@ export const ru = {
     bucket75: '75–100%',
     cities: 'Города',
     noData: 'нет рекомендаций',
+    lowest: 'Ниже всех:',
+    pick: 'Нажмите на регион, чтобы увидеть сводку',
     doneOf: '{done} из {total}',
     overdueN: '{n} просрочено',
     regionAria: '{name}: исполнено {pct}%, {done} из {total}, просрочено {overdue}',
