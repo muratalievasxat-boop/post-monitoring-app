@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { FULL_READERS } from '../lib/permissions.js';
 import multer from 'multer';
 
 const router = Router();
@@ -26,7 +27,7 @@ const ALLOWED_MIMETYPES = [
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
-router.get('/stats', requireRole('admin', 'head', 'analyst', 'viewer'), async (req, res) => {
+router.get('/stats', requireRole(...FULL_READERS), async (req, res) => {
   const cycleId = req.query.cycle_id ? parseInt(req.query.cycle_id) : null;
   const categoryId = req.query.category_id ? parseInt(req.query.category_id) : null;
   try {
@@ -78,7 +79,7 @@ router.get('/stats', requireRole('admin', 'head', 'analyst', 'viewer'), async (r
 
 // ── Leaderboard ───────────────────────────────────────────────────────────────
 
-router.get('/leaderboard', requireRole('admin', 'head', 'analyst', 'viewer', 'td'), async (_req, res) => {
+router.get('/leaderboard', requireRole(...FULL_READERS, 'td'), async (_req, res) => {
   try {
     const result = await pool.query(`
       SELECT

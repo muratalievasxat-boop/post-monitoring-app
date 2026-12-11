@@ -6,15 +6,21 @@
 //   head     Руководитель управления: видит все, меняет любые статусы,
 //            утверждает закрытие, видит журнал действий.
 //   analyst  Исполнитель: ведет реестр, закрытие отправляет на утверждение.
+//   leadership  Руководство (просмотр): вышестоящее руководство. Видит все
+//            разделы и карточки, скачивает выгрузки, оставляет отзывы; ничего
+//            не меняет, не видит пользователей, импорт, резервные копии и журнал.
 // Прежние роли сохранены без изменений: viewer (просмотр), monitor (только
 // реестр, только чтение), td (кейсы своего территориального департамента).
 
-export const ROLES = ['admin', 'head', 'analyst', 'viewer', 'monitor', 'td'];
+export const ROLES = ['admin', 'head', 'analyst', 'leadership', 'viewer', 'monitor', 'td'];
 
 // Группы ролей для проверок на маршрутах.
-export const READERS = ['admin', 'head', 'analyst', 'viewer', 'monitor']; // Обзор, Реестр, Эффекты
-export const EDITORS = ['admin', 'head', 'analyst'];                       // статусы, комментарии, документы, выгрузки
-export const MANAGERS = ['admin', 'head'];                                 // утверждение закрытия, журнал, удаление документов
+export const READERS = ['admin', 'head', 'analyst', 'leadership', 'viewer', 'monitor']; // Обзор, Реестр, Эффекты
+export const EDITORS = ['admin', 'head', 'analyst'];                       // статусы, комментарии, документы
+export const MANAGERS = ['admin', 'head'];                                 // утверждение закрытия, журнал, удаление документов, отзывы
+export const DOWNLOADERS = [...EDITORS, 'leadership'];                    // выгрузки Excel
+// Регионы (МИО) и кейсы ТД: все, кроме monitor и td.
+export const FULL_READERS = ['admin', 'head', 'analyst', 'leadership', 'viewer'];
 
 // Статусы, которые можно поставить через интерфейс и API. Прочие значения
 // приходят только из импорта свода.

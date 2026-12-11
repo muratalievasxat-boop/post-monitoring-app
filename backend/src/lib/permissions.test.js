@@ -90,3 +90,22 @@ test('проверка закрепления от администратора'
   assert.throws(() => sanitizeScope(['Марс'], { allowedRegions: ['Акмолинская область'] }));
   assert.throws(() => sanitizeScope(Array.from({ length: 60 }, (_, i) => `c${i}`)));
 });
+
+test('руководство (просмотр): читает все, скачивает выгрузки, ничего не меняет', async () => {
+  const { DOWNLOADERS, FULL_READERS } = await import('./permissions.js');
+  const leader = { role: 'leadership' };
+  assert.ok(ROLES.includes('leadership'));
+  assert.ok(READERS.includes('leadership'));
+  assert.ok(FULL_READERS.includes('leadership'));
+  assert.ok(DOWNLOADERS.includes('leadership'));
+  assert.ok(!EDITORS.includes('leadership'));
+  assert.ok(!MANAGERS.includes('leadership'));
+  for (const scope of [undefined, '1']) {
+    if (scope) process.env.EXECUTOR_SCOPE = scope; else delete process.env.EXECUTOR_SCOPE;
+    for (const rec of [mioOwn, mioOther, regOwn, regOther]) {
+      for (const a of ['status', 'comment', 'attach', 'approve', 'detach']) assert.equal(canWrite(leader, a, rec), false, `${a}`);
+    }
+    assert.equal(inScope(leader, regOwn), false);
+  }
+  delete process.env.EXECUTOR_SCOPE;
+});

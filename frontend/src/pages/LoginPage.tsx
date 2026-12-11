@@ -12,7 +12,7 @@ export interface AuthUser {
   id: number;
   email: string;
   name: string;
-  role: 'admin' | 'head' | 'analyst' | 'td' | 'viewer' | 'monitor';
+  role: 'admin' | 'head' | 'analyst' | 'leadership' | 'td' | 'viewer' | 'monitor';
   td_name?: string;
   scope_regions?: string[];
   scope_cycles?: string[];

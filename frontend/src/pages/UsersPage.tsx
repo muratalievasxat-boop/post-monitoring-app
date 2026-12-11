@@ -23,7 +23,7 @@ interface User {
 
 interface ScopeOptions { enabled?: boolean; regions: string[]; cycles: string[] }
 
-const ROLE_ORDER: Role[] = ['admin', 'head', 'analyst', 'viewer', 'monitor', 'td'];
+const ROLE_ORDER: Role[] = ['admin', 'head', 'analyst', 'leadership', 'viewer', 'monitor', 'td'];
 
 async function call(url: string, method = 'GET', body?: unknown) {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });

@@ -366,7 +366,7 @@ function CaseDialog({ caseId, user, onClose, onUpdated }: { caseId: number; user
   });
 
   const isAnalyst = isEditorRole(user.role);
-  const canComment = user.role !== 'viewer' && user.role !== 'monitor';
+  const canComment = isAnalyst || user.role === 'td';
 
   return (
     <Dialog title={c?.title ?? t('cases.title')} onClose={onClose} size="lg">

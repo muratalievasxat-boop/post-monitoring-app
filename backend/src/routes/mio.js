@@ -2,6 +2,7 @@ import express from 'express';
 import { relinkAfterChange } from '../lib/effectsLink.js';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { FULL_READERS } from '../lib/permissions.js';
 import multer from 'multer';
 import { backupTables, ImportError } from '../lib/registryImport.js';
 import { buildTemplate, parseMioWorkbook, planMioImport, applyMioImport, summarizeMio } from '../lib/mioImport.js';
@@ -17,7 +18,7 @@ router.use(authMiddleware);
 
 // После изменения записей (загрузка, перенос, дубли, отмена) эффекты привязываются заново.
 router.use(relinkAfterChange);
-const nonTd = requireRole('admin', 'head', 'analyst', 'viewer');
+const nonTd = requireRole(...FULL_READERS);
 const admin = requireRole('admin');
 
 const DONE = `status_normalized = 'Исполнено'`;

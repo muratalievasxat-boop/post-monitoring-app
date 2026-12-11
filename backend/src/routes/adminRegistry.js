@@ -7,12 +7,13 @@ import { pool } from '../db/pool.js';
 import { readEffectsWorkbook } from '../lib/effects.js';
 import { summarizeEffects, applyEffects, listEffectImports, undoEffectImport } from '../lib/effectsImport.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
-import { EDITORS } from '../lib/permissions.js';
+import { DOWNLOADERS } from '../lib/permissions.js';
 
 
 const router = express.Router();
-// Выгрузка: руководитель и исполнители; импорт свода и эффектов только администратор.
-router.use(authMiddleware, requireRole(...EDITORS));
+// Выгрузка: руководитель, исполнители и руководство (просмотр); импорт свода
+// и эффектов только администратор (requireRole('admin') на каждом маршруте).
+router.use(authMiddleware, requireRole(...DOWNLOADERS));
 
 // После изменения записей (загрузка, перенос, дубли, отмена) эффекты привязываются заново.
 router.use(relinkAfterChange);

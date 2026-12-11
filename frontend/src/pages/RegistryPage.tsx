@@ -8,8 +8,9 @@ import type { AuthUser } from "@/pages/LoginPage";
 import { useEffectLabel, type EffectBrief } from '@/components/effects/effectLabel';
 import { useI18n, formatDate } from "@/i18n";
 import { overdueDays } from "@/lib/overdue";
-import { isEditorRole } from "@/lib/routes";
+import { isDownloaderRole, isEditorRole } from "@/lib/routes";
 import { canEditRecord, needsApproval } from "@/lib/access";
+import { FeedbackButton } from "@/components/feedback/FeedbackDialog";
 import {
   PageHeader, Card, Kpi, Button, Field, StatusLabel, Dialog, Pager,
   LoadingBlock, ErrorBlock, EmptyBlock,
@@ -111,7 +112,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const isMio = section === 'mio';
   // Права решает сервер; здесь только скрываются недоступные кнопки (lib/access.ts).
   const canEdit = isEditorRole(user?.role);
-  const canExport = canEdit;
+  const canExport = isDownloaderRole(user?.role);
   const canEditRec = (r: Rec) => canEditRecord(user, r);
 
   const [search, setSearch] = useState("");
@@ -583,6 +584,11 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       {detailItem && di && (
         <Dialog title={t('registry.detailTitle', { n: String(recNo(di)) })} onClose={() => setDetailItem(null)} size="lg"
           footer={<>
+            <FeedbackButton className="st-fb-card" context={() => ({
+              page: isMio ? 'regions' : 'registry', pageLabel: isMio ? t('nav.regions') : t('nav.registry'),
+              url: isMio ? '#regions' : '#registry', recordId: di.id,
+              recordLabel: `${t('registry.detailTitle', { n: String(recNo(di)) })}${isMio && di.region ? `, ${di.region}` : ''}`,
+            })} />
             {(di.can ? di.can.status : canEditRec(di)) && <Button onClick={() => { const it = di; setDetailItem(null); openEdit(it); }}><Pencil size={16} aria-hidden="true" /> {t('registry.changeStatus')}</Button>}
             <Button variant="primary" onClick={() => setDetailItem(null)}>{t('common.close')}</Button>
           </>}>

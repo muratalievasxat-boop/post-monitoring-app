@@ -37,6 +37,7 @@ async function main() {
     head:    { role: 'head' },
     exec:    { role: 'analyst', scope_regions: ['Акмолинская область'], scope_cycles: ['VII'] },
     exec0:   { role: 'analyst' },
+    leader:  { role: 'leadership' },
     viewer:  { role: 'viewer' },
     monitor: { role: 'monitor' },
     td:      { role: 'td', td_name: 'Акмолинская область' },
@@ -94,16 +95,16 @@ async function main() {
   await expect('загрузка МИО', ['admin'], 'POST', '/api/mio/import?dry_run=1', {}, [400]);
   await expect('перенос МИО', ['admin'], 'GET', '/api/mio/transfer/candidates', undefined, [200]);
   await expect('журнал действий', ['admin', 'head'], 'GET', '/api/audit?limit=5', undefined, [200]);
-  await expect('выгрузка Excel', ['admin', 'head', 'exec', 'exec0'], 'GET', '/api/admin/registry/export?cycle=VIII', undefined, [200]);
+  await expect('выгрузка Excel', ['admin', 'head', 'exec', 'exec0', 'leader'], 'GET', '/api/admin/registry/export?cycle=VIII', undefined, [200]);
 
   console.log('Просмотр');
-  await expect('Обзор', ['admin', 'head', 'exec', 'exec0', 'viewer', 'monitor'], 'GET', '/api/dashboard/summary', undefined, [200]);
-  await expect('Реестр', ['admin', 'head', 'exec', 'exec0', 'viewer', 'monitor'], 'GET', '/api/recommendations?limit=5', undefined, [200]);
-  await expect('Регионы', ['admin', 'head', 'exec', 'exec0', 'viewer'], 'GET', '/api/mio/summary', undefined, [200]);
+  await expect('Обзор', ['admin', 'head', 'exec', 'exec0', 'leader', 'viewer', 'monitor'], 'GET', '/api/dashboard/summary', undefined, [200]);
+  await expect('Реестр', ['admin', 'head', 'exec', 'exec0', 'leader', 'viewer', 'monitor'], 'GET', '/api/recommendations?limit=5', undefined, [200]);
+  await expect('Регионы', ['admin', 'head', 'exec', 'exec0', 'leader', 'viewer'], 'GET', '/api/mio/summary', undefined, [200]);
   await expect('заявки на закрытие', ['admin', 'head', 'exec', 'exec0'], 'GET', '/api/recommendations/closure-requests', undefined, [200]);
 
   console.log('Статусы');
-  for (const k of ['viewer', 'monitor', 'td']) {
+  for (const k of ['leader', 'viewer', 'monitor', 'td']) {
     check(`${k} не меняет статус`, (await api(tok[k], 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'В работе' })).status === 403);
   }
   check('исполнитель меняет статус в своем цикле', (await api(tok.exec, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'Не поддерживается', comment: 'тест' })).status === 200);
@@ -163,6 +164,59 @@ async function main() {
   check('исполнитель не удаляет документ', (await api(tok.exec, 'DELETE', `/api/recommendations/attachments/${up.data?.id}`)).status === 403);
   check('руководитель удаляет документ', (await api(tok.head, 'DELETE', `/api/recommendations/attachments/${up.data?.id}`)).status === 200);
   check('удаления рекомендаций через API нет', (await api(tok.admin, 'DELETE', `/api/recommendations/${regOwn}`)).status === 404);
+
+
+  console.log('Руководство (просмотр)');
+  for (const [name, path] of [
+    ['эффекты', '/api/dashboard/effects'], ['МИО списком', '/api/recommendations?section=mio&limit=5'],
+    ['карточка записи', `/api/recommendations/${regOwn}`], ['история записи', `/api/recommendations/${regOwn}/history`],
+    ['документы записи', `/api/recommendations/${regOwn}/attachments`], ['кейсы ТД', '/api/cases'],
+    ['аналитика кейсов ТД', '/api/cases/stats'], ['кейсы (слайды)', '/api/case-stories'],
+    ['выгрузка реестра', '/api/admin/registry/export'], ['выгрузка МИО', '/api/admin/registry/export?section=mio'],
+    ['последние изменения статусов', '/api/status-history/recent'],
+  ]) check(`руководство читает: ${name}`, (await api(tok.leader, 'GET', path)).status === 200);
+  const card = await api(tok.leader, 'GET', `/api/recommendations/${regOwn}`);
+  check('в карточке все действия недоступны', card.data?.can && Object.values(card.data.can).every(v => v === false));
+  const caseId = (await db.query('select id from cases order by id limit 1')).rows[0]?.id;
+  const cycleId = (await db.query('select id from case_cycles order by id limit 1')).rows[0]?.id;
+  for (const [name, method, path, body] of [
+    ['массовая смена статуса', 'PATCH', '/api/recommendations/bulk/status', { ids: [regOwn], status: 'В работе' }],
+    ['комментарий', 'POST', `/api/recommendations/${regOwn}/comments`, { text: 'x' }],
+    ['документ', 'POST', `/api/recommendations/${regOwn}/attachments`, pdf()],
+    ['утверждение закрытия', 'POST', `/api/recommendations/${regOwn}/closure/approve`, {}],
+    ['удаление документа', 'DELETE', '/api/recommendations/attachments/1', undefined],
+    ['статус кейса ТД', 'PATCH', `/api/cases/${caseId}/status`, { status: 'approved' }],
+    ['комментарий к кейсу ТД', 'POST', `/api/cases/${caseId}/comments`, { text: 'x' }],
+    ['цикл кейсов', 'PATCH', `/api/cases/cycles/${cycleId}/close`, {}],
+    ['кейс (слайд)', 'POST', '/api/case-stories', { seq_no: 1 }],
+    ['заявки на закрытие', 'GET', '/api/recommendations/closure-requests', undefined],
+    ['пользователи', 'GET', '/api/users', undefined],
+    ['журнал действий', 'GET', '/api/audit?limit=5', undefined],
+    ['журнал загрузок эффектов', 'GET', '/api/admin/registry/effects/imports', undefined],
+    ['импорт свода', 'POST', '/api/admin/registry/import?dry_run=1', {}],
+    ['перенос МИО', 'GET', '/api/mio/transfer/candidates', undefined],
+    ['список отзывов', 'GET', '/api/feedback', undefined],
+  ]) check(`руководство не может: ${name}`, (await api(tok.leader, method, path, body)).status === 403);
+
+  console.log('Отзывы');
+  check('пустой отзыв отклонен', (await api(tok.leader, 'POST', '/api/feedback', { text: ' ' })).status === 400);
+  const fb = await api(tok.leader, 'POST', '/api/feedback', {
+    text: 'Не понятно, что значит цвет полосы', page: 'registry', page_label: 'Реестр', url: '#registry', record_id: regOwn, record_label: 'П/п 1',
+  });
+  check('руководство оставляет отзыв', fb.status === 201 && fb.data?.id > 0);
+  const saved = (await db.query('select user_email, user_role, page, record_id, text, processed_at from feedback where id = $1', [fb.data?.id])).rows[0];
+  check('отзыв сохранен с автором, страницей, записью и временем', saved?.user_email === 'perm-leader@perm.test' && saved?.user_role === 'leadership'
+    && saved?.page === 'registry' && saved?.record_id === regOwn && saved?.text.startsWith('Не понятно') && saved?.processed_at === null);
+  check('отзыв оставляет и другая роль', (await api(tok.viewer, 'POST', '/api/feedback', { text: 'Отзыв наблюдателя', page: 'overview' })).status === 201);
+  await expect('список отзывов', ['admin', 'head'], 'GET', '/api/feedback', undefined, [200]);
+  const list = await api(tok.head, 'GET', '/api/feedback?status=open');
+  check('руководитель видит отзыв в списке', list.data?.items?.some(i => i.id === fb.data?.id && i.user_name === 'Тест leader'));
+  await expect('отметка «обработано»', ['admin', 'head'], 'PATCH', `/api/feedback/${fb.data?.id}`, { processed: true, note: 'Учтем' }, [200]);
+  const mine = await api(tok.leader, 'GET', '/api/feedback/mine');
+  const own = mine.data?.find(i => i.id === fb.data?.id);
+  check('автор видит, что отзыв обработан', !!own?.processed_at && own?.note === 'Учтем');
+  check('чужие отзывы автору не видны', !mine.data?.some(i => i.text === 'Отзыв наблюдателя'));
+  check('отметку можно снять', (await api(tok.admin, 'PATCH', `/api/feedback/${fb.data?.id}`, { processed: false })).data?.processed_at === null);
 
   if (scoped) {
   console.log('Закрепление меняется сразу');

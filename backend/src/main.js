@@ -14,6 +14,8 @@ import usersRouter from './routes/users.js';
 import mioRouter from './routes/mio.js';
 import auditRouter from './routes/audit.js';
 import caseStoriesRouter from './routes/caseStories.js';
+import feedbackRouter from './routes/feedback.js';
+import { ensureFeedbackSchema } from './lib/feedback.js';
 import { ensureCaseStoriesSchema, seedDemoStories } from './lib/caseStories.js';
 import { ensureAuditSchema, auditMiddleware } from './lib/audit.js';
 import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
@@ -84,6 +86,7 @@ app.use('/api/users', usersRouter);
 app.use('/api/mio', mioRouter);
 app.use('/api/audit', auditRouter);
 app.use('/api/case-stories', caseStoriesRouter);
+app.use('/api/feedback', feedbackRouter);
 // Неизвестные адреса API: 404 в JSON, а не страница интерфейса.
 app.use('/api/', (_req, res) => res.status(404).json({ error: 'Не найдено' }));
 
@@ -446,6 +449,11 @@ app.listen(port, async () => {
     console.log('[migration] roles, scopes, closure requests, attachments ready');
   } catch (e) {
     console.error('[migration] roles schema failed:', e.message);
+  }
+  try {
+    await ensureFeedbackSchema(pool);
+  } catch (e) {
+    console.error('[migration] feedback failed:', e.message);
   }
   try {
     await ensureAccountSecuritySchema(pool);
