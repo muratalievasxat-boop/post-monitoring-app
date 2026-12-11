@@ -2,9 +2,10 @@ import express from 'express';
 import ExcelJS from 'exceljs';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { DOWNLOADERS } from '../lib/permissions.js';
 
 const router = express.Router();
-router.use(authMiddleware, requireRole('admin', 'analyst'));
+router.use(authMiddleware, requireRole(...DOWNLOADERS));
 
 router.get('/', async (req, res) => {
   try {

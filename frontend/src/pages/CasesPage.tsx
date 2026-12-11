@@ -4,7 +4,7 @@ import { BarChart3, Plus, Paperclip, Download, X, Lock } from 'lucide-react';
 import type { AuthUser } from './LoginPage';
 import { downloadWithAuth } from '../lib/download';
 import { api } from '@/lib/api';
-import { canOpen, hashFor } from '@/lib/routes';
+import { canOpen, hashFor, isEditorRole } from '@/lib/routes';
 import { useI18n, formatDate, type TKey } from '@/i18n';
 import { PageHeader, Card, Kpi, Button, Field, Dialog, LoadingBlock, ErrorBlock, EmptyBlock, Pager } from '@/components/ui';
 
@@ -365,8 +365,8 @@ function CaseDialog({ caseId, user, onClose, onUpdated }: { caseId: number; user
     onError: (e: Error) => setCommentError(e.message),
   });
 
-  const isAnalyst = user.role === 'admin' || user.role === 'analyst';
-  const canComment = user.role !== 'viewer' && user.role !== 'monitor';
+  const isAnalyst = isEditorRole(user.role);
+  const canComment = isAnalyst || user.role === 'td';
 
   return (
     <Dialog title={c?.title ?? t('cases.title')} onClose={onClose} size="lg">

@@ -1039,6 +1039,15 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
   .st-ccycle-tip { padding-left: 0; }
 }
 
+/* Роли: заявка на закрытие и документы в карточке записи */
+.st-pending { color: var(--st-work-fg, var(--ink-2)); font-weight: 600; }
+.st-closure-actions { display: grid; gap: 8px; margin-top: 8px; }
+.st-row-gap { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-upload { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px; }
+.st-upload:focus-within { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.st-scope { border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: var(--r-ctl, 12px); padding: 12px; display: grid; gap: 8px; margin: 0; }
+.st-scope-group { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.st-scope-group > b { width: 100%; font-size: 13px; }
 /* Страница «Эффекты» (11.12): итоги кнопками, плитки видов эффекта со ссылками в Реестр. */
 .fx2-kp { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; padding: 0 22px; border-left: 1px solid var(--border-row); font-size: 13px; color: var(--muted); }
 .fx2-kp:hover .st-fx-kp-v { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -1083,4 +1092,38 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
   .fx2-tile-st button + button { border-left: 0; border-top: 1px solid var(--border-row); }
   .fx2-tile-st button b { flex-basis: auto; padding-left: 0; margin-left: auto; font-size: 12px; }
   .st-card-head:has(.fx2-all) { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+/* Отзывы (11.12): кнопка в верхней панели и карточке записи, окно, страница «Отзывы». */
+.st-fb-btn { white-space: nowrap; }
+.st-seg--fb button { padding: 0 14px; }
+.st-fb { display: grid; gap: 12px; }
+.st-fb-about { font-size: 14px; line-height: 1.45; }
+.st-link-btn { all: unset; cursor: pointer; justify-self: start; color: var(--link); font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.st-link-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: 4px; }
+.st-fb-mine { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-height: 320px; overflow-y: auto; }
+.st-fb-mine li { border: 1px solid var(--border-row, var(--border)); border-radius: var(--r-ctl); padding: 10px 12px; display: grid; gap: 6px; font-size: 14px; }
+.st-fb-mine-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.st-fb-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.st-fb-note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--st-done, var(--border)); padding-left: 8px; white-space: pre-wrap; }
+.st-fb-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--st-work-soft, var(--surface-2)); color: var(--st-work-fg, var(--ink)); white-space: nowrap; }
+.st-fb-state.is-done { background: var(--st-done-soft); color: var(--st-done-fg, var(--ink)); }
+.st-fb-list { display: grid; gap: 10px; }
+.st-fb-item { display: grid; grid-template-columns: 170px 1fr auto; gap: 8px 18px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-card, 16px); background: var(--surface); }
+.st-fb-item.is-done { opacity: .8; }
+.st-fb-meta { display: grid; gap: 2px; font-size: 13px; align-content: start; }
+.st-fb-meta b { font-weight: 600; }
+.st-fb-main { display: grid; gap: 8px; min-width: 0; }
+.st-fb-where { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.st-fb-where a { color: var(--link); }
+.st-fb-side { display: grid; gap: 8px; justify-items: end; align-content: start; min-width: 180px; }
+.st-fb-side textarea { width: 260px; }
+@media (max-width: 899px) {
+  .st-fb-item { grid-template-columns: 1fr; }
+  .st-fb-side { justify-items: start; min-width: 0; }
+  .st-fb-side textarea { width: 100%; }
+}
+@media (max-width: 719px) {
+  .st-topbar .st-fb-btn { padding-inline: 10px; }
+  .st-topbar .st-fb-btn .st-fb-btn-label { display: none; }
 }

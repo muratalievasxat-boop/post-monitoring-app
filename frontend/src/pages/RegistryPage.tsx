@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
 import { useMutation, useQuery, keepPreviousData } from "@tanstack/react-query";
-import { Download, Pencil } from "lucide-react";
+import { Download, Pencil, Paperclip, Trash2 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { downloadWithAuth } from "@/lib/download";
 import type { RegistryDrillDown } from "@/App";
@@ -8,6 +8,9 @@ import type { AuthUser } from "@/pages/LoginPage";
 import { useEffectLabel, type EffectBrief } from '@/components/effects/effectLabel';
 import { useI18n, formatDate } from "@/i18n";
 import { overdueDays } from "@/lib/overdue";
+import { isDownloaderRole, isEditorRole } from "@/lib/routes";
+import { canEditRecord, needsApproval } from "@/lib/access";
+import { FeedbackButton } from "@/components/feedback/FeedbackDialog";
 import {
   PageHeader, Card, Kpi, Button, Field, StatusLabel, Dialog, Pager,
   LoadingBlock, ErrorBlock, EmptyBlock,
@@ -37,9 +40,16 @@ interface Rec {
   adgs_position?: string;
   case_note?: string;
   case_text?: string;
+  closure_status?: string | null;
+  closure_comment?: string | null;
+  closure_by_name?: string | null;
+  closure_at?: string | null;
+  can?: { status: boolean; comment: boolean; attach: boolean; approve: boolean; detach: boolean };
   effect?: EffectBrief | null;
   effects?: EffectBrief[];
 }
+
+interface Attachment { id: number; filename: string; size_bytes: number; uploaded_by_name: string | null; created_at: string }
 
 interface StatusHistoryEntry {
   id: number;
@@ -47,6 +57,8 @@ interface StatusHistoryEntry {
   new_status: string | null;
   comment: string | null;
   changed_at: string;
+  kind?: string | null;
+  changed_by_name?: string | null;
 }
 
 interface Filters {
@@ -98,8 +110,10 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const { t } = useI18n();
   const effLabel = useEffectLabel();
   const isMio = section === 'mio';
-  const canEdit = user?.role === 'admin' || user?.role === 'analyst';
-  const canExport = canEdit;
+  // Права решает сервер; здесь только скрываются недоступные кнопки (lib/access.ts).
+  const canEdit = isEditorRole(user?.role);
+  const canExport = isDownloaderRole(user?.role);
+  const canEditRec = (r: Rec) => canEditRecord(user, r);
 
   const [search, setSearch] = useState("");
   const [cycle, setCycle] = useState("");
@@ -111,6 +125,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const [includeCo, setIncludeCo] = useState(true);
   const [page, setPage] = useState(1);
   const [overdueFilter, setOverdueFilter] = useState(false);
+  const [pendingFilter, setPendingFilter] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [rejectText, setRejectText] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [docError, setDocError] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [statusDialog, setStatusDialog] = useState<{ ids: string[]; selectedStatus: string; comment: string } | null>(null);
   const [detailItem, setDetailItem] = useState<Rec | null>(null);
@@ -146,9 +166,10 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (effect) p.set("effect", effect);
     if (exec) { p.set("exec", exec); if (includeCo) p.set("include_co", "1"); }
     if (overdueFilter) p.set("overdue", "1");
+    if (pendingFilter) p.set("closure", "pending");
     if (isMio) { p.set("section", "mio"); if (region) p.set("region", region); }
     return p.toString();
-  }, [page, search, cycle, status, sphere, type, effect, exec, includeCo, overdueFilter, isMio, region]);
+  }, [page, search, cycle, status, sphere, type, effect, exec, includeCo, overdueFilter, pendingFilter, isMio, region]);
 
   useEffect(() => { setPage(1); setSelectedIds(new Set()); }, [region]);
 
@@ -186,6 +207,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     queryFn: () => apiRequest("GET", `/api/recommendations/${detailItem!.id}/history`).then(r => r.json()),
     enabled: !!detailItem,
   });
+  const { data: attachments } = useQuery<Attachment[]>({
+    queryKey: ["/api/recommendations/attachments", detailItem?.id],
+    queryFn: () => apiRequest("GET", `/api/recommendations/${detailItem!.id}/attachments`).then(r => r.json()),
+    enabled: !!detailItem,
+  });
+  useEffect(() => { setRejectText(""); setCommentText(""); setDocError(""); }, [detailItem?.id]);
 
   const rows = data?.items ?? [];
   const total = data?.total ?? 0;
@@ -195,14 +222,17 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const spheres = uniq(filters?.spheres);
   const cycles = uniq(filters?.cycles);
   const overdueCount = filters?.overdueCount;
-  const hasFilters = !!(search || cycle || status || sphere || type || effect || exec || overdueFilter || (isMio && region));
+  const hasFilters = !!(search || cycle || status || sphere || type || effect || exec || overdueFilter || pendingFilter || (isMio && region));
 
-  const allSelected = rows.length > 0 && rows.every(r => selectedIds.has(r.id));
-  const someSelected = !allSelected && rows.some(r => selectedIds.has(r.id));
+  const selectable = rows.filter(r => canEditRecord(user, r));
+  const allSelected = selectable.length > 0 && selectable.every(r => selectedIds.has(r.id));
+  const someSelected = !allSelected && selectable.some(r => selectedIds.has(r.id));
   useEffect(() => { if (selectAllRef.current) selectAllRef.current.indeterminate = someSelected; }, [someSelected]);
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["/api/recommendations"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/recommendations/detail"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/recommendations/history"] });
     queryClient.invalidateQueries({ queryKey: ["/api/recommendations/filters"] });
     queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
     queryClient.invalidateQueries({ queryKey: ["/api/mio/summary"] });
@@ -211,7 +241,40 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   const editMutation = useMutation({
     mutationFn: (payload: Record<string, string>) =>
       apiRequest("PATCH", `/api/recommendations/${editItem?.id}/status`, payload).then(r => r.json()),
-    onSuccess: () => { invalidate(); setEditItem(null); },
+    onSuccess: (r: { pending_approval?: boolean }) => {
+      invalidate(); setEditItem(null);
+      setNotice(r?.pending_approval ? t('registry.sentForApproval', { n: 1 }) : "");
+    },
+  });
+
+  const closureMutation = useMutation({
+    mutationFn: ({ id, decision, comment }: { id: string; decision: 'approve' | 'reject'; comment?: string }) =>
+      apiRequest("POST", `/api/recommendations/${id}/closure/${decision}`, { comment }).then(r => r.json()),
+    onSuccess: (_r, v) => { invalidate(); setRejectText(""); setNotice(v.decision === 'approve' ? t('registry.approved') : t('registry.rejected')); },
+  });
+
+  const commentMutation = useMutation({
+    mutationFn: ({ id, text }: { id: string; text: string }) =>
+      apiRequest("POST", `/api/recommendations/${id}/comments`, { text }).then(r => r.json()),
+    onSuccess: () => { setCommentText(""); queryClient.invalidateQueries({ queryKey: ["/api/recommendations/history"] }); },
+  });
+
+  async function uploadDoc(id: string, file: File) {
+    setUploading(true); setDocError("");
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      const token = localStorage.getItem("jwt");
+      const r = await fetch(`/api/recommendations/${id}/attachments`, { method: "POST", body: fd, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!r.ok) { const j = await r.json().catch(() => null); throw new Error(j?.error || String(r.status)); }
+      queryClient.invalidateQueries({ queryKey: ["/api/recommendations/attachments", id] });
+    } catch (e) {
+      setDocError(t('registry.docsUploadError', { msg: e instanceof Error ? e.message : '' }));
+    } finally { setUploading(false); }
+  }
+
+  const deleteDoc = useMutation({
+    mutationFn: (aid: number) => apiRequest("DELETE", `/api/recommendations/attachments/${aid}`).then(r => r.json()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/recommendations/attachments"] }),
   });
 
   const statusMutation = useMutation({
@@ -221,8 +284,10 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       }
       return apiRequest("PATCH", "/api/recommendations/bulk/status", { ids, status_normalized, comment }).then(r => r.json());
     },
-    onSuccess: () => {
+    onSuccess: (r: { pending_approval?: boolean | number }) => {
       invalidate();
+      const n = typeof r?.pending_approval === 'number' ? r.pending_approval : r?.pending_approval ? 1 : 0;
+      setNotice(n ? t('registry.sentForApproval', { n }) : "");
       setStatusDialog(null);
       setSelectedIds(new Set());
       if (detailItem) queryClient.invalidateQueries({ queryKey: ["/api/recommendations/history", detailItem.id] });
@@ -238,7 +303,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
 
   function reset() {
     setSearch(""); setCycle(""); setStatus(""); setSphere(""); setType(""); setEffect("");
-    setExec(""); setIncludeCo(true); setOverdueFilter(false); setPage(1); setSelectedIds(new Set());
+    setExec(""); setIncludeCo(true); setOverdueFilter(false); setPendingFilter(false); setPage(1); setSelectedIds(new Set());
     if (isMio) onRegionChange?.("");
   }
 
@@ -255,7 +320,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
   function toggleSelectAll() {
     setSelectedIds(prev => {
       const next = new Set(prev);
-      rows.forEach(r => (allSelected ? next.delete(r.id) : next.add(r.id)));
+      rows.filter(canEditRec).forEach(r => (allSelected ? next.delete(r.id) : next.add(r.id)));
       return next;
     });
   }
@@ -382,6 +447,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             <input type="checkbox" checked={overdueFilter} onChange={e => setF(setOverdueFilter)(e.target.checked)} />
             {t('registry.onlyOverdue')}{overdueCount !== undefined ? ` · ${overdueCount}` : ''}
           </label>
+          {canEdit && (
+            <label className="st-check">
+              <input type="checkbox" checked={pendingFilter} onChange={e => setF(setPendingFilter)(e.target.checked)} />
+              {t('registry.onlyPending')}
+            </label>
+          )}
         </div>
         <div className="st-filter-meta">
           <span aria-live="polite">
@@ -396,6 +467,8 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
           {hasFilters && <button type="button" className="st-link" onClick={reset}>{t('common.resetFilters')}</button>}
         </div>
       </Card>
+
+      {notice && <div className="st-msg st-msg--ok" role="status">{notice}</div>}
 
       {/* ── Таблица ── */}
       <Card className="st-card--flush">
@@ -439,7 +512,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                   <tr key={item.id} className={selectedIds.has(item.id) ? 'is-selected' : undefined}>
                     {canEdit && (
                       <td className="col-check">
-                        <input type="checkbox" className="st-cb" checked={selectedIds.has(item.id)} onChange={() => toggleSelect(item.id)} aria-label={t('registry.selectRow', { n: String(recNo(item)) })} />
+                        {canEditRec(item) && <input type="checkbox" className="st-cb" checked={selectedIds.has(item.id)} onChange={() => toggleSelect(item.id)} aria-label={t('registry.selectRow', { n: String(recNo(item)) })} />}
                       </td>
                     )}
                     <td className="col-no"><b>{recNo(item)}</b></td>
@@ -450,7 +523,10 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                     <td className="col-org">{isMio ? (item.region || t('common.dash')) : (item.responsible_org || t('common.dash'))}</td>
                     <td className="col-cycle">{item.cycle || t('common.dash')}</td>
                     <td className="col-due">{item.due_raw || t('common.dash')}</td>
-                    <td className="col-status"><StatusLabel status={item.status_normalized} overdueDays={overdueDays(item, isMio)} /></td>
+                    <td className="col-status">
+                      <StatusLabel status={item.status_normalized} overdueDays={overdueDays(item, isMio)} />
+                      {item.closure_status && <div className="st-rec-sub st-pending">{t('registry.pendingBadge')}: {item.closure_status}</div>}
+                    </td>
                     <td className={`col-effect${item.effect ? '' : ' is-empty'}`}>
                       {item.effect ? <>
                         <span className={item.effect.kind === 'scale' ? 'st-eff st-eff--scale' : 'st-eff'}>{effLabel(item.effect)}</span>
@@ -458,7 +534,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                       </> : <span className="st-muted" aria-label={t('registry.effNone')}>{t('common.dash')}</span>}
                     </td>
                     <td className="col-actions">
-                      {canEdit && (
+                      {canEditRec(item) && (
                         <button type="button" className="st-icon-btn st-icon-btn--ghost st-rec-edit" onClick={() => openEdit(item)} aria-label={`${t('registry.changeStatus')}: ${recNo(item)}`} title={t('registry.changeStatus')}>
                           <Pencil size={16} aria-hidden="true" /><span className="st-rec-edit-label" aria-hidden="true">{t('registry.changeStatus')}</span>
                         </button>
@@ -496,6 +572,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               </select>
             )}
           </Field>
+          {needsApproval(user, statusDialog.selectedStatus) && <div className="st-msg" role="note">{t('registry.approvalHint')}</div>}
           <Field label={t('registry.comment')} hint={t('registry.commentHint')}>
             {(id, d) => <textarea id={id} aria-describedby={d} className="st-input" rows={3} value={statusDialog.comment} placeholder={t('registry.commentPh')} onChange={e => setStatusDialog(m => m && { ...m, comment: e.target.value })} />}
           </Field>
@@ -507,7 +584,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
       {detailItem && di && (
         <Dialog title={t('registry.detailTitle', { n: String(recNo(di)) })} onClose={() => setDetailItem(null)} size="lg"
           footer={<>
-            {canEdit && <Button onClick={() => { const it = di; setDetailItem(null); openEdit(it); }}><Pencil size={16} aria-hidden="true" /> {t('registry.changeStatus')}</Button>}
+            <FeedbackButton className="st-fb-card" context={() => ({
+              page: isMio ? 'regions' : 'registry', pageLabel: isMio ? t('nav.regions') : t('nav.registry'),
+              url: isMio ? '#regions' : '#registry', recordId: di.id,
+              recordLabel: `${t('registry.detailTitle', { n: String(recNo(di)) })}${isMio && di.region ? `, ${di.region}` : ''}`,
+            })} />
+            {(di.can ? di.can.status : canEditRec(di)) && <Button onClick={() => { const it = di; setDetailItem(null); openEdit(it); }}><Pencil size={16} aria-hidden="true" /> {t('registry.changeStatus')}</Button>}
             <Button variant="primary" onClick={() => setDetailItem(null)}>{t('common.close')}</Button>
           </>}>
           <dl className="st-dl">
@@ -544,6 +626,62 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               ) : t('common.dash')}
             </dd>
           </dl>
+          {di.closure_status && (
+            <section aria-labelledby="st-closure" className="st-msg">
+              <h3 className="st-h3" id="st-closure">{t('registry.closureTitle')}</h3>
+              <div>{t('registry.closureLine', { status: di.closure_status, who: di.closure_by_name || t('common.dash'), when: di.closure_at ? formatDate(di.closure_at) : '' })}</div>
+              {di.closure_comment && <div className="st-muted">{di.closure_comment}</div>}
+              {di.can?.approve && (
+                <div className="st-closure-actions">
+                  <textarea className="st-input" rows={2} value={rejectText} placeholder={t('registry.rejectPh')} aria-label={t('registry.rejectPh')} onChange={e => setRejectText(e.target.value)} />
+                  <div className="st-row-gap">
+                    <Button variant="primary" size="sm" disabled={closureMutation.isPending} onClick={() => closureMutation.mutate({ id: di.id, decision: 'approve', comment: rejectText })}>{t('registry.approve')}</Button>
+                    <Button size="sm" disabled={!rejectText.trim() || closureMutation.isPending} onClick={() => closureMutation.mutate({ id: di.id, decision: 'reject', comment: rejectText })}>{t('registry.reject')}</Button>
+                  </div>
+                  {closureMutation.isError && <div className="st-msg st-msg--err" role="alert">{errText(closureMutation.error)}</div>}
+                </div>
+              )}
+            </section>
+          )}
+          {canEdit && di.can && !di.can.status && <div className="st-muted">{t('registry.notInScope')}</div>}
+          <section aria-labelledby="st-docs">
+            <h3 className="st-h3" id="st-docs">{t('registry.docs')}</h3>
+            {!attachments ? <div className="st-muted">{t('common.loading')}</div> : attachments.length === 0 ? (
+              <div className="st-muted">{t('registry.docsEmpty')}</div>
+            ) : (
+              <ul className="st-hist">
+                {attachments.map(a => (
+                  <li key={a.id}>
+                    <button type="button" className="st-link" onClick={() => downloadWithAuth(`/api/recommendations/attachments/${a.id}/download`, a.filename).catch(() => {})}>
+                      <Paperclip size={14} aria-hidden="true" /> {a.filename}
+                    </button>
+                    <span className="st-muted">{formatDate(a.created_at)}{a.uploaded_by_name ? ` · ${a.uploaded_by_name}` : ''}</span>
+                    {di.can?.detach && (
+                      <button type="button" className="st-icon-btn st-icon-btn--ghost" aria-label={`${t('registry.docsDelete')}: ${a.filename}`} title={t('registry.docsDelete')} onClick={() => deleteDoc.mutate(a.id)}>
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {di.can?.attach && (
+              <label className="st-btn st-btn--secondary st-btn--sm st-upload">
+                <Paperclip size={14} aria-hidden="true" /> {uploading ? t('registry.docsUploading') : t('registry.docsUpload')}
+                <input type="file" className="st-sr-only" accept=".pdf,.docx,.xlsx" disabled={uploading}
+                  onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) uploadDoc(di.id, f); }} />
+              </label>
+            )}
+            {docError && <div className="st-msg st-msg--err" role="alert">{docError}</div>}
+          </section>
+          {di.can?.comment && (
+            <section aria-labelledby="st-comm">
+              <h3 className="st-h3" id="st-comm">{t('registry.comments')}</h3>
+              <textarea className="st-input" rows={2} value={commentText} aria-labelledby="st-comm" onChange={e => setCommentText(e.target.value)} />
+              <Button size="sm" disabled={!commentText.trim() || commentMutation.isPending} onClick={() => commentMutation.mutate({ id: di.id, text: commentText.trim() })}>{t('registry.commentAdd')}</Button>
+              {commentMutation.isError && <div className="st-msg st-msg--err" role="alert">{errText(commentMutation.error)}</div>}
+            </section>
+          )}
           <section aria-labelledby="st-hist">
             <h3 className="st-h3" id="st-hist">{t('registry.history')}</h3>
             {!historyData ? <div className="st-muted">{t('common.loading')}</div> : historyData.length === 0 ? (
@@ -552,8 +690,10 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               <ul className="st-hist">
                 {historyData.map(h => (
                   <li key={h.id}>
-                    <span className="st-muted">{formatDate(h.changed_at)}</span>
-                    <span>{h.old_status || t('common.dash')} → <b>{h.new_status || t('common.dash')}</b></span>
+                    <span className="st-muted">{formatDate(h.changed_at)}{h.changed_by_name ? ` · ${h.changed_by_name}` : ''}</span>
+                    {h.kind && h.kind !== 'status'
+                      ? <span><b>{t(`registry.kind_${h.kind}` as 'registry.kind_comment')}</b>{h.kind === 'closure_request' && h.new_status ? `: ${h.new_status}` : ''}</span>
+                      : <span>{h.old_status || t('common.dash')} → <b>{h.new_status || t('common.dash')}</b></span>}
                     {h.comment && <span className="st-muted">{h.comment}</span>}
                   </li>
                 ))}
@@ -569,7 +709,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
           footer={<>
             <Button onClick={() => setEditItem(null)}>{t('common.cancel')}</Button>
             <Button variant="primary" disabled={editMutation.isPending}
-              onClick={() => editMutation.mutate({ status: edit.status, deadline: edit.deadline, position2026: edit.position, adgsPosition: edit.adgs, changedBy: edit.by, comment: edit.comment })}>
+              onClick={() => editMutation.mutate({ status: edit.status, deadline: edit.deadline, position2026: edit.position, adgsPosition: edit.adgs, comment: edit.comment })}>
               {editMutation.isPending ? t('common.saving') : t('common.save')}
             </Button>
           </>}>
@@ -587,7 +727,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             <Field label={t('registry.fAdgs')}>{id => <input id={id} className="st-input" value={edit.adgs} onChange={e => setEdit(s => ({ ...s, adgs: e.target.value }))} />}</Field>
           </div>
           <Field label={t('registry.comment')}>{id => <textarea id={id} className="st-input" rows={4} value={edit.comment} onChange={e => setEdit(s => ({ ...s, comment: e.target.value }))} />}</Field>
-          <Field label={t('registry.fChangedBy')}>{id => <input id={id} className="st-input" value={edit.by} placeholder={t('registry.fChangedByPh')} onChange={e => setEdit(s => ({ ...s, by: e.target.value }))} />}</Field>
+          {needsApproval(user, edit.status) && edit.status !== editItem.status_normalized && <div className="st-msg" role="note">{t('registry.approvalHint')}</div>}
           {editMutation.isError && <div className="st-msg st-msg--err" role="alert">{errText(editMutation.error)}</div>}
         </Dialog>
       )}

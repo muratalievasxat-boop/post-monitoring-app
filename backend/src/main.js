@@ -14,12 +14,16 @@ import usersRouter from './routes/users.js';
 import mioRouter from './routes/mio.js';
 import auditRouter from './routes/audit.js';
 import caseStoriesRouter from './routes/caseStories.js';
+import feedbackRouter from './routes/feedback.js';
+import { ensureFeedbackSchema } from './lib/feedback.js';
 import { ensureCaseStoriesSchema, seedDemoStories } from './lib/caseStories.js';
 import { ensureAuditSchema, auditMiddleware } from './lib/audit.js';
 import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
 import { securityHeaders } from './lib/securityHeaders.js';
 import { rateLimit } from './lib/rateLimit.js';
 import { ensureMioSchema } from './lib/mioSchema.js';
+import { ensureRolesSchema } from './lib/rolesSchema.js';
+import { READERS, ROLES } from './lib/permissions.js';
 import { relinkEffectsQuiet } from './lib/effectsLink.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
@@ -56,10 +60,10 @@ app.get('/api/health', (_req, res) => {
   res.json(DEMO_MODE ? { ok: true, demo: true, readonly: DEMO_READONLY } : { ok: true });
 });
 
-app.get('/api/status-history/recent', authMiddleware, requireRole('admin', 'analyst', 'viewer', 'monitor'), async (_req, res) => {
+app.get('/api/status-history/recent', authMiddleware, requireRole(...READERS), async (_req, res) => {
   try {
     const result = await pool.query(`
-      select id, record_id, old_status, new_status, comment, changed_at
+      select id, record_id, old_status, new_status, comment, changed_at, kind, changed_by_name
       from status_history
       where record_id in (select id from registry_recommendations)
       order by changed_at desc
@@ -82,6 +86,7 @@ app.use('/api/users', usersRouter);
 app.use('/api/mio', mioRouter);
 app.use('/api/audit', auditRouter);
 app.use('/api/case-stories', caseStoriesRouter);
+app.use('/api/feedback', feedbackRouter);
 // Неизвестные адреса API: 404 в JSON, а не страница интерфейса.
 app.use('/api/', (_req, res) => res.status(404).json({ error: 'Не найдено' }));
 
@@ -153,7 +158,7 @@ async function createCasesTables() {
         email TEXT NOT NULL UNIQUE,
         password_hash TEXT NOT NULL,
         name TEXT NOT NULL,
-        role TEXT NOT NULL CHECK (role IN ('admin', 'analyst', 'td', 'viewer', 'monitor')),
+        role TEXT NOT NULL CHECK (role IN (${ROLES.map(r => `'${r}'`).join(',')})),
         td_name TEXT,
         created_at TIMESTAMPTZ DEFAULT now()
       )
@@ -259,7 +264,7 @@ async function migrateUsersSecurity() {
   try {
     // Роль viewer используется в коде, но не была разрешена ограничением таблицы.
     await pool.query(`ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check`);
-    await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin','analyst','td','viewer','monitor'))`);
+    await pool.query(`ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN (${ROLES.map(r => `'${r}'`).join(',')}))`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMPTZ`);
@@ -437,6 +442,19 @@ app.listen(port, async () => {
   await createTdSummariesTable();
   await createCasesExtended();
   await migrateUsersSecurity();
+  try {
+    await ensureRolesSchema(pool);
+    // Представления реестра и МИО пересоздаются, чтобы включить новые колонки.
+    await ensureMioSchema(pool);
+    console.log('[migration] roles, scopes, closure requests, attachments ready');
+  } catch (e) {
+    console.error('[migration] roles schema failed:', e.message);
+  }
+  try {
+    await ensureFeedbackSchema(pool);
+  } catch (e) {
+    console.error('[migration] feedback failed:', e.message);
+  }
   try {
     await ensureAccountSecuritySchema(pool);
     await ensureAuditSchema(pool);

@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronLeft, ChevronRight, FileDown, Pencil, Plus, Upload } from 'lucide-react';
 import { api } from '@/lib/api';
+import { isEditorRole } from '@/lib/routes';
 import { useI18n } from '@/i18n';
 import { PageHeader, Button, LoadingBlock, ErrorBlock, EmptyBlock, InfoHint } from '@/components/ui';
 import { StoryForm, type StoryInput } from '@/components/stories/StoryForm';
@@ -112,7 +113,7 @@ export function StorySlide({ s, index, total, actions }: { s: Story; index: numb
 export default function CaseStoriesPage({ user, onDrillDown, embedded }: { user: AuthUser; onDrillDown: (f: RegistryDrillDown) => void; embedded?: boolean }) {
   const { t } = useI18n();
   const qc = useQueryClient();
-  const canEdit = user.role === 'admin' || user.role === 'analyst';
+  const canEdit = isEditorRole(user.role);
   const isAdmin = user.role === 'admin';
   const [filter, setFilter] = useState<Filter>('all');
   const [openId, setOpenId] = useState<number | null>(null);

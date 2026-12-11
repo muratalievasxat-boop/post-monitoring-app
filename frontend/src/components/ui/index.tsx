@@ -118,6 +118,10 @@ export function EmptyBlock({ children }: { children?: React.ReactNode }) {
 }
 
 /** Диалог: role="dialog", Escape закрывает, фокус переходит внутрь и возвращается обратно. */
+// Открытые окна по порядку: клавиши обрабатывает только верхнее (окно отзыва
+// поверх карточки записи закрывается по Escape, карточка остается).
+const dialogStack: string[] = [];
+
 export function Dialog({ title, onClose, children, footer, size = 'md' }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; size?: 'md' | 'lg' }) {
   const { t } = useI18n();
   const ref = React.useRef<HTMLDivElement>(null);
@@ -126,7 +130,9 @@ export function Dialog({ title, onClose, children, footer, size = 'md' }: { titl
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>('input, select, textarea, button:not(.st-dialog-x)');
     (first ?? ref.current)?.focus();
+    dialogStack.push(titleId);
     const onKey = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== titleId) return;
       if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
       if (e.key === 'Tab' && ref.current) {
         const els = [...ref.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])')];
@@ -137,7 +143,12 @@ export function Dialog({ title, onClose, children, footer, size = 'md' }: { titl
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      const i = dialogStack.lastIndexOf(titleId);
+      if (i >= 0) dialogStack.splice(i, 1);
+      prev?.focus?.();
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (

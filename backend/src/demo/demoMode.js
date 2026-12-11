@@ -34,7 +34,9 @@ export const DEMO_ACCOUNTS = [
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 // Вызывается из authMiddleware после проверки пользователя.
+// Исключение: отзыв об интерфейсе (POST /api/feedback) не меняет демо-данные.
 export function demoWriteBlocked(req) {
+  if (req.method === 'POST' && (req.originalUrl || '').replace(/\?.*$/, '') === '/api/feedback') return false;
   return DEMO_READONLY && !READ_METHODS.has(req.method);
 }
 

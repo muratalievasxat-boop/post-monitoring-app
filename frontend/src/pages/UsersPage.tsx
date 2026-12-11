@@ -17,9 +17,13 @@ interface User {
   mfa_enabled?: boolean;
   last_login_at?: string | null;
   locked_until?: string | null;
+  scope_regions?: string[];
+  scope_cycles?: string[];
 }
 
-const ROLE_ORDER: Role[] = ['admin', 'analyst', 'viewer', 'monitor', 'td'];
+interface ScopeOptions { enabled?: boolean; regions: string[]; cycles: string[] }
+
+const ROLE_ORDER: Role[] = ['admin', 'head', 'analyst', 'leadership', 'viewer', 'monitor', 'td'];
 
 async function call(url: string, method = 'GET', body?: unknown) {
   const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -56,7 +60,16 @@ export default function UsersPage() {
       .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name, 'ru'));
   }, [users, search, role, state]);
 
-  const access = (u: User) => (u.role === 'td' ? t('users.access.td', { td: u.td_name ?? t('common.dash') }) : t(`users.access.${u.role}` as 'users.access.admin'));
+  const { data: scopeInfo } = useQuery<ScopeOptions>({ queryKey: ['/api/users/scope-options'], queryFn: () => call('/api/users/scope-options') });
+  const scopeOn = !!scopeInfo?.enabled;
+  const access = (u: User) => {
+    if (u.role === 'td') return t('users.access.td', { td: u.td_name ?? t('common.dash') });
+    if (u.role === 'analyst' && scopeOn) {
+      const parts = [...(u.scope_cycles ?? []).map(c => t('users.scopeCycle', { c })), ...(u.scope_regions ?? [])];
+      return parts.length ? t('users.scopeSummary', { list: parts.join(', ') }) : t('users.scopeNone');
+    }
+    return t(`users.access.${u.role}` as 'users.access.admin');
+  };
 
   return (
     <div className="st-page">
@@ -146,8 +159,12 @@ function UserDialog({ editing, tdList, onClose, onSaved }: { editing: User | nul
   const { t } = useI18n();
   const [form, setForm] = useState({
     name: editing?.name ?? '', email: editing?.email ?? '', password: '',
-    role: (editing?.role ?? 'td') as Role, td_name: editing?.td_name ?? '', is_active: editing?.is_active !== false,
+    role: (editing?.role ?? 'analyst') as Role, td_name: editing?.td_name ?? '', is_active: editing?.is_active !== false,
+    scope_regions: editing?.scope_regions ?? [], scope_cycles: editing?.scope_cycles ?? [],
   });
+  const { data: scopeOpts } = useQuery<ScopeOptions>({ queryKey: ['/api/users/scope-options'], queryFn: () => call('/api/users/scope-options') });
+  const toggle = (key: 'scope_regions' | 'scope_cycles', v: string) =>
+    setForm(f => ({ ...f, [key]: f[key].includes(v) ? f[key].filter(x => x !== v) : [...f[key], v] }));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const isNew = !editing;
@@ -159,7 +176,8 @@ function UserDialog({ editing, tdList, onClose, onSaved }: { editing: User | nul
     if (form.role === 'td' && !form.td_name) { setError(t('users.errTd')); return; }
     setSaving(true); setError(null);
     try {
-      const body: Record<string, string | boolean | null> = { name: form.name.trim(), email: form.email.trim(), role: form.role, td_name: form.role === 'td' ? form.td_name : null };
+      const body: Record<string, string | boolean | null | string[]> = { name: form.name.trim(), email: form.email.trim(), role: form.role, td_name: form.role === 'td' ? form.td_name : null };
+      if (form.role === 'analyst' && scopeOpts?.enabled) { body.scope_regions = form.scope_regions; body.scope_cycles = form.scope_cycles; }
       if (form.password) body.password = form.password;
       if (editing) body.is_active = form.is_active;
       await call(editing ? `/api/users/${editing.id}` : '/api/users', editing ? 'PATCH' : 'POST', body);
@@ -196,6 +214,24 @@ function UserDialog({ editing, tdList, onClose, onSaved }: { editing: User | nul
               </select>
             )}
           </Field>
+        )}
+        {form.role === 'analyst' && scopeOpts?.enabled && (
+          <fieldset className="st-scope">
+            <legend className="st-field-label">{t('users.scopeTitle')}</legend>
+            <p className="st-muted">{t('users.scopeHint')}</p>
+            <div className="st-scope-group" role="group" aria-label={t('users.scopeCycles')}>
+              <b>{t('users.scopeCycles')}</b>
+              {(scopeOpts?.cycles ?? []).map(c => (
+                <label key={c} className="st-inline-check"><input type="checkbox" checked={form.scope_cycles.includes(c)} onChange={() => toggle('scope_cycles', c)} />{c}</label>
+              ))}
+            </div>
+            <div className="st-scope-group" role="group" aria-label={t('users.scopeRegions')}>
+              <b>{t('users.scopeRegions')}</b>
+              {(scopeOpts?.regions ?? []).map(r => (
+                <label key={r} className="st-inline-check"><input type="checkbox" checked={form.scope_regions.includes(r)} onChange={() => toggle('scope_regions', r)} />{r}</label>
+              ))}
+            </div>
+          </fieldset>
         )}
         {!isNew && (
           <label className="st-inline-check">

@@ -3,6 +3,7 @@ import { Menu, Moon, Sun, LogOut, ShieldCheck } from 'lucide-react';
 import type { AuthUser } from '@/pages/LoginPage';
 import { useI18n, formatLongDate } from '@/i18n';
 import type { TKey } from '@/i18n';
+import { FeedbackButton } from '@/components/feedback/FeedbackDialog';
 
 interface TopbarProps {
   group?: TKey;
@@ -15,6 +16,8 @@ interface TopbarProps {
   onLogout: () => void;
   onOpenSecurity?: () => void;
   demo?: boolean;
+  /** Раздел для отзыва (хэш без #). */
+  pageId?: string;
 }
 
 export function userInitials(name: string): string {
@@ -23,7 +26,7 @@ export function userInitials(name: string): string {
   return name.slice(0, 2).toUpperCase();
 }
 
-export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleTheme, onMenuToggle, menuOpen, user, onLogout, onOpenSecurity, demo }) => {
+export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleTheme, onMenuToggle, menuOpen, user, onLogout, onOpenSecurity, demo, pageId }) => {
   const { t, dict } = useI18n();
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export const Topbar: React.FC<TopbarProps> = ({ group, page, theme, onToggleThem
       <div className="st-topbar-right">
         <span className="st-slice">{t('app.sliceOn', { date: formatLongDate(new Date(), dict) })}</span>
         {demo && <span className="st-demo-dot">{t('app.demoMarker')}</span>}
+        {user && pageId && <FeedbackButton context={() => ({ page: pageId, pageLabel: t(page), url: window.location.hash || `#${pageId}` })} />}
         {user && (
           <div className="st-profile" ref={boxRef}>
             <button type="button" className="st-avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('profile.menu')}: ${user.name}`} onClick={() => setOpen(o => !o)}>

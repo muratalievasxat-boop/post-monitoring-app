@@ -334,6 +334,8 @@ export async function listRecommendations(params) {
   }
 
   if (overdue) where.push(src === MIO ? MIO_OVERDUE_SQL : REGISTRY_OVERDUE_SQL);
+  // Заявки исполнителей на закрытие, ждущие решения руководителя.
+  if (params.closure === 'pending') where.push('closure_status is not null');
 
   let effectOrder = '';
   let kindParamNo = null;
@@ -366,6 +368,7 @@ export async function listRecommendations(params) {
       btrim(coalesce(responsible_org, '')) as responsible_org,
       btrim(coalesce(due_raw, '')) as due_raw,
       btrim(coalesce(status_normalized, '')) as status_normalized,
+      closure_status,
       ${effectCol}
     from ${src}
     ${whereSql}
@@ -420,6 +423,11 @@ export async function getRecommendationById(id) {
       coalesce(r.adgs_position, '') as adgs_position,
       null::text as changed_by,
       coalesce(r.case_note, '') as case_note,
+      r.closure_status,
+      r.closure_comment,
+      r.closure_by_name,
+      r.closure_at,
+      (select count(*)::int from recommendation_attachments a where a.record_id = r.id) as attachments_count,
       r.status_updated_at,
       r.source_row_no,
       r.source_file_name,
@@ -467,7 +475,7 @@ export async function getRecommendationById(id) {
 
 export async function getStatusHistory(id) {
   const res = await pool.query(`
-    select id, old_status, new_status, comment, changed_at
+    select id, old_status, new_status, comment, changed_at, kind, changed_by_name
     from status_history
     where record_id = $1
     order by changed_at desc
@@ -476,62 +484,135 @@ export async function getStatusHistory(id) {
   return res.rows;
 }
 
-function normalizeStatusValue(raw) {
-  const v = String(raw || '').trim();
-  if (!v) return null;
-  return v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
+// Запись в историю: смена статуса, комментарий, заявка на закрытие и решение по ней.
+async function writeHistory(db, { id, oldStatus, newStatus, comment, kind, actor }) {
+  await db.query(
+    `insert into status_history (record_id, old_status, new_status, comment, kind, changed_by, changed_by_name)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [id, oldStatus, newStatus, comment, kind, actor?.id ?? null, actor?.name || actor?.email || null]
+  );
 }
 
-export async function updateRecommendationStatus(id, payload) {
-  const rawStatus   = payload.status ?? payload.status_normalized ?? null;
-  const status_norm = normalizeStatusValue(rawStatus);
+// Регион, цикл и статус записи: для проверки закрепления исполнителя.
+export async function getRecordMeta(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  const { rows } = await pool.query(
+    `select id, section, btrim(coalesce(region, '')) as region, btrim(coalesce(cycle, '')) as cycle,
+            status_normalized, closure_status
+       from recommendations where id = $1`, [id]);
+  return rows[0] || null;
+}
+
+/**
+ * Смена статуса и сопутствующих полей. status уже проверен по списку
+ * (lib/permissions.js). mode='request': статус не меняется, создается заявка
+ * на закрытие для руководителя.
+ */
+export async function updateRecommendationStatus(id, payload, actor = null, mode = 'apply') {
+  const status_norm = payload.status || null;
   const dueRaw      = payload.due_raw?.trim() || payload.deadline?.trim() || null;
   const pos2026     = payload.position_2026 ?? payload.position2026 ?? null;
   const adgsPos     = payload.adgs_position ?? payload.adgsPosition ?? null;
-  const caseNote    = payload.comment ?? payload.case_note ?? null;
+  const caseNote    = (payload.comment ?? payload.case_note ?? null) || null;
 
-  const oldRes = await pool.query(
-    'select status_normalized from recommendations where id = $1',
-    [id]
-  );
-  if (!oldRes.rows[0]) return null;
-  const old_status = oldRes.rows[0].status_normalized;
-
-  const res = await pool.query(`
-    update recommendations
-    set
-      status_normalized = coalesce($2, status_normalized),
-      due_raw           = coalesce($3, due_raw),
-      position_2026     = coalesce($4, position_2026),
-      adgs_position     = coalesce($5, adgs_position),
-      case_note         = coalesce($6, case_note),
-      status_updated_at = now(),
-      updated_at        = now()
-    where id = $1
-    returning id
-  `, [id, status_norm, dueRaw, pos2026, adgsPos, caseNote]);
-
-  if (!res.rows[0]) return null;
-
+  const client = await pool.connect();
   try {
-    await pool.query(
-      'insert into status_history (record_id, old_status, new_status, comment) values ($1, $2, $3, $4)',
-      [id, old_status, status_norm, caseNote]
-    );
-  } catch (e) {
-    console.error('[history] Failed to write status history:', e.message);
-  }
+    await client.query('begin');
+    const oldRes = await client.query('select status_normalized, case_note from recommendations where id = $1 for update', [id]);
+    if (!oldRes.rows[0]) { await client.query('rollback'); return null; }
+    const old_status = oldRes.rows[0].status_normalized;
+    // Прежний комментарий, присланный формой без изменений, в историю не пишется.
+    const newNote = caseNote && caseNote !== oldRes.rows[0].case_note ? caseNote : null;
+    const applyStatus = mode === 'apply' ? status_norm : null;
 
-  return res.rows[0];
+    const res = await client.query(`
+      update recommendations
+      set
+        status_normalized = coalesce($2, status_normalized),
+        due_raw           = coalesce($3, due_raw),
+        position_2026     = coalesce($4, position_2026),
+        adgs_position     = coalesce($5, adgs_position),
+        -- Комментарий заявки хранится в заявке и истории, а не в поле «Кейс».
+        case_note         = case when $7 = 'request' then case_note else coalesce($6, case_note) end,
+        status_updated_at = case when $2::text is not null then now() else status_updated_at end,
+        updated_at        = now(),
+        -- Заявка на закрытие: новая заявка заменяет прежнюю; прямая смена
+        -- статуса руководителем снимает ее.
+        closure_status  = case when $7 = 'request' then $8 when $2::text is not null then null else closure_status end,
+        closure_comment = case when $7 = 'request' then $6 when $2::text is not null then null else closure_comment end,
+        closure_by      = case when $7 = 'request' then $9::int when $2::text is not null then null else closure_by end,
+        closure_by_name = case when $7 = 'request' then $10 when $2::text is not null then null else closure_by_name end,
+        closure_at      = case when $7 = 'request' then now() when $2::text is not null then null else closure_at end
+      where id = $1
+      returning id, status_normalized, closure_status
+    `, [id, applyStatus, dueRaw, pos2026, adgsPos, caseNote, mode, status_norm,
+        actor?.id ?? null, actor?.name || actor?.email || null]);
+
+    if (mode === 'request') {
+      await writeHistory(client, { id, oldStatus: old_status, newStatus: status_norm, comment: caseNote, kind: 'closure_request', actor });
+    } else if (applyStatus || newNote) {
+      await writeHistory(client, { id, oldStatus: old_status, newStatus: applyStatus, comment: applyStatus ? caseNote : newNote, kind: applyStatus ? 'status' : 'comment', actor });
+    }
+    await client.query('commit');
+    return { ...res.rows[0], pending_approval: mode === 'request' };
+  } catch (e) {
+    await client.query('rollback').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
-export async function bulkUpdateStatus(ids, payload) {
-  const results = [];
-  for (const id of ids) {
-    const r = await updateRecommendationStatus(id, payload);
-    if (r) results.push(r);
+// Отдельный комментарий без смены статуса.
+export async function addRecommendationComment(id, text, actor) {
+  const { rows } = await pool.query('select status_normalized from recommendations where id = $1', [id]);
+  if (!rows[0]) return null;
+  await writeHistory(pool, { id, oldStatus: rows[0].status_normalized, newStatus: null, comment: text, kind: 'comment', actor });
+  return { id: Number(id) };
+}
+
+// Решение руководителя по заявке на закрытие.
+export async function decideClosure(id, approve, comment, actor) {
+  const client = await pool.connect();
+  try {
+    await client.query('begin');
+    const { rows } = await client.query(
+      'select status_normalized, closure_status from recommendations where id = $1 for update', [id]);
+    if (!rows[0]) { await client.query('rollback'); return { error: 404 }; }
+    const { status_normalized: oldStatus, closure_status: requested } = rows[0];
+    if (!requested) { await client.query('rollback'); return { error: 409 }; }
+    await client.query(`
+      update recommendations set
+        status_normalized = case when $2 then $3 else status_normalized end,
+        status_updated_at = case when $2 then now() else status_updated_at end,
+        case_note = coalesce($4, case_note),
+        closure_status = null, closure_comment = null, closure_by = null, closure_by_name = null, closure_at = null,
+        updated_at = now()
+      where id = $1`, [id, approve, requested, comment || null]);
+    await writeHistory(client, {
+      id, oldStatus, newStatus: approve ? requested : null, comment: comment || null,
+      kind: approve ? 'closure_approved' : 'closure_rejected', actor,
+    });
+    await client.query('commit');
+    return { ok: true, status: approve ? requested : oldStatus, requested };
+  } catch (e) {
+    await client.query('rollback').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
   }
-  return results;
+}
+
+export async function listClosureRequests() {
+  const { rows } = await pool.query(`
+    select id, section, seq_no, mio_no, btrim(coalesce(region, '')) as region, btrim(coalesce(cycle, '')) as cycle,
+           left(coalesce(proposal_text, ''), 400) as proposal_text, btrim(coalesce(responsible_org, '')) as responsible_org,
+           status_normalized, closure_status, closure_comment, closure_by_name, closure_at
+      from recommendations
+     where closure_status is not null and section in ('registry', 'mio')
+     order by closure_at asc
+     limit 500`);
+  return rows;
 }
 
 export async function getOwnersRanking(metric = 'volume', limit = 15) {

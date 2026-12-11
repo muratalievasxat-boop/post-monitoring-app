@@ -1,14 +1,15 @@
 // API раздела «Кейсы» (проблема → предлагаем → результат).
-// Читают: admin, analyst, viewer, monitor. Пишут: admin, analyst.
+// Читают роли READERS, пишут EDITORS (lib/permissions.js).
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { READERS, EDITORS } from '../lib/permissions.js';
 import { validateStory, storyParams, STORY_COLUMNS, statusGroup } from '../lib/caseStories.js';
 
 const router = Router();
 router.use(authMiddleware);
-const canRead = requireRole('admin', 'analyst', 'viewer', 'monitor');
-const canEdit = requireRole('admin', 'analyst');
+const canRead = requireRole(...READERS);
+const canEdit = requireRole(...EDITORS);
 
 // Статус, ведомство и цикл берутся из реестра по П/п (первая запись с таким П/п).
 const LIST_SQL = `
@@ -23,7 +24,7 @@ const shape = r => ({ ...r, status_group: statusGroup(r.status) });
 
 router.get('/', canRead, async (req, res) => {
   try {
-    const all = req.query.all === '1' && ['admin', 'analyst'].includes(req.user.role);
+    const all = req.query.all === '1' && EDITORS.includes(req.user.role);
     const { rows } = await pool.query(`${LIST_SQL} ${all ? '' : 'WHERE s.published'} ORDER BY s.sort_order, s.id`);
     res.json(rows.map(shape));
   } catch (e) {

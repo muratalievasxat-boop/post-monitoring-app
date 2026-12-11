@@ -32,10 +32,11 @@ export async function authMiddleware(req, res, next) {
   if (payload.typ && payload.typ !== 'access') return res.status(401).json({ error: 'Недействительный токен' });
   try {
     const { rows } = await pool.query(
-      `SELECT id, email, name, role, td_name, is_active, must_change_password, totp_enabled,
-              extract(epoch from password_changed_at)::bigint AS pwd_changed,
+      // u.* вместо списка колонок: закрепление (scope_*) появляется миграцией
+      // при старте, и запрос не должен падать, пока она не прошла.
+      `SELECT u.*, extract(epoch from password_changed_at)::bigint AS pwd_changed,
               extract(epoch from tokens_valid_after)::bigint AS valid_after
-         FROM users WHERE id = $1`,
+         FROM users u WHERE id = $1`,
       [payload.id]
     );
     const u = rows[0];
@@ -44,7 +45,10 @@ export async function authMiddleware(req, res, next) {
     if ((u.pwd_changed && iat < Number(u.pwd_changed)) || (u.valid_after && iat < Number(u.valid_after))) {
       return res.status(401).json({ error: 'Сессия завершена, войдите снова' });
     }
-    req.user = { id: u.id, email: u.email, name: u.name, role: u.role, td_name: u.td_name };
+    req.user = {
+      id: u.id, email: u.email, name: u.name, role: u.role, td_name: u.td_name,
+      scope_regions: u.scope_regions || [], scope_cycles: u.scope_cycles || [],
+    };
     // Демо-копия: только просмотр, включая смену пароля.
     if (demoWriteBlocked(req)) return res.status(403).json({ error: DEMO_WRITE_ERROR, demo_readonly: true });
     // До смены временного пароля и подключения обязательного второго фактора

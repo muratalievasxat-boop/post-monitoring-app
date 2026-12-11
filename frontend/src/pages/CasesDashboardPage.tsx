@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Pencil } from 'lucide-react';
 import type { AuthUser } from './LoginPage';
 import { api } from '@/lib/api';
-import { hashFor } from '@/lib/routes';
+import { hashFor, isEditorRole } from '@/lib/routes';
 import { useI18n, formatDate } from '@/i18n';
 import { PageHeader, Card, CardHead, Kpi, Progress, Button, Field, Dialog, LoadingBlock, ErrorBlock, EmptyBlock } from '@/components/ui';
 import { CaseStatus, type CaseRow } from './CasesPage';
@@ -56,7 +56,7 @@ export default function CasesDashboardPage({ user }: { user?: AuthUser }) {
 
   const rating = useMemo(() => [...(stats?.byTd ?? [])].sort((a, b) => score(b) - score(a) || pct(b.accepted, b.total) - pct(a.accepted, a.total) || a.td_name.localeCompare(b.td_name, 'ru')), [stats]);
   const shown = all ? rating : rating.slice(0, TOP);
-  const canEdit = user?.role === 'admin' || user?.role === 'analyst';
+  const canEdit = isEditorRole(user?.role);
   const maxDist = Math.max(n.accepted, n.pending, n.in_review, n.rejected, n.returned, n.draft);
   const maxDecide = Math.max(n.pending, n.in_review, n.returned);
   const open = n.pending + n.in_review + n.returned;
