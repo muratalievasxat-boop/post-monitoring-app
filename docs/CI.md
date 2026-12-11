@@ -30,6 +30,8 @@ npm ci && (cd frontend && npx tsc -b && npx vite build) && (cd backend && node -
 
 ## Защита ветки main (настраивает владелец репозитория)
 
+Включена 11.12.2026: ruleset `main` (Active), обязательные проверки «Сборка и тесты» и «Проверка секретов».
+
 Делается один раз, после того как CI хотя бы раз прошел (иначе GitHub не предложит имена проверок).
 
 1. GitHub → репозиторий → **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
