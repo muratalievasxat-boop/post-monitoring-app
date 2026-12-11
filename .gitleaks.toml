@@ -11,6 +11,10 @@ secretGroup = 1
 keywords = ["postgres", "mysql", "mongodb", "redis"]
 
 [allowlist]
-description = "Образцы и заглушки"
-regexTarget = "match"
-regexes = ['''://USER:PASSWORD@''', '''://[^:]+:\$\{''', '''://ci:ci@''', '''://postgres:postgres@''']
+description = "Образцы, пароли из переменных и временные базы на localhost (проверяется вся строка)"
+regexTarget = "line"
+regexes = [
+  '''://USER:PASSWORD@''',                            # образец в .env.example
+  '''://[^:/\s]+:\$\{''',                              # пароль из переменной: ${POSTGRES_PASSWORD}
+  '''@(?:localhost|127\.0\.0\.1|db)(?::\d+)?/''',      # временные базы CI и docker-compose
+]
