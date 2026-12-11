@@ -18,6 +18,7 @@ import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
 import { securityHeaders } from './lib/securityHeaders.js';
 import { rateLimit } from './lib/rateLimit.js';
 import { ensureMioSchema } from './lib/mioSchema.js';
+import { relinkEffectsQuiet } from './lib/effectsLink.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
@@ -435,6 +436,8 @@ app.listen(port, async () => {
   } catch (e) {
     console.error('[migration] account security / audit_log failed:', e.message);
   }
+  // Эффекты ссылаются на записи реестра; уже загруженная таблица получает связи при первом запуске.
+  await relinkEffectsQuiet(pool, 'запуск');
   await disableLeakedPasswordAccounts();
   await createInitialAdmin();
   await renameStatus();

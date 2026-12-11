@@ -5,6 +5,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { downloadWithAuth } from "@/lib/download";
 import type { RegistryDrillDown } from "@/App";
 import type { AuthUser } from "@/pages/LoginPage";
+import { useEffectLabel, type EffectBrief } from '@/components/effects/effectLabel';
 import { useI18n, formatDate } from "@/i18n";
 import { overdueDays } from "@/lib/overdue";
 import {
@@ -36,6 +37,8 @@ interface Rec {
   adgs_position?: string;
   case_note?: string;
   case_text?: string;
+  effect?: EffectBrief | null;
+  effects?: EffectBrief[];
 }
 
 interface StatusHistoryEntry {
@@ -93,6 +96,7 @@ interface RegistryPageProps {
 
 export default function RegistryPage({ drillDown, onDrillDownApplied, user, section, region = '', regions = [], onRegionChange }: RegistryPageProps = {}) {
   const { t } = useI18n();
+  const effLabel = useEffectLabel();
   const isMio = section === 'mio';
   const canEdit = user?.role === 'admin' || user?.role === 'analyst';
   const canExport = canEdit;
@@ -139,7 +143,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
     if (status) p.set("status", status);
     if (sphere) p.set("sphere", sphere);
     if (type) p.set("type", type);
-    if (effect && !isMio) p.set("effect", effect);
+    if (effect) p.set("effect", effect);
     if (exec) { p.set("exec", exec); if (includeCo) p.set("include_co", "1"); }
     if (overdueFilter) p.set("overdue", "1");
     if (isMio) { p.set("section", "mio"); if (region) p.set("region", region); }
@@ -354,7 +358,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
               )}
             </Field>
           )}
-          {!isMio && (
+          {(
             <Field label={t('registry.effect')} hideLabel>
               {id => (
                 <select id={id} className="st-select" value={effect} onChange={e => setF(setEffect)(e.target.value)}>
@@ -426,6 +430,7 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                   <th className="col-cycle">{t('registry.colCycle')}</th>
                   <th className="col-due">{t('registry.colDue')}</th>
                   <th className="col-status">{t('registry.colStatus')}</th>
+                  <th className="col-effect">{t('registry.effect')}</th>
                   <th className="col-actions"><span className="st-sr-only">{t('registry.colActions')}</span></th>
                 </tr>
               </thead>
@@ -446,6 +451,12 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
                     <td className="col-cycle">{item.cycle || t('common.dash')}</td>
                     <td className="col-due">{item.due_raw || t('common.dash')}</td>
                     <td className="col-status"><StatusLabel status={item.status_normalized} overdueDays={overdueDays(item, isMio)} /></td>
+                    <td className={`col-effect${item.effect ? '' : ' is-empty'}`}>
+                      {item.effect ? <>
+                        <span className={item.effect.kind === 'scale' ? 'st-eff st-eff--scale' : 'st-eff'}>{effLabel(item.effect)}</span>
+                        {(item.effect.kinds ?? 1) > 1 && <span className="st-rec-sub">{t('registry.effMore', { n: (item.effect.kinds ?? 1) - 1 })}</span>}
+                      </> : <span className="st-muted" aria-label={t('registry.effNone')}>{t('common.dash')}</span>}
+                    </td>
                     <td className="col-actions">
                       {canEdit && (
                         <button type="button" className="st-icon-btn st-icon-btn--ghost st-rec-edit" onClick={() => openEdit(item)} aria-label={`${t('registry.changeStatus')}: ${recNo(item)}`} title={t('registry.changeStatus')}>
@@ -518,6 +529,20 @@ export default function RegistryPage({ drillDown, onDrillDownApplied, user, sect
             <dt>{t('registry.fPos2026')}</dt><dd className="st-dd-long">{di.position_2026 || t('common.dash')}</dd>
             {!isMio && <><dt>{t('registry.fAdgs')}</dt><dd className="st-dd-long">{di.adgs_position || t('common.dash')}</dd></>}
             {!isMio && <><dt>{t('registry.fCase')}</dt><dd className="st-dd-long">{di.case_text || di.case_note || t('common.dash')}</dd></>}
+            <dt>{t('registry.effect')}</dt>
+            <dd>
+              {di.effects?.length ? (
+                <ul className="st-eff-list">
+                  {di.effects.map(e => (
+                    <li key={e.kind}>
+                      <b className={e.kind === 'scale' ? 'st-eff st-eff--scale' : 'st-eff'}>{effLabel(e)}</b>
+                      {e.type && <span className="st-rec-sub">{e.type}{e.formula ? ` · ${e.formula}` : ''}</span>}
+                      {e.quote && <span className="st-rec-sub st-eff-quote">{e.quote}</span>}
+                    </li>
+                  ))}
+                </ul>
+              ) : t('common.dash')}
+            </dd>
           </dl>
           <section aria-labelledby="st-hist">
             <h3 className="st-h3" id="st-hist">{t('registry.history')}</h3>

@@ -210,6 +210,12 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
 .st-registry-table .col-due { width: 120px; }
 .st-registry-table .col-status { width: 160px; }
 .st-registry-table .col-actions { width: 1%; white-space: nowrap; text-align: right; }
+.st-registry-table .col-effect { width: 150px; font-size: 13px; }
+.st-eff { color: var(--fx-strong); font-weight: 600; font-variant-numeric: tabular-nums; }
+.st-eff--scale { color: var(--text); font-weight: 500; }
+.st-eff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.st-eff-list li { display: flex; flex-direction: column; }
+.st-eff-quote { font-style: italic; }
 .st-registry-table tr.is-selected td { background: color-mix(in srgb, var(--active-bg) 55%, var(--surface)); }
 .st-rec-text { font-weight: 500; color: var(--ink); }
 .st-rec-open { all: unset; cursor: pointer; display: block; }
@@ -239,6 +245,7 @@ textarea.st-input { padding: 10px 12px; min-height: 88px; resize: vertical; }
   .st-registry-table td { border: 0; padding: 2px 0 !important; }
   .st-registry-table td.col-check { position: absolute; right: 16px; top: 12px; }
   .st-registry-table td.col-cycle, .st-registry-table td.col-due { display: inline-block; margin-right: 12px; color: var(--muted); }
+  .st-registry-table td.col-effect.is-empty { display: none; }
   .st-registry-table .col-actions { width: auto; text-align: left; padding-top: 8px !important; }
   .st-registry-table .st-rec-edit { width: auto; min-height: 40px; padding: 0 12px; gap: 8px; border-color: var(--border-btn); font: inherit; font-weight: 500; }
   .st-rec-edit-label { display: inline; }
@@ -961,6 +968,10 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
 .st-fx-tr .st-fx-chip { white-space: normal; text-align: center; }
 .st-fx-time--done .st-fx-chip--done { background: var(--surface); }
 
+/* Строка «Регионы» под итогами страницы «Эффекты» */
+.st-fx-kp-reg { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-row); font-size: 14px; color: var(--text); }
+.st-fx-kp-reg b { color: var(--ink); font-weight: 600; }
+
 /* Загрузка эффектов (Импорт и экспорт) */
 .st-fx-import { max-width: 760px; }
 .st-fx-imp-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -969,6 +980,13 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
 .st-fx-imp-tbl th:first-child { text-align: left; font-weight: 500; color: var(--ink); }
 .st-fx-imp-tbl thead th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; border-top: 0; }
 .st-fx-imp-tbl td:nth-child(2) { color: var(--fx-strong); font-weight: 600; }
+/* Сверка эффектов с реестром */
+.st-fx-rec { margin-top: 14px; }
+.st-fx-rec-warn { color: var(--late-text); font-weight: 600; }
+.st-fx-rec-det { margin-top: 8px; font-size: 13px; }
+.st-fx-rec-det summary { cursor: pointer; color: var(--text); font-weight: 500; }
+.st-fx-rec-det p { margin: 6px 0; color: var(--text); word-break: break-word; }
+.st-fx-rec-now { margin-top: 12px; }
 .st-fx-journal ul { list-style: none; margin: 6px 0 0; padding: 0; }
 .st-fx-journal li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border-row); font-size: 13px; }
 .st-fx-journal li.is-undone b { text-decoration: line-through; color: var(--muted); }

@@ -1,8 +1,10 @@
 import { pool } from '../pool.js';
 import { EFFECT_KINDS, CITIZEN_TIME_SEQ, SHORT_TITLES, effectsTableExists, shorten } from '../../lib/effects.js';
 
-// Эффекты рекомендаций центра для Обзора и страницы «Эффекты».
-// Статус рекомендации берется из реестра по П/п; если записи в реестре нет, из файла эффектов.
+// Эффекты рекомендаций для Обзора и страницы «Эффекты».
+// Источник записей один: реестр (recommendations). Каждая строка эффекта ссылается на свою запись
+// (recommendation_id, см. lib/effectsLink.js): центр это section = 'registry', области section = 'mio'.
+// Статус берется из записи реестра.
 // Реализовано: «Исполнено». Ожидается: «В работе» (включая просроченные).
 // «Не поддерживается», «Для снятия с контроля» и записи без статуса в итоги не входят.
 // На рекомендацию и вид берется наибольшее значение: одинаковые эффекты из разных мест кейса не складываются.
@@ -12,27 +14,20 @@ const GRP = (s) => `CASE
     WHEN btrim(lower(coalesce(${s}, ''))) like 'в работе%' THEN 'work'
     ELSE 'other' END`;
 
-const LIVE = `
-  live AS (
-    SELECT DISTINCT ON (seq_no) id, seq_no, status_normalized, proposal_text, responsible_org
-    FROM registry_recommendations WHERE seq_no IS NOT NULL ORDER BY seq_no, id
-  )`;
-
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const WITH_EFFECT = `('заявленный', 'расчетный', 'охват')`;
 const WITH_SUM = `('заявленный', 'расчетный')`;
 
-/** Строки эффектов центра со статусом-группой и id записи реестра. */
+/** Строки эффектов центра: только привязанные к записям реестра центра. */
 async function centerRows(where = 'true', values = []) {
   const { rows } = await pool.query(`
-    WITH ${LIVE}
-    SELECT e.id, e.seq_no, e.cycle, e.analysis_part, e.kind_key, e.value_norm::float8 AS v, e.value::float8 AS value,
+    SELECT e.id, r.seq_no, e.cycle, e.analysis_part, e.kind_key, e.value_norm::float8 AS v, e.value::float8 AS value,
       e.unit_raw, e.type_raw, e.nature, e.short_title, e.term_before::float8 AS tb, e.term_after::float8 AS ta,
-      l.id AS rec_id, l.proposal_text, l.responsible_org, ${GRP('coalesce(l.status_normalized, e.status_file)')} AS grp,
-      coalesce(l.status_normalized, e.status_file) AS status
+      r.id AS rec_id, r.proposal_text, r.responsible_org, ${GRP('r.status_normalized')} AS grp,
+      r.status_normalized AS status
     FROM recommendation_effects e
-    LEFT JOIN live l ON l.seq_no = e.seq_no
-    WHERE e.section = 'registry' AND ${where}`, values);
+    JOIN recommendations r ON r.id = e.recommendation_id
+    WHERE r.section = 'registry' AND ${where}`, values);
   // Название: короткая формулировка, если задана; иначе начало текста из реестра; иначе из файла.
   for (const r of rows) {
     r.curated = Object.hasOwn(SHORT_TITLES, r.seq_no);
@@ -117,22 +112,35 @@ export async function getEffectsOverview() {
       : { value: reportsAll.value, n: reportsAll.n, status: 'work' }) : null,
   };
 
-  const { rows: cyc } = await pool.query(`SELECT DISTINCT cycle FROM recommendation_effects WHERE section = 'registry' AND cycle IS NOT NULL`);
-  const cycles = cyc.map(c => c.cycle).filter(c => ROMAN.includes(c)).sort((a, b) => ROMAN.indexOf(a) - ROMAN.indexOf(b));
+  const cycles = [...new Set(rows.map(r => r.cycle).filter(c => ROMAN.includes(c)))].sort((a, b) => ROMAN.indexOf(a) - ROMAN.indexOf(b));
   return { available: true, cycles, kinds, largest, people, time };
 }
 
+const romanIdx = c => (ROMAN.includes(c) ? ROMAN.indexOf(c) : 99);
+
+/** Эффекты по записям: часть анализа и есть ли эффект (с суммой или только масштаб). */
+const EFF_BY_REC = `
+  eff AS (
+    SELECT recommendation_id AS id, min(coalesce(nullif(analysis_part, '—'), '')) AS part,
+      bool_or(nature IN ${WITH_EFFECT}) AS eff, bool_or(nature IN ${WITH_SUM}) AS sum
+    FROM recommendation_effects WHERE recommendation_id IS NOT NULL GROUP BY recommendation_id
+  )`;
+
+/**
+ * Покрытие эффектами. Всего = записи реестра (центр) и списков областей, а не строки файла эффектов:
+ * цифры сходятся с Реестром, Обзором и Регионами.
+ */
 export async function getEffectsCoverage() {
   if (!(await effectsTableExists(pool))) return { available: false };
+  const { rows: linked } = await pool.query(`SELECT count(*)::int AS n FROM recommendation_effects WHERE recommendation_id IS NOT NULL`)
+    .catch(() => ({ rows: [{ n: 0 }] }));
+  if (!linked[0].n) return { available: false };
   const { rows } = await pool.query(`
-    WITH recs AS (
-      SELECT seq_no, min(cycle) AS cycle, min(coalesce(nullif(analysis_part, '—'), '')) AS part,
-        bool_or(nature IN ${WITH_EFFECT}) AS eff, bool_or(nature IN ${WITH_SUM}) AS sum
-      FROM recommendation_effects WHERE section = 'registry' AND seq_no IS NOT NULL GROUP BY seq_no
-    )
-    SELECT cycle, part, count(*)::int AS total, count(*) FILTER (WHERE eff)::int AS with_effect, count(*) FILTER (WHERE sum)::int AS with_sum
-    FROM recs GROUP BY cycle, part`);
-  if (!rows.length) return { available: false };
+    WITH ${EFF_BY_REC}
+    SELECT btrim(coalesce(r.cycle, '')) AS cycle, coalesce(eff.part, '') AS part, count(*)::int AS total,
+      count(*) FILTER (WHERE eff.eff)::int AS with_effect, count(*) FILTER (WHERE eff.sum)::int AS with_sum
+    FROM registry_recommendations r LEFT JOIN eff ON eff.id = r.id
+    GROUP BY 1, 2`);
   const totals = { total: 0, with_effect: 0, with_sum: 0 };
   const byCycle = new Map(), byPart = new Map();
   for (const r of rows) {
@@ -144,11 +152,20 @@ export async function getEffectsCoverage() {
       p.total += r.total; p.with_effect += r.with_effect; byPart.set(r.part, p);
     }
   }
+  const { rows: reg } = await pool.query(`
+    WITH ${EFF_BY_REC}
+    SELECT r.region, count(*)::int AS total,
+      count(*) FILTER (WHERE eff.eff)::int AS with_effect, count(*) FILTER (WHERE eff.sum)::int AS with_sum
+    FROM mio_recommendations r LEFT JOIN eff ON eff.id = r.id
+    GROUP BY 1 ORDER BY 1`);
+  const rt = { total: 0, with_effect: 0, with_sum: 0 };
+  for (const r of reg) for (const k of Object.keys(rt)) rt[k] += r[k];
   return {
     available: true,
     totals: { ...totals, scale_only: totals.with_effect - totals.with_sum },
-    by_cycle: [...byCycle.values()].sort((a, b) => ROMAN.indexOf(a.cycle) - ROMAN.indexOf(b.cycle)),
+    by_cycle: [...byCycle.values()].filter(c => c.cycle).sort((a, b) => romanIdx(a.cycle) - romanIdx(b.cycle)),
     by_part: [...byPart.values()].sort((a, b) => b.with_effect - a.with_effect),
+    regions: { totals: { ...rt, scale_only: rt.with_effect - rt.with_sum }, by_region: reg },
   };
 }
 

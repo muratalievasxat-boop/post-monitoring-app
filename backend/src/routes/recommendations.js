@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   getRecommendationById,
+  getRecommendationEffects,
   getRecommendationFilters,
   getStatusHistory,
   listRecommendations,
@@ -76,6 +77,7 @@ router.get('/:id', nonTd, denyMioRecord, async (req, res) => {
     if (!item) {
       return res.status(404).json({ error: 'Not found' });
     }
+    item.effects = await getRecommendationEffects(item.id);
     res.json(item);
   } catch (error) {
     console.error('recommendation detail error:', error);

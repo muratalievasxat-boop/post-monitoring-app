@@ -1,4 +1,5 @@
 import express from 'express';
+import { relinkAfterChange, reconcileCurrent } from '../lib/effectsLink.js';
 import multer from 'multer';
 import ExcelJS from 'exceljs';
 import { parseWorkbook, planImport, applyImport, summarize, ImportError } from '../lib/registryImport.js';
@@ -10,6 +11,9 @@ import { authMiddleware, requireRole } from '../middleware/auth.js';
 
 const router = express.Router();
 router.use(authMiddleware, requireRole('admin', 'analyst'));
+
+// После изменения записей (загрузка, перенос, дубли, отмена) эффекты привязываются заново.
+router.use(relinkAfterChange);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 30 * 1024 * 1024, files: 1 } });
 
 
@@ -68,6 +72,16 @@ router.post('/effects', requireRole('admin'), upload.single('file'), async (req,
   } catch (e) {
     console.error('EFFECTS IMPORT ERROR:', e.message);
     return res.status(500).json({ error: 'Ошибка при загрузке эффектов, изменения не применены' });
+  }
+});
+
+// GET /effects/reconcile — сверка загруженных эффектов с реестром (центр и области), база не меняется.
+router.get('/effects/reconcile', requireRole('admin'), async (_req, res) => {
+  try {
+    res.json({ reconcile: await reconcileCurrent(pool) });
+  } catch (e) {
+    console.error('effects reconcile error:', e.message);
+    res.status(500).json({ error: 'Не удалось сверить эффекты с реестром' });
   }
 });
 
