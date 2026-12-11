@@ -3,6 +3,32 @@ import { parseResponsible } from '../../lib/parseResponsible.js';
 import { effectsTableExists } from '../../lib/effects.js';
 import { LIST_KINDS } from './effects.js';
 
+const EFFECT_NATURE = `('заявленный', 'расчетный', 'охват')`;
+// Главный эффект записи для колонки «Эффект»: сначала деньги и штат, масштаб проблемы последним.
+const EFFECT_ORDER = `array['budget_year','budget_once','staff','visits','term','docs','citizen_time','staff_time','reports','other','scale']`;
+// kindParam: номер параметра с видами из фильтра «Эффект»; тогда в колонке сначала эффект этого вида.
+const mainEffectSql = (idExpr, kindParam = null) => `(
+  select json_build_object('kind', e.kind_key, 'value', e.value_norm, 'raw', e.value, 'unit', e.unit_raw,
+    'before', e.term_before, 'after', e.term_after,
+    'kinds', (select count(distinct e2.kind_key) from recommendation_effects e2 where e2.recommendation_id = ${idExpr} and e2.nature in ${EFFECT_NATURE}))
+  from recommendation_effects e
+  where e.recommendation_id = ${idExpr} and e.nature in ${EFFECT_NATURE}
+  order by ${kindParam ? `(e.kind_key = any($${kindParam})) desc, ` : ''}array_position(${EFFECT_ORDER}, e.kind_key), e.value_norm desc nulls last, e.id
+  limit 1) as effect`;
+
+/** Все эффекты записи для карточки: один на вид, наибольший. */
+export async function getRecommendationEffects(id) {
+  if (!(await effectsTableExists(pool))) return [];
+  const { rows } = await pool.query(`
+    select distinct on (kind_key) kind_key as kind, value_norm::float8 as value, value::float8 as raw, unit_raw as unit,
+      type_raw as type, nature, formula, source_quote as quote, assumption, term_before::float8 as before, term_after::float8 as after
+    from recommendation_effects
+    where recommendation_id = $1 and nature in ${EFFECT_NATURE}
+    order by kind_key, value_norm desc nulls last, id`, [id]);
+  const order = ['budget_year', 'budget_once', 'staff', 'visits', 'term', 'docs', 'citizen_time', 'staff_time', 'reports', 'other', 'scale'];
+  return rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+}
+
 function norm(v) {
   return String(v || '').trim().toLowerCase();
 }
@@ -250,8 +276,8 @@ export async function listRecommendations(params) {
   const exec = params.exec || '';
   const includeCo = params.include_co === '1';
   const overdue = params.overdue === '1';
-  // Фильтр «есть эффект» (только реестр): any или вид эффекта (см. LIST_KINDS в queries/effects.js).
-  const effect = src === REGISTRY && (params.effect === 'any' || Object.hasOwn(LIST_KINDS, String(params.effect || ''))) ? String(params.effect) : '';
+  // Фильтр «есть эффект» (реестр центра и списки областей): any или вид эффекта (см. LIST_KINDS в queries/effects.js).
+  const effect = (params.effect === 'any' || Object.hasOwn(LIST_KINDS, String(params.effect || ''))) ? String(params.effect) : '';
   const page = Math.max(Number(params.page || 1), 1);
   const limit = Math.min(Number(params.limit || params.pageSize || 100), 500);
   const offset = (page - 1) * limit;
@@ -311,16 +337,21 @@ export async function listRecommendations(params) {
   // Заявки исполнителей на закрытие, ждущие решения руководителя.
   if (params.closure === 'pending') where.push('closure_status is not null');
 
+  let effectOrder = '';
+  let kindParamNo = null;
   if (effect) {
     if (!(await effectsTableExists(pool))) where.push('false');
     else {
       let kindSql = '';
-      if (effect !== 'any') { values.push(LIST_KINDS[effect]); kindSql = ` and e.kind_key = any($${values.length})`; }
-      where.push(`exists (select 1 from recommendation_effects e where e.section = 'registry' and e.seq_no = ${src}.seq_no and e.nature in ('заявленный', 'расчетный', 'охват')${kindSql})`);
+      if (effect !== 'any') { values.push(LIST_KINDS[effect]); kindParamNo = values.length; kindSql = ` and e.kind_key = any($${values.length})`; }
+      where.push(`exists (select 1 from recommendation_effects e where e.recommendation_id = ${src}.id and e.nature in ${EFFECT_NATURE}${kindSql})`);
+      // Выбран вид эффекта: сначала крупнейшие (как в прежней таблице «Все эффекты» на странице «Эффекты»).
+      if (effect !== 'any') effectOrder = `(select max(coalesce(e.value_norm, e.value)) from recommendation_effects e where e.recommendation_id = ${src}.id and e.nature in ${EFFECT_NATURE}${kindSql}) desc nulls last, `;
     }
   }
 
   const whereSql = where.length ? `where ${where.join(' and ')}` : '';
+  const effectCol = (await effectsTableExists(pool)) ? mainEffectSql(`${src}.id`, kindParamNo) : 'null::json as effect';
 
   const sql = `
     select
@@ -337,10 +368,11 @@ export async function listRecommendations(params) {
       btrim(coalesce(responsible_org, '')) as responsible_org,
       btrim(coalesce(due_raw, '')) as due_raw,
       btrim(coalesce(status_normalized, '')) as status_normalized,
-      closure_status
+      closure_status,
+      ${effectCol}
     from ${src}
     ${whereSql}
-    order by ${src === MIO ? (overdue ? 'due_sort_key, region, mio_no nulls last, id' : 'region, mio_no nulls last, seq_no, id') : 'id asc'}
+    order by ${effectOrder}${src === MIO ? (overdue ? 'due_sort_key, region, mio_no nulls last, id' : 'region, mio_no nulls last, seq_no, id') : 'id asc'}
     limit $${values.length + 1}
     offset $${values.length + 2}
   `;

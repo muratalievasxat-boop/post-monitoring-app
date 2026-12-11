@@ -44,6 +44,8 @@ export function tabFromHash(hash: string): TabId | null {
   const h = hash.replace(/^#\/?/, '').split(/[?/]/)[0];
   // «Аналитика реестра» вошла в Обзор (10.12): старые ссылки ведут на Обзор.
   if (h === 'registry-analytics') return 'dashboard';
+  // «Кейсы» вошли в «Эффекты» (11.12): старый адрес #stories ведет к блоку кейсов.
+  if (h === 'stories') return 'effects';
   return ROUTES.find(r => r.hash === h)?.id ?? null;
 }
 

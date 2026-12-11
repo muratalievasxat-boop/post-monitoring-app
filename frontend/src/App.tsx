@@ -260,7 +260,7 @@ export function App() {
               onOpenEffects={() => handleTabChange('effects')}
             />
           )}
-          {tab === 'effects' && auth.user.role !== 'td' && <EffectsPage onDrillDown={handleDrillDown} />}
+          {tab === 'effects' && auth.user.role !== 'td' && <EffectsPage user={auth.user} onDrillDown={handleDrillDown} />}
           {tab === 'registry' && auth.user.role !== 'td' && (
             <RegistryPage
               drillDown={drillDown}

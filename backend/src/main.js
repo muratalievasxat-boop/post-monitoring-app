@@ -13,6 +13,8 @@ import casesRouter from './routes/cases.js';
 import usersRouter from './routes/users.js';
 import mioRouter from './routes/mio.js';
 import auditRouter from './routes/audit.js';
+import caseStoriesRouter from './routes/caseStories.js';
+import { ensureCaseStoriesSchema, seedDemoStories } from './lib/caseStories.js';
 import { ensureAuditSchema, auditMiddleware } from './lib/audit.js';
 import { ensureAccountSecuritySchema } from './lib/accountSecurity.js';
 import { securityHeaders } from './lib/securityHeaders.js';
@@ -20,6 +22,7 @@ import { rateLimit } from './lib/rateLimit.js';
 import { ensureMioSchema } from './lib/mioSchema.js';
 import { ensureRolesSchema } from './lib/rolesSchema.js';
 import { READERS, ROLES } from './lib/permissions.js';
+import { relinkEffectsQuiet } from './lib/effectsLink.js';
 import { pool } from './db/pool.js';
 import { LEAKED_PASSWORDS, generateTempPassword } from './lib/password.js';
 import { authMiddleware, requireRole } from './middleware/auth.js';
@@ -80,6 +83,7 @@ app.use('/api/cases', casesRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/mio', mioRouter);
 app.use('/api/audit', auditRouter);
+app.use('/api/case-stories', caseStoriesRouter);
 // Неизвестные адреса API: 404 в JSON, а не страница интерфейса.
 app.use('/api/', (_req, res) => res.status(404).json({ error: 'Не найдено' }));
 
@@ -425,6 +429,11 @@ app.listen(port, async () => {
     }
   }
   await ensureMioSchema(pool);
+  try {
+    await ensureCaseStoriesSchema(pool);
+  } catch (e) {
+    console.error('[migration] case_stories failed:', e.message);
+  }
   await createStatusHistoryTable();
   await createCasesTables();
   await createTdSummariesTable();
@@ -445,6 +454,8 @@ app.listen(port, async () => {
   } catch (e) {
     console.error('[migration] account security / audit_log failed:', e.message);
   }
+  // Эффекты ссылаются на записи реестра; уже загруженная таблица получает связи при первом запуске.
+  await relinkEffectsQuiet(pool, 'запуск');
   await disableLeakedPasswordAccounts();
   await createInitialAdmin();
   await renameStatus();
@@ -453,6 +464,7 @@ app.listen(port, async () => {
   if (DEMO_MODE) {
     try {
       await demoAfterMigrations(pool, demoState);
+      await seedDemoStories(pool);
     } catch (e) {
       console.error(`FATAL [demo] не удалось подготовить демо-данные: ${e.message}`);
       process.exit(1);

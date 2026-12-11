@@ -6,6 +6,7 @@ import { FileCheck, TrendingUp, X } from 'lucide-react';
 import { useI18n, type TKey } from '@/i18n';
 import { Card, CardHead, Button } from '@/components/ui';
 import { useMoney } from '@/components/overview/EffectsBlocks';
+import EffectsReconcile, { type Reconcile } from './EffectsReconcile';
 
 interface Part { value: number; n: number }
 interface Summary {
@@ -14,6 +15,7 @@ interface Summary {
   mio: { rows: number; recs: number; with_effect: number };
   kinds: Record<string, { done: Part; work: Part }>;
   current: { rows: number } | null;
+  reconcile?: Reconcile;
 }
 interface ImportRow {
   id: number; created_at: string; created_by: string | null; file_name: string | null; rows_count: number;
@@ -45,6 +47,7 @@ export default function EffectsImportCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
+  const [current, setCurrent] = useState<Reconcile | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const journalQ = useQuery<ImportRow[]>({
@@ -84,6 +87,15 @@ export default function EffectsImportCard() {
       await call(`/api/admin/registry/effects/imports/${id}/undo`, { method: 'POST' });
       setResult(t('data.fxUndone'));
       refresh();
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
+  async function reconcile() {
+    setBusy(true); setError(null);
+    try {
+      const r = await call<{ reconcile: Reconcile | null }>('/api/admin/registry/effects/reconcile');
+      if (r.reconcile) setCurrent(r.reconcile); else setError(t('data.rcEmpty'));
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -150,6 +162,7 @@ export default function EffectsImportCard() {
               ))}
             </tbody>
           </table>
+          {preview.reconcile && <EffectsReconcile data={preview.reconcile} />}
         </>
       )}
 
@@ -166,6 +179,13 @@ export default function EffectsImportCard() {
         <div className="st-callout st-callout--info">
           <b>{t('data.backupNote')}</b>
           <span>{t('data.fxBackupText')}</span>
+        </div>
+      )}
+
+      {step === 1 && !file && (
+        <div className="st-fx-rec-now">
+          <Button size="sm" disabled={busy} onClick={reconcile}>{t('data.rcCheckNow')}</Button>
+          {current && <EffectsReconcile data={current} />}
         </div>
       )}
 

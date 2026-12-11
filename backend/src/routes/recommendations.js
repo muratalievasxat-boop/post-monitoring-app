@@ -2,6 +2,7 @@ import express from 'express';
 import multer from 'multer';
 import {
   getRecommendationById,
+  getRecommendationEffects,
   getRecommendationFilters,
   getStatusHistory,
   listRecommendations,
@@ -167,6 +168,7 @@ router.get('/:id', readers, denyMioRecord, async (req, res) => {
       approve: canWrite(req.user, 'approve', item),
       detach: canWrite(req.user, 'detach', item),
     };
+    item.effects = await getRecommendationEffects(item.id);
     res.json(item);
   } catch (error) {
     console.error('recommendation detail error:', error);

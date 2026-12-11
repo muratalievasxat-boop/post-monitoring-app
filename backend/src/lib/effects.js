@@ -4,6 +4,7 @@
 // Таблица создается загрузчиком (scripts/load-effects.js) или демо-режимом;
 // рабочий сервер ее не создает: без таблицы эндпоинты отвечают «данных нет».
 import ExcelJS from 'exceljs';
+import { linkEffects } from './effectsLink.js';
 
 export const EFFECTS_DDL = `
   DROP TABLE IF EXISTS recommendation_effects;
@@ -33,10 +34,13 @@ export const EFFECTS_DDL = `
     value_norm     numeric,          -- в единице вида: млн тенге, штатные единицы, дни, документы, визиты в год, часы в год
     term_before    numeric,          -- срок «с X до Y», если есть
     term_after     numeric,
+    recommendation_id integer,       -- запись реестра (recommendations.id): центр или область; см. lib/effectsLink.js
+    link_method    text,             -- seq_no | mio_no | text
     loaded_at      timestamptz NOT NULL DEFAULT now()
   );
   CREATE INDEX recommendation_effects_seq_idx ON recommendation_effects (section, seq_no);
   CREATE INDEX recommendation_effects_kind_idx ON recommendation_effects (kind_key);
+  CREATE INDEX recommendation_effects_rec_idx ON recommendation_effects (recommendation_id);
 `;
 
 // Виды эффекта, которые складываются в итоги Обзора.
@@ -91,10 +95,11 @@ export async function ensureEffectsTable(db) {
   await db.query(EFFECTS_DDL);
 }
 
+/** Таблица эффектов есть и уже привязана к реестру (колонка recommendation_id). */
 export async function effectsTableExists(db) {
   const { rows } = await db.query(`
     SELECT EXISTS (SELECT 1 FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = 'recommendation_effects' AND column_name = 'rec_key') AS ok`);
+                   WHERE table_schema = 'public' AND table_name = 'recommendation_effects' AND column_name = 'recommendation_id') AS ok`);
   return rows[0].ok;
 }
 
@@ -248,9 +253,16 @@ const INSERT_COLS = ['section', 'seq_no', 'rec_key', 'cycle', 'doc_name', 'list_
   'status_file', 'nature', 'type_raw', 'value', 'unit_raw', 'formula', 'source_quote', 'assumption', 'reliability', 'note',
   'kind_key', 'value_norm', 'term_before', 'term_after'];
 
-/** Пересоздает таблицу и записывает эффекты (одна транзакция у вызывающего). */
+/** Пересоздает таблицу, записывает эффекты и привязывает их к записям реестра (одна транзакция у вызывающего). */
 export async function replaceEffects(client, rows) {
   await ensureEffectsTable(client);
+  await insertEffects(client, rows);
+  // Каждая строка эффекта получает ссылку на свою запись реестра (центр или область).
+  return linkEffects(client);
+}
+
+/** Добавляет строки эффектов в существующую таблицу (без привязки). */
+export async function insertEffects(client, rows) {
   const chunk = 200;
   for (let i = 0; i < rows.length; i += chunk) {
     const part = rows.slice(i, i + chunk);

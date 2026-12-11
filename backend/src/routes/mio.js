@@ -1,4 +1,5 @@
 import express from 'express';
+import { relinkAfterChange } from '../lib/effectsLink.js';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
 import multer from 'multer';
@@ -13,6 +14,9 @@ import { planDedupe, summarizeDedupe, applyDedupe, undoMerge } from '../lib/mioD
 
 const router = express.Router();
 router.use(authMiddleware);
+
+// После изменения записей (загрузка, перенос, дубли, отмена) эффекты привязываются заново.
+router.use(relinkAfterChange);
 const nonTd = requireRole('admin', 'head', 'analyst', 'viewer');
 const admin = requireRole('admin');
 

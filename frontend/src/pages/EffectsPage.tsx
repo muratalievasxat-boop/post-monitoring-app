@@ -1,12 +1,16 @@
-// Страница «Эффекты» (макет v5, 10.12): покрытие эффектом, разделы анализа, циклы и список всех эффектов.
-// Цифры только из API /api/dashboard/effects/coverage и /effects/list.
-import { useState } from 'react';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
-import { ChevronRight } from 'lucide-react';
+// Страница «Эффекты» (11.12): итоги покрытия, эффект по видам (плитки ведут в Реестр с фильтром),
+// кейсы «проблема → предлагаем → результат» (раздел «Кейсы» вошел сюда), разрезы по разделам и циклам.
+// Список эффектов не дублируем: он в Реестре (колонка и фильтр «Эффект»).
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowRight } from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
 import { useI18n } from '@/i18n';
+import { ru } from '@/i18n/ru';
 import { PageHeader, Card, CardHead, InfoHint, LoadingBlock, ErrorBlock, EmptyBlock } from '@/components/ui';
-import { cyclesLabel, useMoney } from '@/components/overview/EffectsBlocks';
+import { cyclesLabel, plural, useMoney, useEffectsOverview, type EffectsOverview } from '@/components/overview/EffectsBlocks';
+import CaseStoriesPage from '@/pages/CaseStoriesPage';
+import type { AuthUser } from './LoginPage';
 import type { RegistryDrillDown } from '@/App';
 
 interface Coverage {
@@ -14,40 +18,75 @@ interface Coverage {
   totals?: { total: number; with_effect: number; with_sum: number; scale_only: number };
   by_cycle?: { cycle: string; total: number; with_effect: number }[];
   by_part?: { part: string; total: number; with_effect: number }[];
+  regions?: { totals: { total: number; with_effect: number; with_sum: number; scale_only: number } };
 }
-interface Row {
-  id: number; seq_no: number; rec_id: number | null; cycle: string | null; part: string | null; title: string | null;
-  kind: string; type: string | null; value: number | null; value_norm: number | null; unit: string | null; nature: string;
-  before: number | null; after: number | null; status: 'done' | 'work' | 'other'; status_text: string | null;
-}
-interface List { available: boolean; total: number; rows: Row[] }
+// Вид эффекта на странице → фильтр «Эффект» в Реестре.
+type FxKey = 'budget_year' | 'budget_once' | 'staff' | 'visits' | 'term' | 'docs' | 'reports' | 'time';
+const FX_KEYS: FxKey[] = ['budget_year', 'budget_once', 'staff', 'visits', 'term', 'docs', 'reports', 'time'];
+const FX_FILTER: Record<FxKey, string> = { budget_year: 'budget', budget_once: 'budget', staff: 'staff', visits: 'visits', term: 'term', docs: 'docs', reports: 'reports', time: 'time' };
+const ST_DONE = 'Исполнено', ST_WORK = 'В работе';
 
-type Kind = 'budget_year' | 'budget_once' | 'staff' | 'term' | 'docs' | 'visits' | 'citizen_time' | 'staff_time' | 'reports' | 'scale' | 'other';
-const KINDS = ['all', 'budget', 'staff', 'term', 'docs', 'visits', 'time', 'reports', 'scale'] as const;
-const STATUSES = ['any', 'done', 'work'] as const;
-const PAGE = 30;
 const nf = (n: number, d = 0) => n.toLocaleString('ru-RU', { maximumFractionDigits: d });
 const pct = (a: number, b: number) => (b ? (a / b) * 100 : 0);
 
-export default function EffectsPage({ onDrillDown }: { onDrillDown: (f: RegistryDrillDown) => void }) {
+/** Плитка вида эффекта: всего, шкала реализованного, две ссылки в Реестр (исполнено / в работе). */
+function KindTile({ k, data, onDrillDown }: { k: FxKey; data: EffectsOverview; onDrillDown: (f: RegistryDrillDown) => void }) {
   const { t } = useI18n();
   const money = useMoney();
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('all');
-  const [status, setStatus] = useState<(typeof STATUSES)[number]>('any');
-  const [limit, setLimit] = useState(PAGE);
+  const kinds = data.kinds ?? {};
+  const parts = k === 'time' ? [kinds.citizen_time, kinds.staff_time].filter(Boolean) : [kinds[k]].filter(Boolean);
+  if (!parts.length) return null;
+  const nDone = parts.reduce((a, p) => a + (p!.done.n ?? 0), 0), nWork = parts.reduce((a, p) => a + (p!.work.n ?? 0), 0);
+  const vDone = parts.reduce((a, p) => a + (p!.done.value ?? 0), 0), vWork = parts.reduce((a, p) => a + (p!.work.value ?? 0), 0);
+  if (nDone + nWork === 0) return null;
+  // Значение плитки: деньги, штат, визиты, документы, отчеты суммой; сроки и время числом рекомендаций.
+  const byCount = k === 'term' || k === 'time';
+  const val = (v: number, n: number): [string, string] => {
+    if (byCount) return [nf(n), plural(n, ru.effects.recsForms)];
+    if (k === 'budget_year' || k === 'budget_once') return money(v);
+    if (k === 'visits') return v >= 10000 ? [nf(Math.round(v / 1000)), t('effects.uThsPlain')] : [nf(v), ''];
+    return [nf(v), ''];
+  };
+  const [tv, tu] = val(vDone + vWork, nDone + nWork);
+  const done = byCount ? nDone : vDone, total = byCount ? nDone + nWork : vDone + vWork;
+  const share = total ? (done / total) * 100 : 0;
+  const plain = ([v, u]: [string, string]) => (u ? `${v} ${u}` : v);
+  const go = (status?: string) => onDrillDown({ effect: FX_FILTER[k], ...(status ? { status } : {}) });
+  return (
+    <div className="fx2-tile">
+      <button type="button" className="fx2-tile-main" onClick={() => go()}
+        aria-label={t('effects.tileGo', { kind: `${t(`effects.t_${k}`)}, ${t(`effects.ts_${k}`)}`, total: plain([tv, tu]), n: nDone + nWork })}>
+        <span className="fx2-tile-k"><b>{t(`effects.t_${k}`)}</b><span>{t(`effects.ts_${k}`)}</span></span>
+        <span className="fx2-tile-v">{tv}{tu && <small>{tu}</small>}</span>
+        <span className="fx2-bar" aria-hidden="true"><i style={{ width: `${share > 0 ? Math.max(2, share) : 0}%` }} /></span>
+      </button>
+      <div className="fx2-tile-st">
+        <button type="button" disabled={!nDone} onClick={() => go(ST_DONE)}>
+          <i className="fx2-dot fx2-dot--done" aria-hidden="true" />{t('effects.tDone')} <b>{!nDone ? '—' : byCount ? nf(nDone) : plain(val(vDone, nDone))}</b>
+        </button>
+        <button type="button" disabled={!nWork} onClick={() => go(ST_WORK)}>
+          <i className="fx2-dot fx2-dot--work" aria-hidden="true" />{t('effects.tWork')} <b>{!nWork ? '—' : byCount ? nf(nWork) : plain(val(vWork, nWork))}</b>
+        </button>
+      </div>
+    </div>
+  );
+}
 
+export default function EffectsPage({ user, onDrillDown }: { user: AuthUser; onDrillDown: (f: RegistryDrillDown) => void }) {
+  const { t } = useI18n();
   const covQ = useQuery<Coverage>({
     queryKey: ['/api/dashboard/effects/coverage'],
     queryFn: () => apiRequest('GET', '/api/dashboard/effects/coverage').then(r => r.json()),
   });
-  const qs = new URLSearchParams({ limit: String(limit) });
-  if (kind !== 'all') qs.set('kind', kind);
-  if (status !== 'any') qs.set('status', status);
-  const listQ = useQuery<List>({
-    queryKey: ['/api/dashboard/effects/list', kind, status, limit],
-    queryFn: () => apiRequest('GET', `/api/dashboard/effects/list?${qs}`).then(r => r.json()),
-    placeholderData: keepPreviousData,
-  });
+  const fxQ = useEffectsOverview();
+
+  // Старый адрес #stories и #effects/cases ведут к блоку кейсов.
+  const focusCases = /^#\/?(stories|effects\/cases)/.test(window.location.hash);
+  useEffect(() => {
+    if (!focusCases || covQ.isLoading) return;
+    const id = window.setTimeout(() => document.getElementById('fx-cases')?.scrollIntoView({ block: 'start' }), 300);
+    return () => window.clearTimeout(id);
+  }, [focusCases, covQ.isLoading]);
 
   const cov = covQ.data;
   const header = (
@@ -56,26 +95,13 @@ export default function EffectsPage({ onDrillDown }: { onDrillDown: (f: Registry
   );
   if (covQ.isLoading) return <div className="st-page">{header}<LoadingBlock /></div>;
   if (covQ.error) return <div className="st-page">{header}<ErrorBlock onRetry={() => covQ.refetch()} /></div>;
-  if (!cov?.available || !cov.totals) return <div className="st-page">{header}<EmptyBlock>{t('effects.empty')}</EmptyBlock></div>;
+  if (!cov?.available || !cov.totals) return (
+    <div className="st-page st-fx-page">{header}<EmptyBlock>{t('effects.empty')}</EmptyBlock>
+      <CaseStoriesPage user={user} onDrillDown={onDrillDown} embedded />
+    </div>
+  );
 
   const tt = cov.totals;
-  const effectText = (r: Row): [string, string] => {
-    const v = r.value_norm ?? r.value ?? 0;
-    switch (r.kind) {
-      case 'budget_year': { const [a, u] = money(v); return [`${a} ${u}`, t('effects.perYear')]; }
-      case 'budget_once': { const [a, u] = money(v); return [`${a} ${u}`, t('effects.once')]; }
-      case 'staff': return [nf(v, 1), t('effects.u_staff')];
-      case 'term': return r.before != null && r.after != null
-        ? [t('effects.termShort', { b: nf(r.before), a: nf(r.after) }), t('effects.u_term')]
-        : [nf(v), t('effects.u_days')];
-      case 'docs': return [nf(v), t('effects.u_docs')];
-      case 'visits': return [nf(v), t('effects.u_visits')];
-      case 'citizen_time': case 'staff_time': return [nf(v), t('effects.u_hours')];
-      case 'reports': return [nf(v), t('effects.u_reports')];
-      default: return [r.value != null ? nf(r.value, 1) : '', r.unit ?? ''];
-    }
-  };
-  const open = (r: Row) => onDrillDown(r.rec_id != null ? { open: { id: r.rec_id, seq_no: r.seq_no } } : { search: String(r.seq_no) });
   const bars = (items: { key: string; name: string; total: number; with_effect: number }[], onClick: (k: string) => void) => (
     <ul className="st-fx-bars">
       {items.map(i => (
@@ -89,19 +115,43 @@ export default function EffectsPage({ onDrillDown }: { onDrillDown: (f: Registry
       ))}
     </ul>
   );
-  const list = listQ.data;
+  const kp = (v: number, label: React.ReactNode, effect: string, green?: boolean) => (
+    <button type="button" className="fx2-kp" onClick={() => onDrillDown(effect ? { effect } : {})}>
+      <span className={`st-fx-kp-v${green ? ' st-fx-kp-v--g' : ''}`}>{nf(v)}</span><span>{label}</span>
+    </button>
+  );
+  const fx = fxQ.data;
 
   return (
     <div className="st-page st-fx-page">
       {header}
       <Card>
         <div className="st-fx-kp">
-          <div><span className="st-fx-kp-v">{nf(tt.total)}</span><span>{t('effects.kpiTotal')}</span></div>
-          <div><span className="st-fx-kp-v st-fx-kp-v--g">{nf(tt.with_effect)}</span><span>{t('effects.kpiWith')} <InfoHint text={t('effects.kpiWithHint')} /></span></div>
-          <div><span className="st-fx-kp-v">{nf(tt.with_sum)}</span><span>{t('effects.kpiSum')} <InfoHint text={t('effects.kpiSumHint')} /></span></div>
-          <div><span className="st-fx-kp-v">{nf(tt.scale_only)}</span><span>{t('effects.kpiScale')}</span></div>
+          {kp(tt.total, t('effects.kpiTotal'), '')}
+          {kp(tt.with_effect, <>{t('effects.kpiWith')} <InfoHint text={t('effects.kpiWithHint')} /></>, 'any', true)}
+          {kp(tt.with_sum, <>{t('effects.kpiSum')} <InfoHint text={t('effects.kpiSumHint')} /></>, 'any')}
+          {kp(tt.scale_only, t('effects.kpiScale'), 'scale')}
         </div>
+        {cov.regions && cov.regions.totals.total > 0 && (
+          <div className="st-fx-kp-reg">
+            <b>{t('effects.kpiRegions')}</b>
+            <span>{t('effects.kpiRegionsVal', { n: nf(cov.regions.totals.total), w: nf(cov.regions.totals.with_effect), s: nf(cov.regions.totals.with_sum) })}</span>
+          </div>
+        )}
       </Card>
+
+      {fx?.available && (
+        <Card>
+          <CardHead title={t('effects.kindsTitle')} subtitle={t('effects.kindsSub')}
+            action={<button type="button" className="st-link fx2-all" onClick={() => onDrillDown({ effect: 'any' })}>{t('effects.toRegistryAll', { n: nf(tt.with_effect) })} <ArrowRight size={14} aria-hidden="true" /></button>} />
+          <div className="fx2-grid">
+            {FX_KEYS.map(k => <KindTile key={k} k={k} data={fx} onDrillDown={onDrillDown} />)}
+          </div>
+          <p className="fx2-legend"><span><i className="fx2-dot fx2-dot--done" aria-hidden="true" />{t('effects.tDoneLong')}</span><span><i className="fx2-dot fx2-dot--work" aria-hidden="true" />{t('effects.tWorkLong')}</span></p>
+        </Card>
+      )}
+
+      <CaseStoriesPage user={user} onDrillDown={onDrillDown} embedded />
 
       <div className="st-fx-two">
         <Card>
@@ -115,56 +165,6 @@ export default function EffectsPage({ onDrillDown }: { onDrillDown: (f: Registry
             c => onDrillDown({ effect: 'any', cycle: c }))}
         </Card>
       </div>
-
-      <Card>
-        <CardHead title={t('effects.listTitle')} subtitle={t('effects.listSub')} />
-        <div className="st-fx-chips" role="group" aria-label={t('effects.filterKind')}>
-          {KINDS.map(k => (
-            <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(PAGE); }}>{t(`effects.f_${k}`)}</button>
-          ))}
-        </div>
-        <div className="st-fx-chips st-fx-chips--sm" role="group" aria-label={t('effects.filterStatus')}>
-          {STATUSES.map(s => (
-            <button key={s} type="button" aria-pressed={status === s} onClick={() => { setStatus(s); setLimit(PAGE); }}>{t(`effects.s_${s}`)}</button>
-          ))}
-        </div>
-        {listQ.isLoading ? <LoadingBlock /> : listQ.error ? <ErrorBlock onRetry={() => listQ.refetch()} /> : !list?.rows.length ? (
-          <EmptyBlock>{t('effects.emptyFilter')}</EmptyBlock>
-        ) : (
-          <>
-            <div className="st-fx-tbl" role="table" aria-label={t('effects.listTitle')}>
-              <div className="st-fx-tr st-fx-th" role="row">
-                <span role="columnheader">{t('effects.colNo')}</span><span role="columnheader">{t('effects.colCycle')}</span>
-                <span role="columnheader">{t('effects.colRec')}</span><span role="columnheader">{t('effects.colKind')}</span>
-                <span role="columnheader">{t('effects.colEffect')}</span><span role="columnheader">{t('effects.colStatus')}</span><span />
-              </div>
-              {list.rows.map(r => {
-                const [v, sub] = effectText(r);
-                return (
-                  <button key={r.id} type="button" role="row" className="st-fx-tr" onClick={() => open(r)}
-                    aria-label={t('effects.open', { title: `№ ${r.seq_no}. ${r.title ?? ''}. ${v} ${sub}` })}>
-                    <span role="cell" className="st-fx-pn">{r.seq_no}</span>
-                    <span role="cell" className="st-fx-pn st-fx-cy">{r.cycle}</span>
-                    <span role="cell" className="st-fx-rt">{r.title}{r.part && <small>{r.part}</small>}</span>
-                    <span role="cell" className="st-fx-kind">{t(`effects.kn_${r.kind}` as `effects.kn_${Kind}`)}{r.nature === 'расчетный' && <small>{t('effects.calc')}</small>}</span>
-                    <span role="cell" className="st-fx-ev">{v}<small>{sub}</small></span>
-                    <span role="cell">{r.status === 'other'
-                      ? <span className="st-fx-chip">{r.status_text ?? t('effects.statusOther')}</span>
-                      : <span className={`st-fx-chip st-fx-chip--${r.status}`}>{t(r.status === 'done' ? 'effects.statusDone' : 'effects.statusWork')}</span>}</span>
-                    <ChevronRight size={16} className="st-fx-chev" aria-hidden="true" />
-                  </button>
-                );
-              })}
-            </div>
-            <div className="st-fx-more">
-              <span>{t('effects.shown', { n: nf(list.rows.length), total: nf(list.total) })}</span>
-              {list.rows.length < list.total && (
-                <button type="button" className="st-link" onClick={() => setLimit(l => l + PAGE)}>{t('effects.more')}</button>
-              )}
-            </div>
-          </>
-        )}
-      </Card>
     </div>
   );
 }

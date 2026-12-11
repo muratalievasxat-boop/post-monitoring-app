@@ -71,7 +71,10 @@ router.get('/effects', authMiddleware, nonTd, async (req, res) => {
 
 router.get('/effects/coverage', authMiddleware, nonTd, async (req, res) => {
   try {
-    res.json(await getEffectsCoverage());
+    const data = await getEffectsCoverage();
+    // Роль monitor не видит Регионы (МИО).
+    if (req.user?.role === 'monitor') delete data.regions;
+    res.json(data);
   } catch (error) {
     console.error('effects coverage error:', error);
     res.status(500).json({ error: 'Failed to load effects' });
