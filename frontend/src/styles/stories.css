@@ -145,3 +145,9 @@
     --sx-fx-soft: color-mix(in srgb, var(--st-done) 14%, var(--surface));
     --sx-work-soft: color-mix(in srgb, var(--st-work) 16%, var(--surface)); }
 }
+
+/* Кейсы блоком на странице «Эффекты» (11.12). */
+.sx-sec { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
+.sx-sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.sx-sec-title { margin: 0; }
+@media (max-width: 767px) { .sx-sec-head { align-items: flex-start; } .sx-sec-head .st-page-actions { width: 100%; } }
