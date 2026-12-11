@@ -24,7 +24,7 @@ before(async () => {
     CREATE TABLE recommendations (
       id serial PRIMARY KEY, seq_no integer, mio_no integer, section text NOT NULL DEFAULT 'registry', region text,
       record_type_normalized text, cycle text, sphere_normalized text, proposal_text text, responsible_org text,
-      due_raw text, due_sort_key date, due_parse_failed boolean, status_normalized text);
+      due_raw text, due_sort_key date, due_parse_failed boolean, status_normalized text, closure_status text);
     CREATE VIEW registry_recommendations AS SELECT * FROM recommendations WHERE section = 'registry';
     CREATE VIEW mio_recommendations AS SELECT * FROM recommendations WHERE section = 'mio';
     INSERT INTO recommendations (seq_no, section, region, mio_no, cycle, proposal_text, responsible_org, status_normalized) VALUES
