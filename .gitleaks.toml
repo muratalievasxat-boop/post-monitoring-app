@@ -1,0 +1,20 @@
+# Настройки проверки секретов (gitleaks). Стандартные правила плюс строки
+# подключения к базе с паролем: стандартный набор их не находит.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "db-connection-string-with-password"
+description = "Строка подключения к базе с паролем"
+regex = '''(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis)://[^:/\s'"@]+:([^@\s'"$]{6,})@'''
+secretGroup = 1
+keywords = ["postgres", "mysql", "mongodb", "redis"]
+
+[allowlist]
+description = "Образцы, пароли из переменных и временные базы на localhost (проверяется вся строка)"
+regexTarget = "line"
+regexes = [
+  '''://USER:PASSWORD@''',                            # образец в .env.example
+  '''://[^:/\s]+:\$\{''',                              # пароль из переменной: ${POSTGRES_PASSWORD}
+  '''@(?:localhost|127\.0\.0\.1|db)(?::\d+)?/''',      # временные базы CI и docker-compose
+]
