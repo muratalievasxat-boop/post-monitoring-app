@@ -13,7 +13,7 @@ import { planDedupe, summarizeDedupe, applyDedupe, undoMerge } from '../lib/mioD
 
 const router = express.Router();
 router.use(authMiddleware);
-const nonTd = requireRole('admin', 'analyst', 'viewer');
+const nonTd = requireRole('admin', 'head', 'analyst', 'viewer');
 const admin = requireRole('admin');
 
 const DONE = `status_normalized = 'Исполнено'`;

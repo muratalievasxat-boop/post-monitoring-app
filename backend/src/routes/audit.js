@@ -2,9 +2,11 @@
 import { Router } from 'express';
 import { pool } from '../db/pool.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { MANAGERS } from '../lib/permissions.js';
 
 const router = Router();
-router.use(authMiddleware, requireRole('admin'));
+// Журнал действий: администратор и руководитель управления.
+router.use(authMiddleware, requireRole(...MANAGERS));
 
 function buildFilter(q) {
   const where = [];

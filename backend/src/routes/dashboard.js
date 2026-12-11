@@ -2,9 +2,10 @@ import express from 'express';
 import { getDashboardSummary, getStatusTrends, getActionQueue, getSphereCycleMatrix, getSphereTotals, getOwnersRanking, getCycleFunnel } from '../db/queries/recommendations.js';
 import { getEffectsOverview, getEffectsCoverage, listEffects } from '../db/queries/effects.js';
 import { authMiddleware, requireRole } from '../middleware/auth.js';
+import { READERS } from '../lib/permissions.js';
 
 const router = express.Router();
-const nonTd = requireRole('admin', 'analyst', 'viewer', 'monitor');
+const nonTd = requireRole(...READERS);
 
 router.get('/summary', authMiddleware, nonTd, async (req, res) => {
   try {

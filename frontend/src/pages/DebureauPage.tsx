@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, ChevronDown, X } from 'lucide-react';
 import { RegionMap } from '@/components/map/RegionMap';
 import RegistryPage from '@/pages/RegistryPage';
+import { isEditorRole } from '@/lib/routes';
 import { apiRequest } from '@/lib/queryClient';
 import { downloadWithAuth } from '@/lib/download';
 import { pctBucket, toRegionSummaries, type MioSummary, type RegionSummary } from '@/lib/debureau';
@@ -60,7 +61,7 @@ export default function DebureauPage({ user, intent, onIntentApplied }: { user: 
   const [dialog, setDialog] = useState<'transfer' | 'import' | 'dedupe' | null>(null);
   const [exportError, setExportError] = useState('');
   const isAdmin = user.role === 'admin';
-  const canExport = isAdmin || user.role === 'analyst';
+  const canExport = isEditorRole(user.role);
 
   const { data: summary, isLoading, error, refetch } = useQuery<MioSummary>({ queryKey: ['/api/mio/summary'], queryFn: () => apiRequest('GET', '/api/mio/summary').then(r => r.json()) });
   const rows = useMemo(() => toRegionSummaries(summary), [summary]);

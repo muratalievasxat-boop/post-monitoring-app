@@ -26,7 +26,7 @@ const ALLOWED_MIMETYPES = [
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
-router.get('/stats', requireRole('admin', 'analyst', 'viewer'), async (req, res) => {
+router.get('/stats', requireRole('admin', 'head', 'analyst', 'viewer'), async (req, res) => {
   const cycleId = req.query.cycle_id ? parseInt(req.query.cycle_id) : null;
   const categoryId = req.query.category_id ? parseInt(req.query.category_id) : null;
   try {
@@ -78,7 +78,7 @@ router.get('/stats', requireRole('admin', 'analyst', 'viewer'), async (req, res)
 
 // ── Leaderboard ───────────────────────────────────────────────────────────────
 
-router.get('/leaderboard', requireRole('admin', 'analyst', 'viewer', 'td'), async (_req, res) => {
+router.get('/leaderboard', requireRole('admin', 'head', 'analyst', 'viewer', 'td'), async (_req, res) => {
   try {
     const result = await pool.query(`
       SELECT
@@ -105,7 +105,7 @@ router.get('/leaderboard', requireRole('admin', 'analyst', 'viewer', 'td'), asyn
 
 // ── TD summaries ──────────────────────────────────────────────────────────────
 
-router.patch('/td-summary/:td_name', requireRole('admin', 'analyst'), async (req, res) => {
+router.patch('/td-summary/:td_name', requireRole('admin', 'head', 'analyst'), async (req, res) => {
   const { summary } = req.body;
   const tdName = decodeURIComponent(req.params.td_name);
   try {
@@ -162,7 +162,7 @@ router.get('/cycles', async (_req, res) => {
   }
 });
 
-router.post('/cycles', requireRole('admin', 'analyst'), async (req, res) => {
+router.post('/cycles', requireRole('admin', 'head', 'analyst'), async (req, res) => {
   const { name, start_date, end_date } = req.body;
   if (!name?.trim()) return res.status(400).json({ error: 'Название обязательно' });
   try {
@@ -177,7 +177,7 @@ router.post('/cycles', requireRole('admin', 'analyst'), async (req, res) => {
   }
 });
 
-router.patch('/cycles/:id/open', requireRole('admin', 'analyst'), async (req, res) => {
+router.patch('/cycles/:id/open', requireRole('admin', 'head', 'analyst'), async (req, res) => {
   try {
     await pool.query('UPDATE case_cycles SET is_open = false');
     const { rows } = await pool.query(
@@ -192,7 +192,7 @@ router.patch('/cycles/:id/open', requireRole('admin', 'analyst'), async (req, re
   }
 });
 
-router.patch('/cycles/:id/close', requireRole('admin', 'analyst'), async (req, res) => {
+router.patch('/cycles/:id/close', requireRole('admin', 'head', 'analyst'), async (req, res) => {
   try {
     const { rows } = await pool.query(
       'UPDATE case_cycles SET is_open = false WHERE id = $1 RETURNING *',
@@ -325,7 +325,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-router.patch('/:id/status', requireRole('admin', 'analyst'), async (req, res) => {
+router.patch('/:id/status', requireRole('admin', 'head', 'analyst'), async (req, res) => {
   const { status, analyst_comment } = req.body;
   const validStatuses = ['draft', 'pending', 'in_review', 'returned', 'accepted', 'rejected'];
   if (!validStatuses.includes(status)) return res.status(400).json({ error: 'Недопустимый статус' });
@@ -359,7 +359,7 @@ router.get('/:id/attachments', async (req, res) => {
   }
 });
 
-router.post('/:id/attachments', requireRole('admin', 'analyst', 'td'), upload.single('file'), async (req, res) => {
+router.post('/:id/attachments', requireRole('admin', 'head', 'analyst', 'td'), upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Файл не прикреплён' });
   const { originalname, mimetype, size, buffer } = req.file;
   if (!ALLOWED_MIMETYPES.includes(mimetype)) {
@@ -400,7 +400,7 @@ router.post('/:id/attachments', requireRole('admin', 'analyst', 'td'), upload.si
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 
-router.post('/:id/comments', requireRole('admin', 'analyst', 'td'), async (req, res) => {
+router.post('/:id/comments', requireRole('admin', 'head', 'analyst', 'td'), async (req, res) => {
   const { text } = req.body;
   if (!text?.trim()) return res.status(400).json({ error: 'Текст комментария обязателен' });
   try {

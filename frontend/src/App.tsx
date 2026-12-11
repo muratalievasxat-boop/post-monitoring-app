@@ -19,7 +19,7 @@ import { Sidebar } from './components/layout/Sidebar'
 import { Topbar } from './components/layout/Topbar'
 import { BottomNav } from './components/layout/BottomNav'
 import { useI18n } from './i18n'
-import { canOpen, defaultTab, hashFor, routeById, tabFromHash, type TabId } from './lib/routes'
+import { canOpen, defaultTab, hashFor, isEditorRole, routeById, tabFromHash, type TabId } from './lib/routes'
 import { useDemo } from './lib/useDemo'
 import { PageHeader } from './components/ui'
 
@@ -128,6 +128,24 @@ export function App() {
     window.addEventListener('hashchange', onHash)
     return () => { window.removeEventListener('popstate', onHash); window.removeEventListener('hashchange', onHash) }
   }, [auth?.user.role])
+
+  // Роль и закрепленные регионы могли измениться у администратора: берем свежие с сервера.
+  useEffect(() => {
+    const token = auth?.token
+    if (!token) return
+    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => (r.ok ? r.json() : null))
+      .then((me: AuthUser | null) => {
+        if (!me) return
+        setAuth(prev => {
+          if (!prev || prev.token !== token) return prev
+          const user = { ...prev.user, role: me.role, td_name: me.td_name, scope_regions: me.scope_regions, scope_cycles: me.scope_cycles }
+          localStorage.setItem('user', JSON.stringify(user))
+          return { ...prev, user }
+        })
+      })
+      .catch(() => {})
+  }, [auth?.token])
 
   // Закрыть выдвижное меню клавишей Escape.
   useEffect(() => {
@@ -238,7 +256,7 @@ export function App() {
               onDrillDown={handleDrillDown}
               onOpenRegions={auth.user.role === 'monitor' ? undefined : handleOpenRegions}
               showRegions={auth.user.role !== 'monitor'}
-              canExport={auth.user.role === 'admin' || auth.user.role === 'analyst'}
+              canExport={isEditorRole(auth.user.role)}
               onOpenEffects={() => handleTabChange('effects')}
             />
           )}
@@ -254,10 +272,10 @@ export function App() {
           {tab === 'export' && auth.user.role !== 'td' && <ExportPage user={auth.user} />}
           {tab === 'cases' && <CasesPage user={auth.user} />}
           {tab === 'cases-dashboard' && auth.user.role !== 'td' && <CasesDashboardPage user={auth.user} />}
-          {tab === 'cycles' && (auth.user.role === 'admin' || auth.user.role === 'analyst') && <CyclesPage />}
-          {tab === 'users' && auth.user.role !== 'td' && <UsersPage />}
+          {tab === 'cycles' && canOpen(auth.user.role, 'cycles') && <CyclesPage />}
+          {tab === 'users' && canOpen(auth.user.role, 'users') && <UsersPage />}
           {tab === 'security' && <SecurityPage onUserChange={handleUserChange} />}
-          {tab === 'audit' && auth.user.role === 'admin' && <AuditPage />}
+          {tab === 'audit' && canOpen(auth.user.role, 'audit') && <AuditPage />}
           {tab === 'debureau' && auth.user.role !== 'td' && <DebureauPage user={auth.user} intent={regionsIntent} onIntentApplied={() => setRegionsIntent(null)} />}
         </main>
       </section>

@@ -12,8 +12,10 @@ export interface AuthUser {
   id: number;
   email: string;
   name: string;
-  role: 'admin' | 'analyst' | 'td' | 'viewer' | 'monitor';
+  role: 'admin' | 'head' | 'analyst' | 'td' | 'viewer' | 'monitor';
   td_name?: string;
+  scope_regions?: string[];
+  scope_cycles?: string[];
   must_change_password?: boolean;
   mfa_enabled?: boolean;
   mfa_setup_required?: boolean;

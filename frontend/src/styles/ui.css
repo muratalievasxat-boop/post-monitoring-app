@@ -1045,3 +1045,13 @@ button.st-ra-bar:hover .st-ra-bar-label { color: var(--link); text-decoration: u
   .st-cstack { grid-column: 1 / -1; grid-row: 2; }
   .st-ccycle-tip { padding-left: 0; }
 }
+
+/* Роли: заявка на закрытие и документы в карточке записи */
+.st-pending { color: var(--st-work-fg, var(--ink-2)); font-weight: 600; }
+.st-closure-actions { display: grid; gap: 8px; margin-top: 8px; }
+.st-row-gap { display: flex; gap: 8px; flex-wrap: wrap; }
+.st-upload { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px; }
+.st-upload:focus-within { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.st-scope { border: 1px solid var(--line, rgba(0,0,0,.12)); border-radius: var(--r-ctl, 12px); padding: 12px; display: grid; gap: 8px; margin: 0; }
+.st-scope-group { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.st-scope-group > b { width: 100%; font-size: 13px; }

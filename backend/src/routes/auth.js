@@ -37,6 +37,8 @@ function publicUser(u) {
     must_change_password: !!u.must_change_password,
     mfa_enabled: !!u.totp_enabled,
     mfa_setup_required: !u.totp_enabled && mfaRequiredFor(u.role),
+    // Закрепленные регионы и циклы исполнителя (интерфейс скрывает кнопки вне их).
+    scope_regions: u.scope_regions || [], scope_cycles: u.scope_cycles || [],
   };
 }
 
@@ -169,7 +171,7 @@ router.get('/me', authMiddleware, async (req, res) => {
     );
     const u = result.rows[0];
     if (!u) return res.status(404).json({ error: 'Пользователь не найден' });
-    res.json({ ...publicUser(u), created_at: u.created_at, recovery_codes_left: u.recovery_codes_left,
+    res.json({ ...publicUser({ ...u, scope_regions: req.user.scope_regions, scope_cycles: req.user.scope_cycles }), created_at: u.created_at, recovery_codes_left: u.recovery_codes_left,
                mfa_required: mfaRequiredFor(u.role) });
   } catch (e) {
     console.error('/auth/me error:', e.message);
