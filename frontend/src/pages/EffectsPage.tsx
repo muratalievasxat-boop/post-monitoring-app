@@ -14,6 +14,7 @@ interface Coverage {
   totals?: { total: number; with_effect: number; with_sum: number; scale_only: number };
   by_cycle?: { cycle: string; total: number; with_effect: number }[];
   by_part?: { part: string; total: number; with_effect: number }[];
+  regions?: { totals: { total: number; with_effect: number; with_sum: number; scale_only: number } };
 }
 interface Row {
   id: number; seq_no: number; rec_id: number | null; cycle: string | null; part: string | null; title: string | null;
@@ -101,6 +102,12 @@ export default function EffectsPage({ onDrillDown }: { onDrillDown: (f: Registry
           <div><span className="st-fx-kp-v">{nf(tt.with_sum)}</span><span>{t('effects.kpiSum')} <InfoHint text={t('effects.kpiSumHint')} /></span></div>
           <div><span className="st-fx-kp-v">{nf(tt.scale_only)}</span><span>{t('effects.kpiScale')}</span></div>
         </div>
+        {cov.regions && cov.regions.totals.total > 0 && (
+          <div className="st-fx-kp-reg">
+            <b>{t('effects.kpiRegions')}</b>
+            <span>{t('effects.kpiRegionsVal', { n: nf(cov.regions.totals.total), w: nf(cov.regions.totals.with_effect), s: nf(cov.regions.totals.with_sum) })}</span>
+          </div>
+        )}
       </Card>
 
       <div className="st-fx-two">

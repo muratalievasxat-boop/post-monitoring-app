@@ -3,6 +3,7 @@
 // в одной транзакции; прежняя таблица сохраняется в схеме backup, журнал в effects_imports.
 // Отмена возвращает таблицу из копии последней действующей загрузки.
 import { EFFECT_KINDS, replaceEffects } from './effects.js';
+import { planEffectLinks, loadLinkRecords, linkEffects } from './effectsLink.js';
 
 const WITH_EFFECT = ['заявленный', 'расчетный', 'охват'];
 const WITH_SUM = ['заявленный', 'расчетный'];
@@ -36,10 +37,16 @@ export async function summarizeEffects(db, rows) {
   const center = rows.filter(r => r.section === 'registry');
   const mio = rows.filter(r => r.section === 'mio');
   const seqs = [...new Set(center.filter(r => r.seq_no != null).map(r => r.seq_no))];
-  const { rows: live } = await db.query(`
-    SELECT DISTINCT ON (seq_no) seq_no, status_normalized FROM registry_recommendations
-    WHERE seq_no = ANY($1::int[]) ORDER BY seq_no, id`, [seqs]);
-  const status = new Map(live.map(r => [r.seq_no, r.status_normalized]));
+  // Сверка с реестром: какие рекомендации файла найдут свою запись (центр по П/п, области по номеру и тексту).
+  const { links, stats: reconcile } = planEffectLinks(rows, await loadLinkRecords(db));
+  const { rows: live } = await db.query(`SELECT id, status_normalized FROM registry_recommendations`);
+  const liveStatus = new Map(live.map(r => [r.id, r.status_normalized]));
+  // Статус берется из записи реестра центра; рекомендации, которые в центре не найдены, в итоги не входят.
+  const status = new Map();
+  for (const r of center) {
+    const l = links.get(String(r.rec_key));
+    if (l?.section === 'registry' && r.seq_no != null) status.set(r.seq_no, liveStatus.get(l.id));
+  }
 
   const recSet = (list, pred) => new Set(list.filter(pred).map(r => r.rec_key)).size;
   // Наибольшее значение на рекомендацию и вид, как на Обзоре.
@@ -51,7 +58,8 @@ export async function summarizeEffects(db, rows) {
   }
   const kinds = Object.fromEntries(EFFECT_KINDS.map(k => [k, { done: { value: 0, n: 0 }, work: { value: 0, n: 0 } }]));
   for (const r of best.values()) {
-    const g = grpOf(status.has(r.seq_no) ? status.get(r.seq_no) : r.status_file);
+    if (!status.has(r.seq_no)) continue;
+    const g = grpOf(status.get(r.seq_no));
     if (g === 'other') continue;
     kinds[r.kind_key][g].value += Number(r.value_norm);
     kinds[r.kind_key][g].n += 1;
@@ -72,6 +80,7 @@ export async function summarizeEffects(db, rows) {
     mio: { rows: mio.length, recs: new Set(mio.map(r => r.rec_key)).size, with_effect: recSet(mio, r => WITH_EFFECT.includes(r.nature)) },
     kinds,
     current,
+    reconcile,
   };
 }
 
@@ -132,6 +141,8 @@ export async function undoEffectImport(pool, id, { userEmail }) {
       await client.query(`CREATE TABLE public.recommendation_effects AS TABLE ${last.backup_table}`);
       await client.query('CREATE INDEX IF NOT EXISTS recommendation_effects_seq_idx ON recommendation_effects (section, seq_no)');
       await client.query('CREATE INDEX IF NOT EXISTS recommendation_effects_kind_idx ON recommendation_effects (kind_key)');
+      // Старые копии могли быть без связей с реестром: связи считаются заново.
+      await linkEffects(client);
     }
     await client.query('UPDATE effects_imports SET undone_at = now(), undone_by = $2 WHERE id = $1', [id, userEmail || null]);
     await client.query('COMMIT');

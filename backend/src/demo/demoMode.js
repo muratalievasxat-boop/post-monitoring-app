@@ -15,7 +15,8 @@ import {
   CASE_COMMENT_TEXTS, TD_SUMMARY_TEXTS,
 } from './demoData.js';
 import { TD_LIST } from '../lib/tdList.js';
-import { effectsTableExists, replaceEffects, classifyEffect, parseTermPair } from '../lib/effects.js';
+import { effectsTableExists, replaceEffects, insertEffects, classifyEffect, parseTermPair } from '../lib/effects.js';
+import { linkEffects, effectsTablePresent } from '../lib/effectsLink.js';
 
 export const DEMO_MODE = ['1', 'true', 'yes'].includes(String(process.env.DEMO_MODE || '').toLowerCase());
 export const DEMO_READONLY = DEMO_MODE && !['1', 'true', 'yes'].includes(String(process.env.DEMO_ALLOW_WRITES || '').toLowerCase());
@@ -265,6 +266,7 @@ export async function demoBeforeMigrations(pool) {
 export async function demoAfterMigrations(pool, state) {
   if (state === 'empty') await seedDemoData(pool);
   await seedDemoEffects(pool);
+  await seedDemoMioEffects(pool);
   await syncDemoAccounts(pool);
 }
 
@@ -310,6 +312,54 @@ export async function seedDemoEffects(pool, { log = console.log } = {}) {
     await replaceEffects(client, rows);
     await client.query('COMMIT');
     log(`[demo] условные эффекты созданы: ${rows.length}`);
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+// Условные эффекты областей для демо: строки «как из заключения ТД» по записям списков областей.
+// Добавляются один раз, если в таблице эффектов еще нет строк МИО; затем связи пересчитываются.
+export async function seedDemoMioEffects(pool, { log = console.log } = {}) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (!(await effectsTablePresent(client))) { await client.query('COMMIT'); return; }
+    const { rows: [{ n }] } = await client.query(`SELECT count(*)::int AS n FROM recommendation_effects WHERE section = 'mio'`);
+    if (n > 0) { await client.query('COMMIT'); return; }
+    const r = makeRng(20261211);
+    const { rows: mio } = await client.query(
+      `SELECT id, region, mio_no, proposal_text FROM recommendations WHERE section = 'mio' AND mio_no IS NOT NULL ORDER BY region, mio_no`);
+    const KINDS = [
+      () => ({ type: 'Сокращение штата', value: r.int(1, 8), unit: 'штатных единиц' }),
+      () => ({ type: 'Экономия бюджета', value: r.int(5, 300), unit: 'млн тенге в год' }),
+      () => ({ type: 'Снятые документы', value: r.int(1, 3), unit: 'документа на заявку' }),
+      () => { const b = r.pick([10, 15, 20]); const a = Math.max(1, Math.round(b * 0.5)); return { type: 'Сокращение срока', value: b - a, unit: 'рабочих дней', formula: `${b} − ${a}` }; },
+    ];
+    const rows = [];
+    for (const x of mio) {
+      const td = TD_LIST.indexOf(x.region) + 1;
+      if (td < 1) continue;
+      const doc = x.region === 'город Шымкент' ? 'Шымкент, условное заключение.docx' : `ТД ${String(td).padStart(2, '0')}.docx`;
+      const base = { section: 'mio', seq_no: null, rec_key: String(100000 + td * 1000 + x.mio_no), cycle: 'МИО', doc_name: doc,
+        list_no: String(x.mio_no), analysis_part: r.pick(['Кадры', 'Госуслуги', 'НПА']), rec_text: x.proposal_text,
+        short_title: null, source_quote: 'Условный пример: формулировка из заключения ТД.' };
+      const roll = r.int(1, 100);
+      if (roll > 35) { rows.push({ ...base, nature: 'нет', kind_key: 'none' }); continue; }
+      const k = r.pick(KINDS)();
+      const cls = classifyEffect({ nature: 'заявленный', type: k.type, unit: k.unit, value: k.value });
+      const pair = cls.kind_key === 'term' ? parseTermPair(k.formula, k.unit) : null;
+      rows.push({ ...base, nature: 'заявленный', type_raw: k.type, value: k.value, unit_raw: k.unit, formula: k.formula ?? null,
+        ...cls, term_before: pair?.before ?? null, term_after: pair?.after ?? null });
+    }
+    if (rows.length) {
+      await insertEffects(client, rows);
+      await linkEffects(client);
+    }
+    await client.query('COMMIT');
+    log(`[demo] условные эффекты областей созданы: ${rows.length}`);
   } catch (e) {
     await client.query('ROLLBACK');
     throw e;
