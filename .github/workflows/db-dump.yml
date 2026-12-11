@@ -1,0 +1,96 @@
+# Файл называется db-dump.yml, потому что .gitignore исключает имена со словом backup.
+# Ночная резервная копия базы с проверкой восстановления (docs/BACKUP.md).
+# Не работает, пока владелец не добавит секреты BACKUP_DATABASE_URL и BACKUP_PASSPHRASE
+# (Settings → Secrets and variables → Actions). Копия шифруется до выгрузки.
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 21 * * *'   # 02:00 по Астане (UTC+5)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Копия базы и проверка восстановления
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      restore:
+        image: postgres:18
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore
+          POSTGRES_DB: restore
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U restore" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Секреты заданы?
+        id: cfg
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::notice::Резервное копирование не включено: нет секретов BACKUP_DATABASE_URL и BACKUP_PASSPHRASE (docs/BACKUP.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::add-mask::$DB_URL"
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Выгрузка (pg_dump, формат custom)
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          set -o pipefail
+          STAMP=$(date -u +%Y-%m-%d_%H%M)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          docker run --rm --network host -e DB_URL postgres:18 \
+            sh -c 'pg_dump --format=custom --no-owner --no-acl "$DB_URL"' > db.dump
+          ls -l db.dump
+          [ -s db.dump ] || { echo 'Пустая копия'; exit 1; }
+
+      - name: Проверка восстановления в пустую базу
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          RESTORE_URL: postgresql://restore:restore@localhost:5432/restore
+        run: |
+          # Ошибки отдельных объектов (например, расширений хостинга) не останавливают
+          # проверку: решают число восстановленных строк ниже. Ошибки видны в журнале.
+          docker run --rm --network host -v "$PWD:/w" -e RESTORE_URL postgres:18 \
+            pg_restore --no-owner --no-acl -d "$RESTORE_URL" /w/db.dump \
+            || echo "::warning::pg_restore сообщил об ошибках, см. журнал шага"
+          docker run --rm --network host -e RESTORE_URL postgres:18 psql "$RESTORE_URL" -At -F ' ' -c "
+            SELECT 'recommendations', count(*) FROM recommendations
+            UNION ALL SELECT 'users', count(*) FROM users
+            UNION ALL SELECT 'audit_log', count(*) FROM audit_log" | tee counts.txt
+          awk '$1=="recommendations" && $2>0 {ok=1} END {exit !ok}' counts.txt \
+            || { echo 'После восстановления нет рекомендаций'; exit 1; }
+          echo "### Копия $STAMP восстановлена в пустую базу" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/- /' counts.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Шифрование (AES-256, gpg)
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 --output "db-$STAMP.dump.gpg" db.dump 3<<<"$PASSPHRASE"
+          rm db.dump
+          sha256sum "db-$STAMP.dump.gpg" | tee "db-$STAMP.sha256"
+
+      - name: Сохранение копии (30 дней)
+        if: steps.cfg.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.STAMP }}
+          path: |
+            db-${{ env.STAMP }}.dump.gpg
+            db-${{ env.STAMP }}.sha256
+          retention-days: 30
+          if-no-files-found: error
