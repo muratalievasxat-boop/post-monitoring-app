@@ -16,6 +16,7 @@ export interface AuthUser {
   td_name?: string;
   scope_regions?: string[];
   scope_cycles?: string[];
+  scope_enabled?: boolean;
   must_change_password?: boolean;
   mfa_enabled?: boolean;
   mfa_setup_required?: boolean;

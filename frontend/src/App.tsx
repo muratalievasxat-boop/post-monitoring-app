@@ -139,7 +139,7 @@ export function App() {
         if (!me) return
         setAuth(prev => {
           if (!prev || prev.token !== token) return prev
-          const user = { ...prev.user, role: me.role, td_name: me.td_name, scope_regions: me.scope_regions, scope_cycles: me.scope_cycles }
+          const user = { ...prev.user, role: me.role, td_name: me.td_name, scope_regions: me.scope_regions, scope_cycles: me.scope_cycles, scope_enabled: me.scope_enabled }
           localStorage.setItem('user', JSON.stringify(user))
           return { ...prev, user }
         })

@@ -6,7 +6,7 @@ import { TD_LIST } from '../lib/tdList.js';
 import { validatePassword } from '../lib/password.js';
 import { audit } from '../lib/audit.js';
 import { MFA_REQUIRED_ROLES } from '../lib/accountSecurity.js';
-import { ROLES, sanitizeScope } from '../lib/permissions.js';
+import { ROLES, sanitizeScope, scopeEnabled } from '../lib/permissions.js';
 import { REGIONS } from '../lib/mioSchema.js';
 
 // Закрепление регионов и циклов задается только исполнителю (analyst).
@@ -48,10 +48,10 @@ router.get('/scope-options', async (_req, res) => {
   try {
     const { rows } = await pool.query(
       `select distinct btrim(cycle) as cycle from recommendations where coalesce(btrim(cycle), '') <> '' order by 1`);
-    res.json({ regions: REGIONS, cycles: rows.map(r => r.cycle) });
+    res.json({ enabled: scopeEnabled(), regions: REGIONS, cycles: rows.map(r => r.cycle) });
   } catch (e) {
     console.error('GET /users/scope-options error:', e.message);
-    res.json({ regions: REGIONS, cycles: [] });
+    res.json({ enabled: scopeEnabled(), regions: REGIONS, cycles: [] });
   }
 });
 

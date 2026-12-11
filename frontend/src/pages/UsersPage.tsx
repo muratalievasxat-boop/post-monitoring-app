@@ -21,7 +21,7 @@ interface User {
   scope_cycles?: string[];
 }
 
-interface ScopeOptions { regions: string[]; cycles: string[] }
+interface ScopeOptions { enabled?: boolean; regions: string[]; cycles: string[] }
 
 const ROLE_ORDER: Role[] = ['admin', 'head', 'analyst', 'viewer', 'monitor', 'td'];
 
@@ -60,9 +60,11 @@ export default function UsersPage() {
       .sort((a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role) || a.name.localeCompare(b.name, 'ru'));
   }, [users, search, role, state]);
 
+  const { data: scopeInfo } = useQuery<ScopeOptions>({ queryKey: ['/api/users/scope-options'], queryFn: () => call('/api/users/scope-options') });
+  const scopeOn = !!scopeInfo?.enabled;
   const access = (u: User) => {
     if (u.role === 'td') return t('users.access.td', { td: u.td_name ?? t('common.dash') });
-    if (u.role === 'analyst') {
+    if (u.role === 'analyst' && scopeOn) {
       const parts = [...(u.scope_cycles ?? []).map(c => t('users.scopeCycle', { c })), ...(u.scope_regions ?? [])];
       return parts.length ? t('users.scopeSummary', { list: parts.join(', ') }) : t('users.scopeNone');
     }
@@ -175,7 +177,7 @@ function UserDialog({ editing, tdList, onClose, onSaved }: { editing: User | nul
     setSaving(true); setError(null);
     try {
       const body: Record<string, string | boolean | null | string[]> = { name: form.name.trim(), email: form.email.trim(), role: form.role, td_name: form.role === 'td' ? form.td_name : null };
-      if (form.role === 'analyst') { body.scope_regions = form.scope_regions; body.scope_cycles = form.scope_cycles; }
+      if (form.role === 'analyst' && scopeOpts?.enabled) { body.scope_regions = form.scope_regions; body.scope_cycles = form.scope_cycles; }
       if (form.password) body.password = form.password;
       if (editing) body.is_active = form.is_active;
       await call(editing ? `/api/users/${editing.id}` : '/api/users', editing ? 'PATCH' : 'POST', body);
@@ -213,7 +215,7 @@ function UserDialog({ editing, tdList, onClose, onSaved }: { editing: User | nul
             )}
           </Field>
         )}
-        {form.role === 'analyst' && (
+        {form.role === 'analyst' && scopeOpts?.enabled && (
           <fieldset className="st-scope">
             <legend className="st-field-label">{t('users.scopeTitle')}</legend>
             <p className="st-muted">{t('users.scopeHint')}</p>

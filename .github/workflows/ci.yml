@@ -79,7 +79,7 @@ jobs:
       # что разрешено и что запрещено (backend/scripts/test-permissions.mjs, docs/ROLES.md).
       - name: Проверка прав ролей
         env:
-          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/perm
           DEMO_MODE: '1'
           DEMO_ALLOW_WRITES: '1'
           NODE_ENV: production
@@ -87,6 +87,8 @@ jobs:
           LOGIN_RATE_PER_IP: '500'
           LOGIN_RATE_PER_EMAIL: '500'
         run: |
+          # Отдельная база: сервер предыдущего шага еще работает со своей.
+          PGPASSWORD=ci psql -h localhost -U ci -d ci -c 'CREATE DATABASE perm'
           export JWT_SECRET=$(openssl rand -hex 32)
           node backend/src/main.js > server-perm.log 2>&1 &
           # Миграции идут после старта сервера: ждем строку о готовности демо-данных.

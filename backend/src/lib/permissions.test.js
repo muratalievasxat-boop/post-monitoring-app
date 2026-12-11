@@ -32,7 +32,15 @@ test('руководитель и администратор меняют люб
   }
 });
 
-test('исполнитель работает только в своих регионах и циклах', () => {
+test('закрепление выключено по умолчанию: исполнитель меняет любые записи', () => {
+  delete process.env.EXECUTOR_SCOPE;
+  for (const a of ['status', 'comment', 'attach']) {
+    for (const rec of [mioOwn, mioOther, regOwn, regOther]) assert.equal(canWrite(execEmpty, a, rec), true);
+  }
+});
+
+test('с EXECUTOR_SCOPE=1 исполнитель работает только в своих регионах и циклах', () => {
+  process.env.EXECUTOR_SCOPE = '1';
   for (const a of ['status', 'comment', 'attach']) {
     assert.equal(canWrite(exec, a, mioOwn), true);
     assert.equal(canWrite(exec, a, regOwn), true);
@@ -40,6 +48,7 @@ test('исполнитель работает только в своих рег�
     assert.equal(canWrite(exec, a, regOther), false);
     assert.equal(canWrite(execEmpty, a, regOwn), false);
   }
+  delete process.env.EXECUTOR_SCOPE;
 });
 
 test('исполнитель не утверждает закрытие и не удаляет документы', () => {

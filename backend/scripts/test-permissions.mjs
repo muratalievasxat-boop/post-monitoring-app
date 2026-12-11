@@ -59,6 +59,11 @@ async function main() {
     tok[k] = r.data.token;
   }
 
+  // Закрепление исполнителей включается EXECUTOR_SCOPE=1 (по умолчанию выключено).
+  const scoped = !!(await api(tok.exec, 'GET', '/api/auth/me')).data?.scope_enabled;
+  const forbid = (r) => scoped ? r.status === 403 : r.status === 200;
+  const forbid201 = (r) => scoped ? r.status === 403 : r.status === 201;
+  console.log(`Закрепление исполнителей: ${scoped ? 'включено' : 'выключено'}`);
   const pick = async (where) => (await db.query(
     `select id from recommendations where ${where} and closure_status is null order by id limit 1`)).rows[0].id;
   const regOwn = await pick(`section = 'registry' and cycle = 'VII' and status_normalized = 'В работе'`);
@@ -103,15 +108,25 @@ async function main() {
   }
   check('исполнитель меняет статус в своем цикле', (await api(tok.exec, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'Не поддерживается', comment: 'тест' })).status === 200);
   check('статус применен', (await statusOf(regOwn)).status_normalized === 'Не поддерживается');
-  check('исполнитель не меняет чужой цикл', (await api(tok.exec, 'PATCH', `/api/recommendations/${regOther}/status`, { status: 'В работе' })).status === 403);
+  check('исполнитель и чужой цикл', forbid(await api(tok.exec, 'PATCH', `/api/recommendations/${regOther}/status`, { status: 'В работе' })));
   check('исполнитель меняет свой регион МИО', (await api(tok.exec, 'PATCH', `/api/recommendations/${mioOwn}/status`, { status: 'В работе' })).status === 200);
-  check('исполнитель не меняет чужой регион МИО', (await api(tok.exec, 'PATCH', `/api/recommendations/${mioOther}/status`, { status: 'В работе' })).status === 403);
-  check('исполнитель без закрепления ничего не меняет', (await api(tok.exec0, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'В работе' })).status === 403);
+  check('исполнитель и чужой регион МИО', forbid(await api(tok.exec, 'PATCH', `/api/recommendations/${mioOther}/status`, { status: 'В работе' })));
+  check('исполнитель без закрепления', forbid(await api(tok.exec0, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'Не поддерживается' })));
+  await api(tok.head, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'Не поддерживается' });
   check('произвольный статус отклонен', (await api(tok.head, 'PATCH', `/api/recommendations/${regOther}/status`, { status: 'Закрыто навсегда' })).status === 400);
-  const before = (await statusOf(regOther)).status_normalized;
-  const bulk = await api(tok.exec, 'PATCH', '/api/recommendations/bulk/status', { ids: [regOwn2, regOther], status: 'Не поддерживается' });
-  check('массовая смена с чужой записью отклонена целиком', bulk.status === 403
-    && (await statusOf(regOwn2)).status_normalized === 'В работе' && (await statusOf(regOther)).status_normalized === before);
+  if (scoped) {
+    const before = (await statusOf(regOther)).status_normalized;
+    const bulk = await api(tok.exec, 'PATCH', '/api/recommendations/bulk/status', { ids: [regOwn2, regOther], status: 'Не поддерживается' });
+    check('массовая смена с чужой записью отклонена целиком', bulk.status === 403
+      && (await statusOf(regOwn2)).status_normalized === 'В работе' && (await statusOf(regOther)).status_normalized === before);
+  } else {
+    const bulk = await api(tok.exec, 'PATCH', '/api/recommendations/bulk/status', { ids: [regOther], status: 'Не поддерживается' });
+    check('массовая смена исполнителем', bulk.status === 200 && (await statusOf(regOther)).status_normalized === 'Не поддерживается');
+    const bulk2 = await api(tok.exec, 'PATCH', '/api/recommendations/bulk/status', { ids: [regOther], status: 'Исполнено' });
+    check('массовое закрытие исполнителем стало заявкой', bulk2.data?.pending_approval === 1 && (await statusOf(regOther)).closure_status === 'Исполнено');
+    check('руководитель закрывает поверх заявки', (await api(tok.head, 'PATCH', `/api/recommendations/${regOther}/status`, { status: 'В работе' })).status === 200
+      && (await statusOf(regOther)).closure_status === null);
+  }
 
   console.log('Утверждение закрытия');
   const req1 = await api(tok.exec, 'PATCH', `/api/recommendations/${regOwn2}/status`, { status: 'Исполнено', comment: 'Приказ № 1' });
@@ -134,12 +149,12 @@ async function main() {
 
   console.log('Комментарии и документы');
   check('комментарий исполнителя в своей области', (await api(tok.exec, 'POST', `/api/recommendations/${regOwn}/comments`, { text: 'Запрошен ответ' })).status === 201);
-  check('комментарий исполнителя вне области', (await api(tok.exec, 'POST', `/api/recommendations/${regOther}/comments`, { text: 'x' })).status === 403);
+  check('комментарий исполнителя вне области', forbid201(await api(tok.exec, 'POST', `/api/recommendations/${regOther}/comments`, { text: 'x' })));
   check('комментарий просмотра', (await api(tok.viewer, 'POST', `/api/recommendations/${regOwn}/comments`, { text: 'x' })).status === 403);
   const pdf = () => { const f = new FormData(); f.append('file', new Blob([Buffer.from('%PDF-1.4\n%тест\n')], { type: 'application/pdf' }), 'приказ.pdf'); return f; };
   const up = await api(tok.exec, 'POST', `/api/recommendations/${regOwn}/attachments`, pdf());
   check('исполнитель загружает документ в своей области', up.status === 201 && up.data?.filename === 'приказ.pdf');
-  check('исполнитель не загружает вне области', (await api(tok.exec, 'POST', `/api/recommendations/${regOther}/attachments`, pdf())).status === 403);
+  check('исполнитель и загрузка вне области', forbid201(await api(tok.exec, 'POST', `/api/recommendations/${regOther}/attachments`, pdf())));
   check('просмотр не загружает', (await api(tok.viewer, 'POST', `/api/recommendations/${regOwn}/attachments`, pdf())).status === 403);
   const fake = new FormData(); fake.append('file', new Blob(['<html>'], { type: 'application/pdf' }), 'x.pdf');
   check('подмена формата отклонена', (await api(tok.head, 'POST', `/api/recommendations/${regOwn}/attachments`, fake)).status === 400);
@@ -149,6 +164,7 @@ async function main() {
   check('руководитель удаляет документ', (await api(tok.head, 'DELETE', `/api/recommendations/attachments/${up.data?.id}`)).status === 200);
   check('удаления рекомендаций через API нет', (await api(tok.admin, 'DELETE', `/api/recommendations/${regOwn}`)).status === 404);
 
+  if (scoped) {
   console.log('Закрепление меняется сразу');
   const execId = (await db.query(`select id from users where email = 'perm-exec@perm.test'`)).rows[0].id;
   check('руководитель не меняет закрепление', (await api(tok.head, 'PATCH', `/api/users/${execId}`, { scope_cycles: ['V'] })).status === 403);
@@ -157,9 +173,11 @@ async function main() {
   check('и больше не меняет цикл VII', (await api(tok.exec, 'PATCH', `/api/recommendations/${regOwn}/status`, { status: 'В работе' })).status === 403);
   const me = await api(tok.exec, 'GET', '/api/auth/me');
   check('закрепление видно в профиле', JSON.stringify(me.data?.scope_cycles) === '["V"]');
+  }
 
-  const denied = await db.query(`select count(*)::int as n from audit_log where action = 'access.denied' and user_email = 'perm-exec@perm.test'`);
+  const denied = await db.query(`select count(*)::int as n from audit_log where result = 'denied' and user_email = 'perm-exec@perm.test'`);
   check('отказы записаны в журнал действий', denied.rows[0].n > 0);
+  check('руководитель не меняет пользователей', (await api(tok.head, 'PATCH', `/api/users/${(await db.query(`select id from users where email = 'perm-exec@perm.test'`)).rows[0].id}`, { role: 'admin' })).status === 403);
 
   console.log(`\nИтого: ${passed} проверок прошло, ${failed} не прошло`);
   await db.end();

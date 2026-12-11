@@ -10,6 +10,8 @@ export function inScope(user: AuthUser | null | undefined, rec: { region?: strin
   if (!user) return false;
   if (isManagerRole(user.role)) return true;
   if (user.role !== 'analyst') return false;
+  // Закрепление выключено (решение 11.12.2026): исполнитель работает со всем реестром.
+  if (!user.scope_enabled) return true;
   const region = (rec.region ?? '').trim();
   const cycle = (rec.cycle ?? '').trim();
   return (!!region && (user.scope_regions ?? []).includes(region)) || (!!cycle && (user.scope_cycles ?? []).includes(cycle));

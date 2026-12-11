@@ -5,6 +5,7 @@ import { pool } from '../db/pool.js';
 import { authMiddleware, JWT_SECRET, MFA_TOKEN_SECRET } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rateLimit.js';
 import { validatePassword } from '../lib/password.js';
+import { scopeEnabled } from '../lib/permissions.js';
 import { audit, clientIp } from '../lib/audit.js';
 import {
   registerFailure, registerSuccess, isLocked, mfaRequiredFor, SESSION_HOURS,
@@ -39,6 +40,7 @@ function publicUser(u) {
     mfa_setup_required: !u.totp_enabled && mfaRequiredFor(u.role),
     // Закрепленные регионы и циклы исполнителя (интерфейс скрывает кнопки вне их).
     scope_regions: u.scope_regions || [], scope_cycles: u.scope_cycles || [],
+    scope_enabled: scopeEnabled(),
   };
 }
 
