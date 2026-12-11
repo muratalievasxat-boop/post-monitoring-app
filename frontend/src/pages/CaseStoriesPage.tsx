@@ -1,4 +1,4 @@
-// Раздел «Кейсы» (макет C, 11.12): список кейсов «проблема → предлагаем → результат»,
+// Кейсы (макет C, 11.12; с 11.12 блок страницы «Эффекты», embedded): список кейсов «проблема → предлагаем → результат»,
 // по нажатию кейс открывается слайдом; слайд или все кейсы можно сохранить в PDF через печать.
 // Данные: /api/case-stories. Статус, ведомство и цикл приходят из реестра по П/п.
 import { useEffect, useMemo, useState } from 'react';
@@ -109,7 +109,7 @@ export function StorySlide({ s, index, total, actions }: { s: Story; index: numb
   );
 }
 
-export default function CaseStoriesPage({ user, onDrillDown }: { user: AuthUser; onDrillDown: (f: RegistryDrillDown) => void }) {
+export default function CaseStoriesPage({ user, onDrillDown, embedded }: { user: AuthUser; onDrillDown: (f: RegistryDrillDown) => void; embedded?: boolean }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const canEdit = user.role === 'admin' || user.role === 'analyst';
@@ -171,9 +171,7 @@ export default function CaseStoriesPage({ user, onDrillDown }: { user: AuthUser;
     ...counts.kinds.map(k => ({ id: k as Filter, label: t(`stories.kinds.${k}` as never) })),
   ];
 
-  const header = (
-    <PageHeader title={t('stories.title')} subtitle={t('stories.lead')}
-      actions={<>
+  const actions = (<>
         {all.length > 0 && !open && (
           <Button onClick={() => setPrintIds(rows.map(s => s.id))} title={t('stories.hintPdf')}><FileDown size={16} aria-hidden="true" /> {t('stories.allPdf')}</Button>
         )}
@@ -184,14 +182,28 @@ export default function CaseStoriesPage({ user, onDrillDown }: { user: AuthUser;
           </label>
         )}
         {canEdit && <Button variant="primary" className="sx-add" onClick={() => setEditing('new')}><Plus size={16} aria-hidden="true" /> {t('stories.add')}</Button>}
-      </>} />
-  );
+      </>);
+  const header = embedded ? (
+    <header className="sx-sec-head">
+      <div><h2 id="fx-cases-title" className="st-h2 sx-sec-title">{t('stories.title')}</h2><p className="st-card-sub">{t('stories.lead')}</p></div>
+      <div className="st-page-actions">{actions}</div>
+    </header>
+  ) : <PageHeader title={t('stories.title')} subtitle={t('stories.lead')} actions={actions} />;
+  // Встроенный блок: section с якорем #fx-cases; отдельная страница: обычный контейнер.
+  const wrapProps = (cls = '') => embedded
+    ? { id: 'fx-cases', className: `sx-sec ${cls}`.trim(), 'aria-labelledby': 'fx-cases-title' }
+    : { className: `st-page ${cls}`.trim() };
+  const Wrap = embedded ? 'section' : 'div';
+  const toTop = () => {
+    if (embedded) requestAnimationFrame(() => document.getElementById('fx-cases')?.scrollIntoView({ block: 'start' }));
+    else window.scrollTo?.(0, 0);
+  };
 
-  if (q.isLoading) return <div className="st-page">{header}<LoadingBlock /></div>;
-  if (q.error) return <div className="st-page">{header}<ErrorBlock onRetry={() => q.refetch()} /></div>;
+  if (q.isLoading) return <Wrap {...wrapProps()}>{header}<LoadingBlock /></Wrap>;
+  if (q.error) return <Wrap {...wrapProps()}>{header}<ErrorBlock onRetry={() => q.refetch()} /></Wrap>;
 
   return (
-    <div className="st-page sx-page">
+    <Wrap {...wrapProps('sx-page')}>
       {header}
       {note && <div className="sx-note" role="status">{note}</div>}
       {all.length > 0 && (
@@ -207,7 +219,7 @@ export default function CaseStoriesPage({ user, onDrillDown }: { user: AuthUser;
 
       {!open && rows.length > 0 && (
         <div className="sx-list">
-          {rows.map(s => <StoryCard key={s.id} s={s} onOpen={() => { setOpenId(s.id); window.scrollTo?.(0, 0); }} onEdit={canEdit ? () => setEditing(s) : undefined} />)}
+          {rows.map(s => <StoryCard key={s.id} s={s} onOpen={() => { setOpenId(s.id); toTop(); }} onEdit={canEdit ? () => setEditing(s) : undefined} />)}
         </div>
       )}
 
@@ -252,6 +264,6 @@ export default function CaseStoriesPage({ user, onDrillDown }: { user: AuthUser;
         <div className="sx-print-root">
           {printList.map((s, i) => <div className="sx-print-page" key={s.id}><StorySlide s={s} index={i} total={printList.length} /></div>)}
         </div>, document.body)}
-    </div>
+    </Wrap>
   );
 }
